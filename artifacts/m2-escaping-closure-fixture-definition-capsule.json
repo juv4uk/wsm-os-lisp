@@ -1,0 +1,111 @@
+{
+  "artifacts": {
+    "assembly": {
+      "digest": "44729ba30bc28b1c486bb3d02a501e24a37f7f3ad64844154bbcfbf0429f207b",
+      "path": "artifacts/m2-escaping-closure-fixture.s"
+    },
+    "object": {
+      "digest": "bc96787f2a1d32c496bd34f51e26ba76686180d106cba26877c436b41bc87d0f",
+      "path": "artifacts/m2-escaping-closure-fixture.o"
+    }
+  },
+  "callers": [],
+  "capabilities": {
+    "hot_replacement": false,
+    "inspectable_metadata": true,
+    "loader": false,
+    "world_image": false
+  },
+  "code": {
+    "end": 326,
+    "entry": "wsm_entry",
+    "exports": [
+      "wsm_entry"
+    ],
+    "range_kind": "object-relative",
+    "section": ".text",
+    "start": 0
+  },
+  "contracts": {
+    "cml": {
+      "revision": "1266c83e26232d69d04ef71ce5bcf0bd8b745353",
+      "supported_contract": "2.0"
+    },
+    "my_lisp": {
+      "contract": "3.0",
+      "revision": "667b587394dc8d3fc8dadff7c925e5bce68ed887"
+    },
+    "target_abi": {
+      "digest": "0752434756206092dd5e417ceb9a9dab76c47dff734f9990fbe7a454cec3bb97",
+      "schema": "wsm-os-target-v1",
+      "version": 1
+    }
+  },
+  "definition_id": "sha256:26581429771818f4d7ccb17182d509a896e9038beb5a5c6c92ee1232c9325a50",
+  "dependencies": [],
+  "digest_algorithm": "sha256",
+  "generator": {
+    "assembler_family": "gnu-as",
+    "name": "m4-generator",
+    "object_canonicalizer": "gnu-objcopy-remove-note-gnu-property",
+    "object_format": "elf64-x86-64",
+    "target_triple": "x86_64-unknown-none",
+    "version": "0.1.0"
+  },
+  "imports": [
+    "wsm_car",
+    "wsm_cdr",
+    "wsm_closure_definition",
+    "wsm_closure_environment",
+    "wsm_closure_new",
+    "wsm_cons",
+    "wsm_fail"
+  ],
+  "literal_table": {
+    "digest": "cf1111c59cdf0bfe59e92402308e1a7de85798998f5661635075c0fcaf5bcbd3",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "kind": "symbol",
+        "symbol_id": 1
+      },
+      {
+        "encoded_word": 20,
+        "kind": "symbol",
+        "symbol_id": 2
+      }
+    ]
+  },
+  "schema": "wsm-definition-capsule",
+  "schema_version": 1,
+  "source": {
+    "file_digest": "2d9ade5aa5ce048400481eef71258858c20f4f82d296171f5743e8ba74034332",
+    "map": [
+      {
+        "generated_entry": "wsm_entry",
+        "granularity": "definition",
+        "object_end": 326,
+        "object_start": 0,
+        "source_end_byte": 78,
+        "source_start_byte": 0
+      }
+    ],
+    "path": "artifacts/m2-escaping-closure-fixture.wsm",
+    "semantic_digest": "64dcf3ad8f087405fa56631586136851f1e94bbeaa576864a04528b5357216d8"
+  },
+  "symbol_table": {
+    "digest": "709075550658fba7a27743fa8615f155473610852e116273d54f946827b2591e",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "id": 1,
+        "name": "A"
+      },
+      {
+        "encoded_word": 20,
+        "id": 2,
+        "name": "B"
+      }
+    ]
+  }
+}
