@@ -1,11 +1,11 @@
 {
   "artifacts": {
     "assembly": {
-      "digest": "d4da670e573ddf2ebef6e19aedde9331110c63f82651f02d2ef7993021ac6cbe",
+      "digest": "b04b5a2f7a652743c42bc7dac3c2c76cbb3da3055df7462c9cb216ac7f8dd421",
       "path": "artifacts/m1-lexical-lambda-fixture.s"
     },
     "object": {
-      "digest": "cd989744ca61724baeef115edd2314765181106fc4a8c317f0933d58ff650803",
+      "digest": "8cccb4f92d5234493a96ff139f3e8d1c80d28ecedb4252ac047a70ade736a407",
       "path": "artifacts/m1-lexical-lambda-fixture.o"
     }
   },
@@ -17,7 +17,7 @@
     "world_image": false
   },
   "code": {
-    "end": 91,
+    "end": 94,
     "entry": "wsm_entry",
     "exports": [
       "wsm_entry"
@@ -28,7 +28,7 @@
   },
   "contracts": {
     "cml": {
-      "revision": "7c3ef66020321f31afc60d8633c621e389857acc",
+      "revision": "5b3118904bbe9add16f9c762afb4d0d745455d7a",
       "supported_contract": "2.0"
     },
     "my_lisp": {
@@ -36,12 +36,12 @@
       "revision": "667b587394dc8d3fc8dadff7c925e5bce68ed887"
     },
     "target_abi": {
-      "digest": "a85b53e8b428325fe1d6369f357706523fff0fd2738ce2e0dda35e2b626b454e",
+      "digest": "2c7a161384e9ac566cc257238b6962bdc362860f8e2da0fa30c9a8965894d1cc",
       "schema": "wsm-os-target-v1",
       "version": 1
     }
   },
-  "definition_id": "sha256:8934c04c7fa573aa0ea0d11962364df4b79aead1369f74c1c1f5faca7ba5cce0",
+  "definition_id": "sha256:e7ae273491b2b2da09e8b6167cfe4970547e9c75a0b9f8e4b50e80a80d37e72d",
   "dependencies": [],
   "digest_algorithm": "sha256",
   "generator": {
@@ -78,7 +78,7 @@
       {
         "generated_entry": "wsm_entry",
         "granularity": "definition",
-        "object_end": 91,
+        "object_end": 94,
         "object_start": 0,
         "source_end_byte": 44,
         "source_start_byte": 0

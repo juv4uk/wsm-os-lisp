@@ -1,0 +1,105 @@
+{
+  "artifacts": {
+    "assembly": {
+      "digest": "cf585ee2798d3a4f73071f220083f26816529c6ba32831733dc52824cef6f447",
+      "path": "artifacts/m1-captured-lambda-fixture.s"
+    },
+    "object": {
+      "digest": "b7b8d5f44c2c15d560960624ca18aa8907d17989b74c9f497c24e583ae04a393",
+      "path": "artifacts/m1-captured-lambda-fixture.o"
+    }
+  },
+  "callers": [],
+  "capabilities": {
+    "hot_replacement": false,
+    "inspectable_metadata": true,
+    "loader": false,
+    "world_image": false
+  },
+  "code": {
+    "end": 174,
+    "entry": "wsm_entry",
+    "exports": [
+      "wsm_entry"
+    ],
+    "range_kind": "object-relative",
+    "section": ".text",
+    "start": 0
+  },
+  "contracts": {
+    "cml": {
+      "revision": "5b3118904bbe9add16f9c762afb4d0d745455d7a",
+      "supported_contract": "2.0"
+    },
+    "my_lisp": {
+      "contract": "3.0",
+      "revision": "667b587394dc8d3fc8dadff7c925e5bce68ed887"
+    },
+    "target_abi": {
+      "digest": "2c7a161384e9ac566cc257238b6962bdc362860f8e2da0fa30c9a8965894d1cc",
+      "schema": "wsm-os-target-v1",
+      "version": 1
+    }
+  },
+  "definition_id": "sha256:0e766d3b93b3bd3f0624859caf12ddaa406441c3ffecd9b4c299e4cd5c8bb438",
+  "dependencies": [],
+  "digest_algorithm": "sha256",
+  "generator": {
+    "assembler_family": "gnu-as",
+    "name": "m4-generator",
+    "object_canonicalizer": "gnu-objcopy-remove-note-gnu-property",
+    "object_format": "elf64-x86-64",
+    "target_triple": "x86_64-unknown-none",
+    "version": "0.1.0"
+  },
+  "imports": [
+    "wsm_cons"
+  ],
+  "literal_table": {
+    "digest": "cf1111c59cdf0bfe59e92402308e1a7de85798998f5661635075c0fcaf5bcbd3",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "kind": "symbol",
+        "symbol_id": 1
+      },
+      {
+        "encoded_word": 20,
+        "kind": "symbol",
+        "symbol_id": 2
+      }
+    ]
+  },
+  "schema": "wsm-definition-capsule",
+  "schema_version": 1,
+  "source": {
+    "file_digest": "a28f0a955f7725f620d0c8de7449b7d7a2dc687483dba23f6d12094f8c5e9891",
+    "map": [
+      {
+        "generated_entry": "wsm_entry",
+        "granularity": "definition",
+        "object_end": 174,
+        "object_start": 0,
+        "source_end_byte": 78,
+        "source_start_byte": 0
+      }
+    ],
+    "path": "artifacts/m1-captured-lambda-fixture.wsm",
+    "semantic_digest": "fbbd033ce08992e52d2ce1ca3242e4460f9875d694c9affc0306fc238d4705bc"
+  },
+  "symbol_table": {
+    "digest": "709075550658fba7a27743fa8615f155473610852e116273d54f946827b2591e",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "id": 1,
+        "name": "A"
+      },
+      {
+        "encoded_word": 20,
+        "id": 2,
+        "name": "B"
+      }
+    ]
+  }
+}
