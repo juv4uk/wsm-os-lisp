@@ -3,17 +3,20 @@
 .type wsm_entry, @function
 wsm_entry:
     pushq %r12
-    subq $16, %rsp
+    subq $32, %rsp
     movq %rdi, %r12
     movabsq $59, %rax
     movq %rax, %rsi
-    call .Lidentity_lambda_0
-    jmp .Lidentity_after_1
-.Lidentity_lambda_0:
-    movq %rsi, %rax
+    call .Llambda_0
+    jmp .Llambda_after_1
+.Llambda_0:
+    subq $24, %rsp
+    movq %rsi, 0(%rsp)
+    movq 0(%rsp), %rax
+    addq $24, %rsp
     ret
-.Lidentity_after_1:
-    addq $16, %rsp
+.Llambda_after_1:
+    addq $32, %rsp
     popq %r12
     ret
 .size wsm_entry, .-wsm_entry
