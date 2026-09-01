@@ -1,0 +1,114 @@
+{
+  "artifacts": {
+    "assembly": {
+      "digest": "edac7ed3507695453b3c451632a2e2e0368074cb9107fe58cb804987eab27d56",
+      "path": "artifacts/d1-pci-config-capability-fixture.s"
+    },
+    "object": {
+      "digest": "e116acafe07b7ad1cb8b647f2227a6dfa413c81bdc047b6094bce4d6cae3bec3",
+      "path": "artifacts/d1-pci-config-capability-fixture.o"
+    }
+  },
+  "callers": [],
+  "capabilities": {
+    "hot_replacement": false,
+    "inspectable_metadata": true,
+    "loader": false,
+    "world_image": false
+  },
+  "code": {
+    "end": 704,
+    "entry": "wsm_entry",
+    "exports": [
+      "wsm_entry"
+    ],
+    "range_kind": "object-relative",
+    "section": ".text",
+    "start": 0
+  },
+  "contracts": {
+    "cml": {
+      "revision": "655c4c34e4912b550ffac96d0dee245093671384",
+      "supported_contract": "2.0"
+    },
+    "my_lisp": {
+      "contract": "3.0",
+      "revision": "667b587394dc8d3fc8dadff7c925e5bce68ed887"
+    },
+    "target_abi": {
+      "digest": "f710eb3b26d84b4ea1d09965e79f211474e16a2bffc6b510894c9e7ac3071c74",
+      "schema": "wsm-os-target-v1",
+      "version": 2
+    }
+  },
+  "definition_id": "sha256:a84858b355ffd615d274e5a3876db73ed5fb4289ddd953e07c072d17254a9fe5",
+  "dependencies": [],
+  "digest_algorithm": "sha256",
+  "generator": {
+    "assembler_family": "gnu-as",
+    "name": "m4-generator",
+    "object_canonicalizer": "gnu-objcopy-remove-note-gnu-property",
+    "object_format": "elf64-x86-64",
+    "target_triple": "x86_64-unknown-none",
+    "version": "0.1.0"
+  },
+  "imports": [
+    "wsm_car",
+    "wsm_cdr",
+    "wsm_closure_definition",
+    "wsm_closure_environment",
+    "wsm_closure_new",
+    "wsm_cons",
+    "wsm_eq",
+    "wsm_fail",
+    "wsm_pci_config_capability",
+    "wsm_pci_config_read16"
+  ],
+  "literal_table": {
+    "digest": "cf1111c59cdf0bfe59e92402308e1a7de85798998f5661635075c0fcaf5bcbd3",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "kind": "symbol",
+        "symbol_id": 1
+      },
+      {
+        "encoded_word": 20,
+        "kind": "symbol",
+        "symbol_id": 2
+      }
+    ]
+  },
+  "schema": "wsm-definition-capsule",
+  "schema_version": 1,
+  "source": {
+    "file_digest": "2f9ef1d1d9c8a662e20b318402976fa2e1e13c6806b809cb3f2c6784095d8976",
+    "map": [
+      {
+        "generated_entry": "wsm_entry",
+        "granularity": "definition",
+        "object_end": 704,
+        "object_start": 0,
+        "source_end_byte": 245,
+        "source_start_byte": 0
+      }
+    ],
+    "path": "artifacts/d1-pci-config-capability-fixture.wsm",
+    "semantic_digest": "41b47774fa5780e28805a158c7d9ea702270cd721e86f21ffdc006890103731d"
+  },
+  "symbol_table": {
+    "digest": "709075550658fba7a27743fa8615f155473610852e116273d54f946827b2591e",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "id": 1,
+        "name": "A"
+      },
+      {
+        "encoded_word": 20,
+        "id": 2,
+        "name": "B"
+      }
+    ]
+  }
+}
