@@ -1,0 +1,108 @@
+{
+  "artifacts": {
+    "assembly": {
+      "digest": "c3c987a68cf42463d9b742325d2c8d01ded0662983dd2ce774324fed01c177d7",
+      "path": "artifacts/d2-virtio-blk-status-fixture.s"
+    },
+    "object": {
+      "digest": "4c2728b0460fe5b30b312eab2475ea1bf4b1d49ee1d69bf2d34724edd9195132",
+      "path": "artifacts/d2-virtio-blk-status-fixture.o"
+    }
+  },
+  "callers": [],
+  "capabilities": {
+    "hot_replacement": false,
+    "inspectable_metadata": true,
+    "loader": false,
+    "world_image": false
+  },
+  "code": {
+    "end": 230,
+    "entry": "wsm_entry",
+    "exports": [
+      "wsm_entry"
+    ],
+    "range_kind": "object-relative",
+    "section": ".text",
+    "start": 0
+  },
+  "contracts": {
+    "cml": {
+      "revision": "7adfd0b8ae7bbc092af861c80b3cea433e2eba58",
+      "supported_contract": "2.0"
+    },
+    "my_lisp": {
+      "contract": "3.0",
+      "revision": "667b587394dc8d3fc8dadff7c925e5bce68ed887"
+    },
+    "target_abi": {
+      "digest": "f710eb3b26d84b4ea1d09965e79f211474e16a2bffc6b510894c9e7ac3071c74",
+      "schema": "wsm-os-target-v1",
+      "version": 2
+    }
+  },
+  "definition_id": "sha256:38e360822e18f565b72be2f5c784225c05f3053d0779f7de15637750e9af825f",
+  "dependencies": [],
+  "digest_algorithm": "sha256",
+  "generator": {
+    "assembler_family": "gnu-as",
+    "name": "m4-generator",
+    "object_canonicalizer": "gnu-objcopy-remove-note-gnu-property",
+    "object_format": "elf64-x86-64",
+    "target_triple": "x86_64-unknown-none",
+    "version": "0.1.0"
+  },
+  "imports": [
+    "wsm_eq",
+    "wsm_mmio_capability",
+    "wsm_mmio_read32",
+    "wsm_mmio_write32"
+  ],
+  "literal_table": {
+    "digest": "cf1111c59cdf0bfe59e92402308e1a7de85798998f5661635075c0fcaf5bcbd3",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "kind": "symbol",
+        "symbol_id": 1
+      },
+      {
+        "encoded_word": 20,
+        "kind": "symbol",
+        "symbol_id": 2
+      }
+    ]
+  },
+  "schema": "wsm-definition-capsule",
+  "schema_version": 1,
+  "source": {
+    "file_digest": "11da348addce06dd61c2ef12766d0d0479c8cc36226da1461713943215d70ca2",
+    "map": [
+      {
+        "generated_entry": "wsm_entry",
+        "granularity": "definition",
+        "object_end": 230,
+        "object_start": 0,
+        "source_end_byte": 118,
+        "source_start_byte": 0
+      }
+    ],
+    "path": "artifacts/d2-virtio-blk-status-fixture.wsm",
+    "semantic_digest": "e398e873e220ec5180bbe95aae38a384ee9da92b15d4409bf5cc5bd4d346d8a8"
+  },
+  "symbol_table": {
+    "digest": "709075550658fba7a27743fa8615f155473610852e116273d54f946827b2591e",
+    "entries": [
+      {
+        "encoded_word": 12,
+        "id": 1,
+        "name": "A"
+      },
+      {
+        "encoded_word": 20,
+        "id": 2,
+        "name": "B"
+      }
+    ]
+  }
+}
