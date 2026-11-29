@@ -50,6 +50,8 @@
 | `wsm-desktop` | гілка `feat/fpc-pe-exports-inventory-20261128`, HEAD `6a66ca7…`, PR #844 OPEN | Guix `4e5195be…`; FPC WASI `6b9f4533…`; `wsm-wasi-witness/1`, naming `wsm-*.wasm` | Guix-чек PR #844 був `IN_PROGRESS`; зелений Pascal-чек **не** доводить WASI witness |
 | `wsm-os-lisp` (цей репозиторій) | Rust `1.100.1`, Wasmtime `51.0.0` | `wsm-core` на `wasm32-wasip1`; 24 pinned G3.2 result record; схема `wsm-rust-wasi-lisp-witness/1`; allowlist 4 імпорти | oracle скопійовано з `wsm-lazarus` під SHA `b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78`; частковий паритет, не повна conformance |
 
+Snapshot бота `sync-language-contract.yml` зберігається в `contracts/my-lisp/upstream-observation.lisp` (SHA збігається з `contracts/my-lisp/lock.lisp`), а не поверх активного `contracts/my-lisp/language-contract.lisp`. Причина: спостережуваний зріз `sens@bb651be…` містить до-12.0 формулювання в `note`, тому пряме перезаписування ламає вимогу «контракт всюди 12». Спостереження лишається provenance; чинна локальна проєкція — Contract 12.0.
+
 ## 5. Спільні конвенції для WASI-свідка
 
 - Формат result record: байт-у-байт stdout/stderr/exit + SHA-256 модуля + `--runtime-version` (за зразком `wsm-desktop/scripts/wasi_smoke.py`, схема `wsm-wasi-witness/1`).
