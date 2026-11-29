@@ -18,7 +18,7 @@
 
 - `src/wsm.registry.pas` — використовує `TSid8`; Contract 12.0 забороняє SID8 як активну семантичну/reader/compiler/evaluator основу.
 - `src/wsm.eval.pas` — evaluator dispatch побудований на `TSid8`; його trampoline, lexical/global environment і тестові ідеї можна переносити окремо, але dispatch треба перевести на точні домен-кваліфіковані ідентичності Contract 12.0.
-- `external/sens` всередині Lazarus — його pin відповідає Contract 9.0 і не є authority для `wsm-os-lisp`.
+- `external/sens` всередині Lazarus — його pin `2c498b35af53c085450eac6f51b87facf7f9aa47` містить чинний Contract 12.0 (owner-ratified 2026-10-25), але є лише provenance залежності Lazarus і не є authority для `wsm-os-lisp`. `9.0` у `refs/tier1-baseline.properties` — tier-1 corpus baseline Lazarus, а не версія цього SENS контракту.
 
 ## Правило перенесення
 

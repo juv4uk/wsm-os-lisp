@@ -151,14 +151,14 @@ def selftest() -> int:
     program = "(synthetic-current-case)"
     identity_trace = [{"domain": 3, "bits": "111"}]
     case_identity = {
-        "contract": "11.8",
+        "contract": "12.0",
         "program_encoding": "canonical-source",
         "program": program,
     }
     oracle = {
         "schema": SCHEMA,
         "case_id": "case-" + sha256_text(canonical_json(case_identity)),
-        "contract": "11.8",
+        "contract": "12.0",
         "upstream_sha": "0" * 40,
         "producer_layer": "L0",
         "producer": "sens-oracle:selftest",

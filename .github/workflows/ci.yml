@@ -41,6 +41,8 @@ jobs:
         run: bash scripts/check-gate-budget.sh
       - name: Verify open language policy and pinned Lazarus source
         run: bash scripts/check-language-policy.sh
+      - name: Verify Rust/WASI substrate pin and cross-repo pin map
+        run: bash scripts/check-wasi-pin-map.sh
       - name: Prove pure assembly runtime has no forbidden host imports
         run: bash scripts/check-runtime-symbols.sh
       - name: Guard finite UART poll and distinct transport-failure exit (#31)
