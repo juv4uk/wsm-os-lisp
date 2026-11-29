@@ -33,7 +33,11 @@ cargo build --locked --release -p wsm-core --lib --target wasm32-unknown-unknown
 
 # Runtime version is part of the witness: a different Wasmtime is a different
 # observation even when the module bytes are identical.
-cargo tree --locked -p wsm-host --depth 1 2>&1 | grep -Fq 'wasmtime v51.0.0' \
+# Capture the tree before grepping: with `pipefail`, an early `grep -q` exit
+# can turn cargo's SIGPIPE into a false dependency-pin failure on Linux.
+HOST_TREE="$(cargo tree --locked -p wsm-host --depth 1 2>&1)" \
+  || fail "cargo tree could not resolve wsm-host dependencies"
+grep -Fq 'wasmtime v51.0.0' <<<"$HOST_TREE" \
   || fail "pinned Wasmtime 51.0.0 is not in the dependency graph"
 
 # The linker emits the module with wasi-libc startup; verify the semantic
