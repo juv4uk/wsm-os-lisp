@@ -73,6 +73,10 @@ The inspected, commit-pinned reuse decisions are recorded in
 The executable milestone sequence and evidence gates are in
 [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md).
 
+The Rust/WASI Lisp-machine substrate witness is specified in
+[docs/ADR-010-RUST-WASI-SUBSTRATE-WITNESS.md](docs/ADR-010-RUST-WASI-SUBSTRATE-WITNESS.md)
+and replayed by `bash scripts/check-rust-lisp-machine.sh`.
+
 The privacy-scrubbed physical and WSL target inventory is in
 [docs/OWNER-HARDWARE-PROFILE.md](docs/OWNER-HARDWARE-PROFILE.md).
 
@@ -211,6 +215,10 @@ QEMU x86_64 boot
 
 Послідовність виконання етапів та їхні критерії доказів знаходяться у
 [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md).
+
+Свідок лісп-машини на Rust/WASI описано у
+[docs/ADR-010-RUST-WASI-SUBSTRATE-WITNESS.md](docs/ADR-010-RUST-WASI-SUBSTRATE-WITNESS.md);
+його відтворює `bash scripts/check-rust-lisp-machine.sh`.
 
 Очищений від приватної інформації інвентар фізичного обладнання та WSL
 знаходиться у [docs/OWNER-HARDWARE-PROFILE.md](docs/OWNER-HARDWARE-PROFILE.md).

@@ -1,0 +1,14 @@
+[package]
+name = "wsm-core"
+version = "0.1.0"
+edition = "2021"
+license = "VOLNOST"
+description = "no_std/no_alloc Lisp machine core: bounded D1/D3 reader and evaluator"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "wsm-core"
+path = "src/main.rs"
+test = false

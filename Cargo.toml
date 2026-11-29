@@ -1,0 +1,13 @@
+# Rust substrate for the SENS Lisp Machine witness.
+# Semantic authority: juv4uk/sens Contract 12.0. This workspace owns only
+# mechanisms and evidence; it never defines a language identity or law.
+[workspace]
+members = ["crates/wsm-core", "crates/wsm-host"]
+resolver = "2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

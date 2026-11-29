@@ -1,0 +1,270 @@
+{
+  "cases": [
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "()\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "()\n",
+      "matched": true,
+      "source_projection": "()"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "1\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "1\n",
+      "matched": true,
+      "source_projection": "так"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "0\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "0\n",
+      "matched": true,
+      "source_projection": "ні"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "()\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "()\n",
+      "matched": true,
+      "source_projection": "(як-є ())"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "(())\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "(())\n",
+      "matched": true,
+      "source_projection": "(як-є (()))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "(1110010 1110011 1101110)\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "(1110010 1110011 1101110)\n",
+      "matched": true,
+      "source_projection": "(як-є кіт)"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "(1101110 1100110 1110010)\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "(1101110 1100110 1110010)\n",
+      "matched": true,
+      "source_projection": "(як-є так)"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "((1110010 1110011 1101110) (1100111 1110100 1100011))\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "((1110010 1110011 1101110) (1100111 1110100 1100011))\n",
+      "matched": true,
+      "source_projection": "(як-є (кіт пес))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "(1110010 1110011 1101110)\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "(1110010 1110011 1101110)\n",
+      "matched": true,
+      "source_projection": "(перше (як-є (кіт пес)))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "((1100111 1110100 1100011))\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "((1100111 1110100 1100011))\n",
+      "matched": true,
+      "source_projection": "(решта (як-є (кіт пес)))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "(1)\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "(1)\n",
+      "matched": true,
+      "source_projection": "(сполучити так ())"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "(1 . 0)\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "(1 . 0)\n",
+      "matched": true,
+      "source_projection": "(сполучити так ні)"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "0\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "0\n",
+      "matched": true,
+      "source_projection": "(перше (сполучити ні ()))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "()\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "()\n",
+      "matched": true,
+      "source_projection": "(решта (сполучити так ()))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "1\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "1\n",
+      "matched": true,
+      "source_projection": "(атом? ())"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "1\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "1\n",
+      "matched": true,
+      "source_projection": "(атом? ні)"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "0\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "0\n",
+      "matched": true,
+      "source_projection": "(атом? (як-є (кіт)))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "1\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "1\n",
+      "matched": true,
+      "source_projection": "(атом? (перше (сполучити ні ())))"
+    },
+    {
+      "actual_exit": 0,
+      "actual_stderr": "",
+      "actual_stdout": "0\n",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout": "0\n",
+      "matched": true,
+      "source_projection": "(атом? (сполучити так ()))"
+    },
+    {
+      "actual_exit": 1,
+      "actual_stderr": "sens: current SENS execution rejected: car expects a non-empty list · car ochikuie neporozhnii spysok · car erwartet eine nicht leere Liste [physical_form_index=0 physical_word_start=0 physical_word_end=5] · at / pozytsiia / Stelle 0..5\n",
+      "actual_stdout": "",
+      "expected_exit": 1,
+      "expected_stderr": "sens: current SENS execution rejected: car expects a non-empty list · car ochikuie neporozhnii spysok · car erwartet eine nicht leere Liste [physical_form_index=0 physical_word_start=0 physical_word_end=5] · at / pozytsiia / Stelle 0..5\n",
+      "expected_stdout": "",
+      "matched": true,
+      "source_projection": "(перше ())"
+    },
+    {
+      "actual_exit": 1,
+      "actual_stderr": "sens: current SENS execution rejected: cdr expects a non-empty list · cdr ochikuie neporozhnii spysok · cdr erwartet eine nicht leere Liste [physical_form_index=0 physical_word_start=0 physical_word_end=5] · at / pozytsiia / Stelle 0..5\n",
+      "actual_stdout": "",
+      "expected_exit": 1,
+      "expected_stderr": "sens: current SENS execution rejected: cdr expects a non-empty list · cdr ochikuie neporozhnii spysok · cdr erwartet eine nicht leere Liste [physical_form_index=0 physical_word_start=0 physical_word_end=5] · at / pozytsiia / Stelle 0..5\n",
+      "expected_stdout": "",
+      "matched": true,
+      "source_projection": "(решта ні)"
+    },
+    {
+      "actual_exit": 1,
+      "actual_stderr": "sens: current SENS execution rejected: 111: expected 2 arguments; received 1 [physical_form_index=0 physical_word_start=0 physical_word_end=5] · at / pozytsiia / Stelle 0..5\n",
+      "actual_stdout": "",
+      "expected_exit": 1,
+      "expected_stderr": "sens: current SENS execution rejected: 111: expected 2 arguments; received 1 [physical_form_index=0 physical_word_start=0 physical_word_end=5] · at / pozytsiia / Stelle 0..5\n",
+      "expected_stdout": "",
+      "matched": true,
+      "source_projection": "(сполучити так)"
+    },
+    {
+      "actual_exit": 1,
+      "actual_stderr": "sens: current SENS execution rejected: D3:001: expected / ochikuvalosia / erwartet 1; received / otrymano / erhalten 0 [physical_form_index=0 physical_word_start=0 physical_word_end=3] · at / pozytsiia / Stelle 0..3\n",
+      "actual_stdout": "",
+      "expected_exit": 1,
+      "expected_stderr": "sens: current SENS execution rejected: D3:001: expected / ochikuvalosia / erwartet 1; received / otrymano / erhalten 0 [physical_form_index=0 physical_word_start=0 physical_word_end=3] · at / pozytsiia / Stelle 0..3\n",
+      "expected_stdout": "",
+      "matched": true,
+      "source_projection": "(як-є)"
+    },
+    {
+      "actual_exit": 1,
+      "actual_stderr": "sens: current SENS execution rejected: 010: expected 1 arguments; received 2 [physical_form_index=0 physical_word_start=0 physical_word_end=7] · at / pozytsiia / Stelle 0..7\n",
+      "actual_stdout": "",
+      "expected_exit": 1,
+      "expected_stderr": "sens: current SENS execution rejected: 010: expected 1 arguments; received 2 [physical_form_index=0 physical_word_start=0 physical_word_end=7] · at / pozytsiia / Stelle 0..7\n",
+      "expected_stdout": "",
+      "matched": true,
+      "source_projection": "(атом? так ні)"
+    }
+  ],
+  "comparison": "byte-exact stdout, stderr and exit for every pinned record",
+  "core": "wsm-core (no_std, no_alloc)",
+  "host": "wsm-host / wasmtime 51.0.0",
+  "import_allowlist": [
+    "proc_exit",
+    "fd_write",
+    "args_sizes_get",
+    "args_get"
+  ],
+  "language_contract": "12.0",
+  "module_sha256": "b854ee7b1a3ea7c1c0ea20908ffe544fd3a72e764d1a7a82c768f66331c29135",
+  "negative_unadmitted": {
+    "exit": 1,
+    "fail_closed": true,
+    "source": "(+ 1 2)",
+    "stderr": "WSM-CORE-FAIL-CLOSED\n",
+    "stdout": ""
+  },
+  "oracle": {
+    "path": "evidence/lazarus-nativeeval-g3-2/witness.json",
+    "schema": "lazarus-native-d3-physical-witness/v1",
+    "sens_pin": "1f1bf676eeac605e065035d9dd2adaae807f1788",
+    "sha256": "b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78"
+  },
+  "schema": "wsm-rust-wasi-lisp-witness/1",
+  "status": "PASS"
+}

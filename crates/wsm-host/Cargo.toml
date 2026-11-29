@@ -1,0 +1,15 @@
+[package]
+name = "wsm-host"
+version = "0.1.0"
+edition = "2021"
+license = "VOLNOST"
+description = "std host that replays pinned SENS result records against the Rust WASI core"
+
+[[bin]]
+name = "wsm-host"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "=1.0.105"
+serde_json = "=1.0.154"
+wasmtime = "=51.0.0"
