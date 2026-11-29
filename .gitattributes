@@ -10,3 +10,6 @@
 *.всм linguist-language=Common-Lisp linguist-detectable=true -linguist-vendored -linguist-generated -linguist-documentation
 *.мій linguist-language=Common-Lisp linguist-detectable=true -linguist-vendored -linguist-generated -linguist-documentation
 *.лісп linguist-language=Common-Lisp linguist-detectable=true -linguist-vendored -linguist-generated -linguist-documentation
+
+# Vendored evidence is byte-pinned: do not normalize its CRLF line endings.
+evidence/lazarus-nativeeval-g3-2/witness.json -text -whitespace

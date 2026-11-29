@@ -1,7 +1,7 @@
 ; language-contract.lisp — ЧИННИЙ КОНТРАКТ SENS 12.0.
 ; РАТИФІКОВАНО ВЛАСНИКОМ 2026-10-25, явне рішення: «затвердити».
 ; Канонічний ратифікований текст: contracts/language-contract-12.lisp.
-; Контракт 11.9 зберігається як історичний попередник; його відступи
+; Попередня версія 11.9 зберігається як історичний попередник; її відступи
 ; щодо живої SID8/Sens8/Function8 сумісності ВТРАТИЛИ ЧИННІСТЬ.
 ; D1 відповідає на примітивні предикати лише так/ні.
 ; D3:000 () є порожнім списком; складні похідні запити можуть ним
@@ -50,9 +50,9 @@
  (owner-ratification . "2026-10-25: явне затвердження власника")
  (implementation-status . ratified-law-migration-not-complete)
  (status . owner-ratified-current-domain-qualified-authority)
- (supersedes . "Contract 10.0 flat Function8 identity authority")
+ (supersedes . "flat Function8 identity authority of earlier contract versions")
  (historical-snapshot . "docs/archive/historical/language-contract-10.0.lisp")
- (note . "Contract 11.8 owner-ratifies D1–D9 as the current foundation chain. D1–D8 retain their prior authorities; D9 is owner-ratified 512/512 in #4008 over the full #4007 v1 map. D9 residency is semantic authority, while callable/mechanism admission remains separate and may fail closed. Historical Sens8/Sid8/Function8, semantic-registry source codes and pre-ratification D9 placement evidence remain provenance only. Contract 11.9 added D10 whole-domain owner ratification; Contract 12.0 now supersedes its legacy fallbacks, retains exact-domain residency and makes D12 the first numeric rung. Ratification never proves native implementation or physical CI.")
+ (note . "Contract 12.0 is the owner-ratified normative authority. The earlier 11.8 ratification owner-ratified D1–D9 as its foundation chain. D1–D8 retain their prior authorities; D9 is owner-ratified 512/512 in #4008 over the full #4007 v1 map. D9 residency is semantic authority, while callable/mechanism admission remains separate and may fail closed. Historical Sens8/Sid8/Function8, semantic-registry source codes and pre-ratification D9 placement evidence remain provenance only. The earlier 11.9 ratification added D10 whole-domain owner ratification; Contract 12.0 supersedes those legacy fallbacks, retains exact-domain residency and makes D12 the first numeric rung. Ratification never proves native implementation or physical CI.")
  (covers . (G1 G2 G3 G4 G5 G6 G7 G8 S1 S2 S3))
  (invariants
    . ((contract-12-owner-decision
