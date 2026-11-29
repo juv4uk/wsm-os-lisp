@@ -100,3 +100,16 @@ jobs:
       - name: Prove device failure is distinguishable from Lisp semantic failure (issue #40)
         run: bash scripts/check-condition-distinguishability.sh
 
+  rust-lisp-machine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replay pinned SENS G3.2 result records through Rust/WASI
+        run: bash scripts/check-rust-lisp-machine.sh
+      - name: Upload byte-exact host witness
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-lisp-machine-witness
+          path: evidence/rust-lisp-machine/witness.json
+

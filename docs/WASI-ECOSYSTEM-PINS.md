@@ -48,6 +48,7 @@
 | `cml` | `master 22a68980…`; SENS gitlink `d0787a40…`; observed-current `92739b05…`; ABI `a4b6c44f…` | WASI backend у `wasm32-wasip1`, allowlist `fd_write`/`proc_exit`, Wasmtime 51.0.0 | робоче дерево має незакомічені зміни іншого агента |
 | `wsm-lazarus` | `f5f795ce…`; SENS gitlink `2c498b35…`, mccarthy-eval `1ae9745b…` | FPC-свідок, `lazarus-native-d3-physical-witness/v1` у `evidence/nativeeval-g3-2/witness.json` | **обидва submodule не ініціалізовані** → `scripts/check-pin.sh` зараз не пройде |
 | `wsm-desktop` | гілка `feat/fpc-pe-exports-inventory-20261128`, HEAD `6a66ca7…`, PR #844 OPEN | Guix `4e5195be…`; FPC WASI `6b9f4533…`; `wsm-wasi-witness/1`, naming `wsm-*.wasm` | Guix-чек PR #844 був `IN_PROGRESS`; зелений Pascal-чек **не** доводить WASI witness |
+| `wsm-os-lisp` (цей репозиторій) | Rust `1.100.1`, Wasmtime `51.0.0` | `wsm-core` на `wasm32-wasip1`; 24 pinned G3.2 result record; схема `wsm-rust-wasi-lisp-witness/1`; allowlist 4 імпорти | oracle скопійовано з `wsm-lazarus` під SHA `b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78`; частковий паритет, не повна conformance |
 
 ## 5. Спільні конвенції для WASI-свідка
 
@@ -56,6 +57,7 @@
 - Розділення заяв: build-чек і witness-чек — окремі jobs; `not-run` падає, а не стає зеленим.
 - Capability surface: `wasm32-wasip1`, Preview 1, мінімум `fd_write`/`proc_exit`; файлова система й мережа — лише через явні хости.
 - Мова не визначає семантику: Rust/WASI — субстрат; довідковий oracle — pinned result record, не host boolean.
+- Схема цього репозиторію — `wsm-rust-wasi-lisp-witness/1`: окрім stdout/stderr/exit фіксує SHA-256 WASI-модуля, allowlist імпортів і шлях/oracle SHA; генерується `scripts/check-rust-lisp-machine.sh`.
 
 ## 6. Відкриті питання для координації
 
