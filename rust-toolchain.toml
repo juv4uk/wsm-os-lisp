@@ -1,0 +1,18 @@
+# Exact Rust substrate pin for wsm-os-lisp (owner directive 2026-11-29).
+# Semantic authority stays in juv4uk/sens Contract 12.0; this file pins only
+# the execution substrate toolchain, never a language semantics decision.
+#
+# Verified locally: rustc 1.100.1 (20ddd0171 2026-11-25), LLVM 23.1.5,
+# cargo 1.100.1 (3acc79c0c 2026-11-05). Evidence:
+# C:/Users/juv4u/AppData/Local/Temp/opencode/rust-smoke/EVIDENCE.md
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy", "rust-src", "llvm-tools-preview"]
+targets = [
+  "x86_64-pc-windows-msvc",
+  "x86_64-unknown-none",
+  "x86_64-unknown-uefi",
+  "wasm32-wasip1",
+  "wasm32-unknown-unknown",
+]

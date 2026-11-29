@@ -19,14 +19,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Exact upstream SHA, not a floating @main: the synced contract must be
+  # attributable to a fixed sens revision. This is the same revision recorded
+  # in contracts/my-lisp/lock.lisp; both workflow files were verified at it
+  # with `git cat-file -e` before pinning.
   sync:
     if: github.event_name != 'pull_request'
     permissions:
       contents: write
-    uses: juv4uk/sens/.github/workflows/sync-language-contract.yml@main
+    uses: juv4uk/sens/.github/workflows/sync-language-contract.yml@bb651be64453c12aae66169f2f66bf7bd7daf503
 
   verify:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: juv4uk/sens/.github/workflows/verify-language-contract.yml@main
+    uses: juv4uk/sens/.github/workflows/verify-language-contract.yml@bb651be64453c12aae66169f2f66bf7bd7daf503

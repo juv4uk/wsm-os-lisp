@@ -1,0 +1,66 @@
+# WASI-екосистема: pin-карта й межі оновлень
+
+**Дата:** 2026-11-29
+**Статус:** observation + decision record; **`runtime-proven`** лише для локальних smoke-свідків інструментів, **`statically proven`** для збігів gitlink/manifest і наявності файлів, усе інше — **`UNPROVEN` / coverage limitation**
+**Сфера:** `wsm-os-lisp`, `sens`, `cml`, `wsm-lazarus`, `wsm-desktop`
+
+Це спільний артефакт для агентів екосистеми. Він не надає жодному репозиторію семантичної влади: вона належить SENS Contract 12.0.
+
+## 1. Чинні піни `wsm-os-lisp`
+
+| Об'єкт | Значення | Джерело | Рішення |
+|---|---|---|---|
+| target ABI v11 | `b2176f95e1965d6c3c425dd42bde95958d5d4469` | `target-abi-pin.lisp:5` | **не просувати** без свіжого gate |
+| projection SHA | `ca9eab483faac8a09ff05adfe547b93e03580e1c78ee896c698ea2453e375ed5` | `target-abi-pin.lisp:9` | збігається з CML `tests/target_abi_v11_pin_test.rs` |
+| CML compiler | `004362ea3dbda8a0d2f73eb69c5b7ae43e07a609` | `contracts/cml.lock:6` | **не просувати** до `22a68980…` без Contract-12 replay |
+| CML SENS | `d0787a40fcea36501747732aa61b6de19fe29c70` | `contracts/cml.lock:7` | зріз до ратифікації Contract 12.0; залишається з чесною забороною conformance |
+| fixture CML | `48f9b1566f899a48132bbff44ecf33f816e2cbd9` | `contracts/fixture-cml.lock:4` | історична фікстура, не активний компілятор |
+| wsm-lazarus | `f5f795ce095f301e987d74aed57948d1bc4e137c` | `refs/wsm-lazarus-pin.lisp:7` + gitlink | збігається (`statically proven`) |
+| Lazarus SENS | `2c498b35af53c085450eac6f51b87facf7f9aa47` | `refs/wsm-lazarus-pin.lisp:12` | безпосередньо містить Contract 12.0, owner-ratified 2026-10-25 |
+| SENS contract corpus | `bb651be64453c12aae66169f2f66bf7bd7daf503`, sha256 `2a837439a4bcd48fd8e68a356d080757fcc3f2d359f810ed0f2d66d033f12bf6` | `contracts/my-lisp/lock.lisp:9-10` | оновлено sync-комітом `0d8a834` |
+| compiler-oracle corpus | `4a5dba0d1d61103385406ef2821d76661442621c` | `contracts/my-lisp/compiler-corpus.lock.lisp:9` | ordinals `(1 2 8)` |
+| Rust toolchain | `1.100.1` (`20ddd0171`, 2026-11-25), LLVM 23.1.5 | `rust-toolchain.toml` | **новий pin**; 5 цілей, rustfmt/clippy/rust-src/llvm-tools |
+| CI reusable workflow | `juv4uk/sens/.github/workflows/{sync,verify}-language-contract.yml@bb651be6…` | `.github/workflows/sync-my-lisp-contract.yml:30,36` | **оновлено** з плаваючого `@main` |
+
+## 2. Що оновлено цим проходом
+
+1. `refs/wsm-lazarus-pin.lisp`: хибний label `(nested-sens-contract . "9.0")` → `12.0` з датою й статусом. SHA **не змінено**: `2c498b35…` справді містить Contract 12.0; `9.0` належить tier-1 corpus baseline Lazarus, а не цьому SENS commit. Те саме виправлено в `docs/ADR-009…:47`.
+2. `AGENTS.md:20`: урізаний `48f9b156...` розширено до повного 40-символьного SHA з `contracts/fixture-cml.lock`.
+3. `.github/workflows/sync-my-lisp-contract.yml`: `@main` → точний `bb651be6…`, той самий revision, що в `contracts/my-lisp/lock.lisp`. Обидва workflow-файли перевірені `git cat-file -e` на цьому коміті (`statically proven`).
+4. Додано `rust-toolchain.toml` із точною версією та цілями `x86_64-pc-windows-msvc`, `x86_64-unknown-none`, `x86_64-unknown-uefi`, `wasm32-wasip1`, `wasm32-unknown-unknown`. `rustup show` у каталозі репозиторію підтверджує active toolchain `1.100.1-x86_64-pc-windows-msvc` і всі 5 цілей (`runtime-proven` для інструменту).
+
+## 3. Що свідомо НЕ оновлено
+
+| Кандидат | Чому не оновлюємо |
+|---|---|
+| `b2176f95…` → `a4b6c44f…` (target ABI) | Локальний `wsm-target-contract` — shallow/grafted, pinned object відсутній; не можна довести еквівалентність двох комітів. CML уже тестує `a4b6c44f…` із тим самим projection SHA, але це **не** доказ для нашого gate. Потрібен свіжий `check-target-abi-authority.sh`. |
+| `004362ea…` → `22a68980…` (CML) | Новий WASI backend у 8 комітах не пройшов Contract-12 replay/negative witness у цьому репозиторії. CML-агент ще працює (незакомічені `compatibility.lisp`, `docs/wasi-backend.md`, `src/sens_current_lowering.rs`, `tests/wasi_backend_test.rs`). |
+| `d0787a40…` → Contract 12.0 SENS у CML | CML явно відстежує `92739b05…` як observed-current, але root AST/IR і решта backends ще не мігровані. AGENTS.md забороняє заявляти повну conformance. |
+| `59cf0b31…` → `92fafd34…` (sens) | sens-агент активно пушить WASI-коміти (`140bf9900`, `92fafd34…` тощо); локальна гілка `main` відстає на 10. Фіксувати рухомий tip як пін не можна; для CI обрано стабільний `bb651be6…`. |
+| Guix channel lock | У `wsm-os-lisp` немає `channels.lock.scm`; у `wsm-desktop` він є (`4e5195be…`). Додавання — окремий перевірений зріз, не частина цього оновлення. |
+| 54 SHA в `branch-disposition.lisp` | Архівні адреси за наказом «жодних нових гілок»; просуванню не підлягають. |
+
+## 4. Перехресний стан (на 2026-11-29, read-only)
+
+| Репо | HEAD / pin | WASI-стан | Застереження |
+|---|---|---|---|
+| `sens` | локальний `main` `59cf0b31…` [origin/main: behind 10]; remote `92fafd34…` | Contract 12.0 ратифіковано; remote додає WASI/D7/Core backend; `rust-toolchain.toml` = `1.99.0` | **розбіжність toolchain**: sens `1.99.0` vs тут `1.100.1` — треба узгодити |
+| `cml` | `master 22a68980…`; SENS gitlink `d0787a40…`; observed-current `92739b05…`; ABI `a4b6c44f…` | WASI backend у `wasm32-wasip1`, allowlist `fd_write`/`proc_exit`, Wasmtime 51.0.0 | робоче дерево має незакомічені зміни іншого агента |
+| `wsm-lazarus` | `f5f795ce…`; SENS gitlink `2c498b35…`, mccarthy-eval `1ae9745b…` | FPC-свідок, `lazarus-native-d3-physical-witness/v1` у `evidence/nativeeval-g3-2/witness.json` | **обидва submodule не ініціалізовані** → `scripts/check-pin.sh` зараз не пройде |
+| `wsm-desktop` | гілка `feat/fpc-pe-exports-inventory-20261128`, HEAD `6a66ca7…`, PR #844 OPEN | Guix `4e5195be…`; FPC WASI `6b9f4533…`; `wsm-wasi-witness/1`, naming `wsm-*.wasm` | Guix-чек PR #844 був `IN_PROGRESS`; зелений Pascal-чек **не** доводить WASI witness |
+
+## 5. Спільні конвенції для WASI-свідка
+
+- Формат result record: байт-у-байт stdout/stderr/exit + SHA-256 модуля + `--runtime-version` (за зразком `wsm-desktop/scripts/wasi_smoke.py`, схема `wsm-wasi-witness/1`).
+- Нейминг: `wsm-*.wasm` як build output; жодного `*_wasm`; бінарники в repo не комітимо.
+- Розділення заяв: build-чек і witness-чек — окремі jobs; `not-run` падає, а не стає зеленим.
+- Capability surface: `wasm32-wasip1`, Preview 1, мінімум `fd_write`/`proc_exit`; файлова система й мережа — лише через явні хости.
+- Мова не визначає семантику: Rust/WASI — субстрат; довідковий oracle — pinned result record, не host boolean.
+
+## 6. Відкриті питання для координації
+
+1. Яку версію toolchain узгодити для всієї екосистеми — `1.99.0` (sens) чи `1.100.1` (тут)?
+2. Чи ініціалізувати `external/sens` і `external/mccarthy-eval` у `wsm-lazarus` (їхній `check-pin.sh` зараз не проходить)?
+3. Після якого саме witness можна просунути CML pin у `wsm-os-lisp` на `22a68980…`?
+4. Чи додати Guix channel lock у `wsm-os-lisp` за зразком `wsm-desktop/channels.lock.scm`?
+5. Чи прийняти `92739b05…` як observed-current contract у нашому pin-маніфесті окремо від build-SENS `d0787a40…`?

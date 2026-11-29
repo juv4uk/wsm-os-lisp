@@ -2,7 +2,8 @@
 ;; Verified 2026-11-27: current SENS source and MMIO target operations lower
 ;; to freestanding x86 without SID8 dispatch; finite D1/EQ/COND polling is
 ;; covered by CML test and WSM QEMU integration.
-;; CML's SENS submodule remains Contract 11.8-era; not full Contract 12.0 yet.
+;; CML's SENS submodule is pinned to d0787a40fcea36501747732aa61b6de19fe29c70,
+;; a snapshot predating Contract 12.0; full Contract 12.0 conformance is not claimed.
 (cml-revision "004362ea3dbda8a0d2f73eb69c5b7ae43e07a609")
 (sens-submodule-revision "d0787a40fcea36501747732aa61b6de19fe29c70")
 (target-abi-revision "b2176f95e1965d6c3c425dd42bde95958d5d4469")

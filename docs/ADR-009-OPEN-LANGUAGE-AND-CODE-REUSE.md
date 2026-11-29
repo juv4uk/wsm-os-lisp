@@ -44,7 +44,7 @@
 
 Цей пін дає відтворюване джерело Pascal-компонентів, тестів, benchmark harness і механізмів перевірки provenance. Його власний license notice «ВОЛЬНІСТЬ» має зберігатися при копіюванні; це не MIT і не слід називати його MIT.
 
-Важливо: цей Lazarus commit містить власний вкладений SENS pin `2c498b35af53c085450eac6f51b87facf7f9aa47`, пов'язаний із його Contract 9.0 baseline. Він не замінює SENS Contract 12.0 у `wsm-os-lisp`. Семантична влада залишається у чинного upstream SENS Contract 12.0.
+Важливо: цей Lazarus commit містить власний вкладений SENS pin `2c498b35af53c085450eac6f51b87facf7f9aa47`. Безпосередня перевірка цього SENS commit показує `contracts/language-contract-12.lisp` з версією `12.0`, датою `2026-10-25` і статусом `owner-ratified-active`. Позначення `9.0` у `refs/tier1-baseline.properties` Lazarus належить його tier-1 corpus baseline, а не цьому SENS commit; до цього SHA не можна прикріплювати застарілий номер контракту. Він не замінює SENS Contract 12.0 у `wsm-os-lisp`. Семантична влада залишається у чинного upstream SENS Contract 12.0.
 
 Код із Lazarus не відкидається через мову. Водночас конкретні модулі можуть вимагати семантичної адаптації: `wsm.domain.pas` — кандидат для перенесення host-механізму після адаптації під Contract 12.0; `wsm.registry.pas` і `wsm.eval.pas` містять SID8-механізми й не повинні бути підключені як активний evaluator без міграції та conformance evidence.
 
