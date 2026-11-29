@@ -62,16 +62,17 @@
 
 **Чому не `(+ 1 2)` → `3`:** вихідний критерій зрізу 1 був ілюстрацією, а не pinned result record. У цьому репозиторії немає ратифікованого oracle для D12-арифметики, тому свідок відтворює результат-рекорди `wsm-lazarus`, а не вигадує локальну істину. Арифметичне співставлення буде окремим зрізом після появи відповідного pinned witness.
 
-## 8. Evidence цього коміту
+## 7. Evidence цього коміту
 
 - level: `core` (механізм), `host` (гарнес); target: `wasm32-wasip1`; portable `no_std`;
 - user journey: розробник запускає `bash scripts/check-rust-lisp-machine.sh`, бачить 24 рядки `CASE ... matched=true`, один `CASE negative ... fail_closed=true` і фінальний `RUST-LISP-MACHINE-PASS` з SHA-256 модуля;
 - fail safely: невідома проєкція, символ без прив’язки, хибна арність, порожня голова для `перше`/`решта`, переповнення арени й зайвий ввід дають exit 1, порожній stdout і жодного часткового результату; для п’яти pinned негативів stderr байт-у-байт збігається з SENS-записом;
 - evidence: `evidence/lazarus-nativeeval-g3-2/witness.json` (копія з pin-шляху, provenance у `PROVENANCE.md`, SHA див. вище), `evidence/rust-lisp-machine/witness.json` (генерується гейтом; module SHA-256 `b854ee7b1a3ea7c1c0ea20908ffe544fd3a72e764d1a7a82c768f66331c29135`), `crates/wsm-core/src/lib.rs` (selftest на всі 24 записи), CI job `rust-lisp-machine`;
+- CI: run `46324310367` на `0ddefd0947a557b63cb4a291ba264477af3e5aa8` — `contracts` success, `rust-lisp-machine` success (2m27s), byte-exact host witness завантажено artifact'ом;
 - ports comparand: SENS `sens_stdout`/`sens_stderr`/`sens_exit` з pinned witness; жодного редагування еталона;
 - залізо: watt/MeV тут не вимірюється; switches — pinned toolchain `1.100.1`, wasmtime `51.0.0`, i5-6400/16 GiB host profile з `docs/OWNER-HARDWARE-PROFILE.md`; AVX2/GPU не є вимогою цього зрізу.
 
-## 9. Питання власнику для розбору цього фрагмента
+## 8. Питання власнику для розбору цього фрагмента
 
 1. Чому `Value::Atom` зберігає діапазон байтів вводу, а не рядок чи власний enum імен? Що саме тут належить reader-у, а що — SENS-імені?
 2. Що змінюється, якщо `Pair(u16, u16)` замінити на вказівник? Чому індекс арени безпечніший для fixed-capacity Witness?
@@ -79,7 +80,7 @@
 4. Що саме робить `arity()` з `(як-є)` і чому помилка має вийти до оцінки аргументу?
 5. Яка межа між цим replay-гарнесом і справжнім REPL/GC: що треба додати, щоб назвати зріз 3 завершеним?
 
-## 7. Перевірка
+## 9. Перевірка
 
 - `rust-toolchain.toml` — точна версія `1.100.1`, компоненти й цілі; Smoke-свідки інструменту: `C:/Users/juv4u/AppData/Local/Temp/opencode/rust-smoke/EVIDENCE.md` (`runtime-proven` для тривіальних програм, **не** для WSM-семантики).
 - Pin-карта екосистеми: `docs/WASI-ECOSYSTEM-PINS.md`.
