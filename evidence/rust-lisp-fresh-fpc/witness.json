@@ -8,9 +8,11 @@
   "sens_authority_pin": "1f1bf676eeac605e065035d9dd2adaae807f1788",
   "authority_route": "git archive of pinned SENS tree; lib/domains/d1.lisp..d10.lisp",
   "native_build": "fresh FPC compile in gate; build log SHA-256 recorded",
+  "build_path": "/tmp/wsm-rust-lisp-fresh-fpc",
+  "build_path_policy": "fixed path so FPC -gl line tables do not randomize native_binary_sha256",
   "native_source_sha256": "83fdd49c63539580c5cce326445952122d702b517259d0cd552b3b51ae5701bb",
   "native_binary_sha256": "d4f6a846ad975b6c7cee22e239b5ab838a6da80d04457a9296a61ffd92fe1fda",
-  "native_build_log_sha256": "15b7117c3867a5fb4c293c8e2fa7a49d78853978d4fa58251270dcc35e1b729e",
+  "native_build_log_sha256": "9c59e530fe238e6f7f8e1fc4f29e7b7ff9d29f58909434d5a5be653a797a0ccc",
   "oracle": {
     "path": "evidence/lazarus-nativeeval-g3-2/witness.json",
     "sha256": "b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78",
