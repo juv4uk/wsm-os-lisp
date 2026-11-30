@@ -111,6 +111,8 @@ jobs:
         run: bash scripts/check-rust-lisp-repl.sh
       - name: Compare frozen FPC and Rust/WASI outcomes over pinned records
         run: bash scripts/check-rust-lisp-fpc-parity.sh
+      - name: Verify fresh FPC compile witness over pinned records
+        run: bash scripts/check-rust-lisp-fresh-fpc.sh
       - name: Upload byte-exact host witness
         uses: actions/upload-artifact@v4
         with:
@@ -121,4 +123,9 @@ jobs:
         with:
           name: rust-lisp-fpc-parity-witness
           path: evidence/rust-lisp-fpc-parity/witness.json
+      - name: Upload fresh FPC compile witness
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-lisp-fresh-fpc-witness
+          path: evidence/rust-lisp-fresh-fpc/witness.json
 

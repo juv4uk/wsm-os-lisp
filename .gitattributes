@@ -18,3 +18,4 @@ evidence/lazarus-nativeeval-g3-2/witness.json -text -whitespace
 scripts/check-rust-lisp-machine.sh text eol=lf
 scripts/check-rust-lisp-repl.sh text eol=lf
 scripts/check-rust-lisp-fpc-parity.sh text eol=lf
+scripts/check-rust-lisp-fresh-fpc.sh text eol=lf

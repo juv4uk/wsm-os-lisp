@@ -56,7 +56,7 @@
 | 1. `reader → eval` | `core`, `wasm32-wasip1` | допущена українська проєкція D1/D3/D7 з pinned witness; усе інше fail closed | **PASS** — 19 позитивних записів, `no_std`/без alloc |
 | 2. `canon-conforms?` | `core` + pinned witness | байт-у-байт stdout/stderr/exit для всіх 24 записів; розбіжність = баг | **PASS** — oracle SHA `b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78` |
 | 3. WASI-хост REPL | `host`, `std` | інтерактивний REPL поверх `core`, без нативних залежностей у ядрі | **PASS** — `--repl` читає рядки stdin, викликає той самий WASI-модуль, байт-у-байт звіряє 4 прийняті та 1 відхилений рядок; відхилення не перериває сеанс |
-| 4. Паритет із `wsm-lazarus` | `host` | однаковий набір тестів на FPC- і Rust/WASI-свідку в одному гейті | **PASS (frozen record parity)** — 19 позитивів і 5 негативів звіряються одночасно з байт-у-байт Rust/WASI та замороженим FPC-записом; свіжий FPC-компілят цим гейтом не виконується |
+| 4. Паритет із `wsm-lazarus` | `host` | однаковий набір тестів на FPC- і Rust/WASI-свідку в одному гейті | **PASS** — 19 позитивів і 5 негативів звіряються з байт-у-байт Rust/WASI, замороженим FPC-записом і локальним свіжим FPC-компілятом (`fresh_compile: true`); у CI без FPC/локальних репозиторіїв перевіряється закомічений Witness, не `apt install` |
 
 Кожен зріз закривається лише за Definition of Done `AGENTS.md`: рівень, user journey, fail-safely тригери, evidence, docs тим самим комітом, без «тимчасових обходів».
 
@@ -70,6 +70,7 @@
 - evidence: `evidence/lazarus-nativeeval-g3-2/witness.json` (копія з pin-шляху, provenance у `PROVENANCE.md`, SHA див. вище), `evidence/rust-lisp-machine/witness.json` (генерується гейтом; module SHA-256 `b854ee7b1a3ea7c1c0ea20908ffe544fd3a72e764d1a7a82c768f66331c29135`), `crates/wsm-core/src/lib.rs` (selftest на всі 24 записи), CI job `rust-lisp-machine`;
 - REPL evidence: `scripts/check-rust-lisp-repl.sh` (`RUST-LISP-REPL-PASS`), CI step `Replay interactive host REPL over the same WASI core` у job `rust-lisp-machine`;
 - parity evidence: `scripts/check-rust-lisp-fpc-parity.sh` (`RUST-LISP-FPC-PARITY-PASS`), `evidence/rust-lisp-fpc-parity/witness.json` (`wsm-rust-fpc-pinned-parity/1`), CI step `Compare frozen FPC and Rust/WASI outcomes over pinned records`;
+- fresh FPC evidence: `scripts/check-rust-lisp-fresh-fpc.sh` (`RUST-LISP-FRESH-FPC-PASS`), `evidence/rust-lisp-fresh-fpc/witness.json` (`wsm-rust-lisp-fresh-fpc/1`, FPC `3.2.2`, `lazarus_head=f5f795ce…`, `sens_authority_pin=1f1bf676…`, 24/24 records); локальний прогон компілює `test-nativeeval.pas` з `git archive` pinned SENS у тимчасовому каталозі; CI-крок перевіряє закомічений Witness і друкує `FRESH-FPC-VERIFY-ONLY`, не встановлюючи FPC;
 - CI: run `46324310367` на `0ddefd0947a557b63cb4a291ba264477af3e5aa8` — `contracts` success, `rust-lisp-machine` success (2m27s), byte-exact host witness завантажено artifact'ом;
 - ports comparand: SENS `sens_stdout`/`sens_stderr`/`sens_exit` з pinned witness; жодного редагування еталона;
 - залізо: watt/MeV тут не вимірюється; switches — pinned toolchain `1.100.1`, wasmtime `51.0.0`, i5-6400/16 GiB host profile з `docs/OWNER-HARDWARE-PROFILE.md`; AVX2/GPU не є вимогою цього зрізу.
@@ -81,6 +82,9 @@
 3. Чому D7-таблиця — це pin-дані з oracle, а не обчислення з Unicode? Хто володіє законом 7-бітного слова?
 4. Що саме робить `arity()` з `(як-є)` і чому помилка має вийти до оцінки аргументу?
 5. Чому REPL створює свіжий WASM-instance на кожен рядок, а не тримає стан у `core`? Що зміниться з arena/GC, коли інтерактивна сесія стане вимогою наступного зрізу?
+6. Чому для свіжого FPC-свідка береться `git archive` pinned SENS, а не поточний `main` цього репозиторію?
+7. Чому CI перевіряє закомічений Witness замість того, щоб ставити FPC через `apt install`? Який стан залишається недоведеним у такому разі?
+8. Чому негативні записи звіряють `native_exit` із замороженим записом, а не з `sens_exit=1`?
 
 ## 9. Перевірка
 
