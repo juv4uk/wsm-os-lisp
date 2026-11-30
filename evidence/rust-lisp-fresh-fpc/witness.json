@@ -1,0 +1,220 @@
+{
+  "schema": "wsm-rust-lisp-fresh-fpc/1",
+  "status": "PASS",
+  "language_contract": "12.0",
+  "fresh_compile": true,
+  "fpc_version": "3.2.2",
+  "lazarus_head": "f5f795ce095f301e987d74aed57948d1bc4e137c",
+  "sens_authority_pin": "1f1bf676eeac605e065035d9dd2adaae807f1788",
+  "authority_route": "git archive of pinned SENS tree; lib/domains/d1.lisp..d10.lisp",
+  "native_build": "fresh FPC compile in gate; build log SHA-256 recorded",
+  "native_source_sha256": "83fdd49c63539580c5cce326445952122d702b517259d0cd552b3b51ae5701bb",
+  "native_binary_sha256": "d4f6a846ad975b6c7cee22e239b5ab838a6da80d04457a9296a61ffd92fe1fda",
+  "native_build_log_sha256": "15b7117c3867a5fb4c293c8e2fa7a49d78853978d4fa58251270dcc35e1b729e",
+  "oracle": {
+    "path": "evidence/lazarus-nativeeval-g3-2/witness.json",
+    "sha256": "b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78",
+    "schema": "lazarus-native-d3-physical-witness/v1"
+  },
+  "rust_witness_sha256": "945b9f56439b2ea810739f8a9197884bf2fe0f1f093afbb332a38165ec0c6f7f",
+  "scope": "24 pinned SENS D1/D3/D7 records; Core4 execution NOT_IMPLEMENTED",
+  "counts": {
+    "records": 24,
+    "positive": 19,
+    "negative": 5
+  },
+  "records": [
+    {
+      "source_projection": "()",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "()\n",
+      "matched": true
+    },
+    {
+      "source_projection": "так",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "1\n",
+      "matched": true
+    },
+    {
+      "source_projection": "ні",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "0\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є ())",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "()\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є (()))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "(())\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є кіт)",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "(1110010 1110011 1101110)\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є так)",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "(1101110 1100110 1110010)\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є (кіт пес))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "((1110010 1110011 1101110) (1100111 1110100 1100011))\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(перше (як-є (кіт пес)))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "(1110010 1110011 1101110)\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(решта (як-є (кіт пес)))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "((1100111 1110100 1100011))\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(сполучити так ())",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "(1)\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(сполучити так ні)",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "(1 . 0)\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(перше (сполучити ні ()))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "0\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(решта (сполучити так ()))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "()\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? ())",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "1\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? ні)",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "1\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? (як-є (кіт)))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "0\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? (перше (сполучити ні ())))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "1\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? (сполучити так ()))",
+      "positive": true,
+      "sens_exit": 0,
+      "native_exit": 0,
+      "native_stdout": "0\n",
+      "matched": true
+    },
+    {
+      "source_projection": "(перше ())",
+      "positive": false,
+      "sens_exit": 1,
+      "native_exit": 2,
+      "native_stdout": "",
+      "matched": true
+    },
+    {
+      "source_projection": "(решта ні)",
+      "positive": false,
+      "sens_exit": 1,
+      "native_exit": 2,
+      "native_stdout": "",
+      "matched": true
+    },
+    {
+      "source_projection": "(сполучити так)",
+      "positive": false,
+      "sens_exit": 1,
+      "native_exit": 2,
+      "native_stdout": "",
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є)",
+      "positive": false,
+      "sens_exit": 1,
+      "native_exit": 2,
+      "native_stdout": "",
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? так ні)",
+      "positive": false,
+      "sens_exit": 1,
+      "native_exit": 2,
+      "native_stdout": "",
+      "matched": true
+    }
+  ]
+}
