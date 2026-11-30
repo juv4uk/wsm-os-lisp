@@ -47,7 +47,10 @@ fi
 mkdir -p "$(dirname "$OUT")"
 
 if [[ "$FRESH" == 1 ]]; then
-  TMP_DIR="$(mktemp -d)"
+  # Fixed build path: FPC -gl embeds source paths, so a random mktemp directory
+  # changes native_binary_sha256 on every run. The digest must be reproducible.
+  TMP_DIR="${TMPDIR:-/tmp}/wsm-rust-lisp-fresh-fpc"
+  rm -rf "$TMP_DIR"
   trap 'rm -rf "$TMP_DIR"' EXIT
   mkdir -p "$TMP_DIR/auth" "$TMP_DIR/units" "$TMP_DIR/bin"
   git -C "$SENS_ROOT" archive "$SENS_PIN" | tar -x -C "$TMP_DIR/auth"
@@ -65,14 +68,14 @@ if [[ "$FRESH" == 1 ]]; then
     || fail "native self-test has no 60-check marker"
   python3 - "$ORACLE" "$RUST_WITNESS" "$OUT" "$ORACLE_SHA" \
       "$(git -C "$LAZARUS_ROOT" rev-parse HEAD)" "$SENS_PIN" "$(fpc -iV)" \
-      "$BIN" "$TMP_DIR/auth" "$TMP_DIR/build.log" "$LAZARUS_ROOT" <<'PY'
+      "$BIN" "$TMP_DIR/auth" "$TMP_DIR/build.log" "$LAZARUS_ROOT" "$TMP_DIR" <<'PY'
 import hashlib
 import json
 import subprocess
 import sys
 
 (oracle_path, rust_path, out_path, oracle_sha, lazarus_head, sens_pin,
- fpc_version, binary, authority, build_log, lazarus_root) = sys.argv[1:]
+ fpc_version, binary, authority, build_log, lazarus_root, build_path) = sys.argv[1:]
 
 with open(oracle_path, encoding="utf-8") as handle:
     oracle = json.load(handle)
@@ -122,6 +125,8 @@ document = {
     "sens_authority_pin": sens_pin,
     "authority_route": "git archive of pinned SENS tree; lib/domains/d1.lisp..d10.lisp",
     "native_build": "fresh FPC compile in gate; build log SHA-256 recorded",
+    "build_path": build_path,
+    "build_path_policy": "fixed path so FPC -gl line tables do not randomize native_binary_sha256",
     "native_source_sha256": hashlib.sha256(
         open(f"{lazarus_root}/src/wsm.nativeeval.pas", "rb").read()
     ).hexdigest(),
