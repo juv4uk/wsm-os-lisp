@@ -109,9 +109,16 @@ jobs:
         run: bash scripts/check-rust-lisp-machine.sh
       - name: Replay interactive host REPL over the same WASI core
         run: bash scripts/check-rust-lisp-repl.sh
+      - name: Compare frozen FPC and Rust/WASI outcomes over pinned records
+        run: bash scripts/check-rust-lisp-fpc-parity.sh
       - name: Upload byte-exact host witness
         uses: actions/upload-artifact@v4
         with:
           name: rust-lisp-machine-witness
           path: evidence/rust-lisp-machine/witness.json
+      - name: Upload cross-substrate parity witness
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-lisp-fpc-parity-witness
+          path: evidence/rust-lisp-fpc-parity/witness.json
 

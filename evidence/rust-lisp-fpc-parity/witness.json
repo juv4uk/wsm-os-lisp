@@ -1,0 +1,210 @@
+{
+  "schema": "wsm-rust-fpc-pinned-parity/1",
+  "status": "PASS",
+  "language_contract": "12.0",
+  "comparison": "frozen FPC native outcomes and Rust/WASI byte-exact outcomes against the same pinned SENS result records",
+  "oracle": {
+    "path": "evidence/lazarus-nativeeval-g3-2/witness.json",
+    "sha256": "b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78",
+    "schema": "lazarus-native-d3-physical-witness/v1",
+    "sens_pin": "1f1bf676eeac605e065035d9dd2adaae807f1788"
+  },
+  "rust": {
+    "path": "evidence/rust-lisp-machine/witness.json",
+    "host": "wsm-host / wasmtime 51.0.0",
+    "module_sha256": "b854ee7b1a3ea7c1c0ea20908ffe544fd3a72e764d1a7a82c768f66331c29135",
+    "import_allowlist": [
+      "proc_exit",
+      "fd_write",
+      "args_sizes_get",
+      "args_get"
+    ]
+  },
+  "fpc": {
+    "path": "evidence/lazarus-nativeeval-g3-2/witness.json",
+    "kind": "frozen record from wsm-lazarus pin",
+    "fresh_fpc_compile": false
+  },
+  "counts": {
+    "records": 24,
+    "positive": 19,
+    "negative": 5
+  },
+  "cases": [
+    {
+      "source_projection": "()",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "так",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "ні",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є ())",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є (()))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є кіт)",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є так)",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є (кіт пес))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(перше (як-є (кіт пес)))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(решта (як-є (кіт пес)))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(сполучити так ())",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(сполучити так ні)",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(перше (сполучити ні ()))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(решта (сполучити так ()))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? ())",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? ні)",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? (як-є (кіт)))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? (перше (сполучити ні ())))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? (сполучити так ()))",
+      "positive": true,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(перше ())",
+      "positive": false,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(решта ні)",
+      "positive": false,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(сполучити так)",
+      "positive": false,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(як-є)",
+      "positive": false,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    },
+    {
+      "source_projection": "(атом? так ні)",
+      "positive": false,
+      "rust_byte_exact": true,
+      "fpc_record_consistent": true,
+      "matched": true
+    }
+  ],
+  "rust_only_fail_closed": {
+    "exit": 1,
+    "fail_closed": true,
+    "source": "(+ 1 2)",
+    "stderr": "WSM-CORE-FAIL-CLOSED\n",
+    "stdout": ""
+  }
+}
