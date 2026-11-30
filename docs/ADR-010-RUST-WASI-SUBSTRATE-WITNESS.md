@@ -55,7 +55,7 @@
 |---|---|---|---|
 | 1. `reader → eval` | `core`, `wasm32-wasip1` | допущена українська проєкція D1/D3/D7 з pinned witness; усе інше fail closed | **PASS** — 19 позитивних записів, `no_std`/без alloc |
 | 2. `canon-conforms?` | `core` + pinned witness | байт-у-байт stdout/stderr/exit для всіх 24 записів; розбіжність = баг | **PASS** — oracle SHA `b89a7b5d76ab43cdd5091b7294064a3ad196a7995656438a51e3af9679483d78` |
-| 3. WASI-хост REPL | `host`, `std` | інтерактивний REPL поверх `core`, без нативних залежностей у ядрі | **NOT STARTED** — зараз пакетний replay-гарнес, не REPL |
+| 3. WASI-хост REPL | `host`, `std` | інтерактивний REPL поверх `core`, без нативних залежностей у ядрі | **PASS** — `--repl` читає рядки stdin, викликає той самий WASI-модуль, байт-у-байт звіряє 4 прийняті та 1 відхилений рядок; відхилення не перериває сеанс |
 | 4. Паритет із `wsm-lazarus` | `host` | однаковий набір тестів на FPC- і Rust/WASI-свідку в одному гейті | **PARTIAL** — той самий pinned witness; окремий FPC-прогон цим гейтом не виконується |
 
 Кожен зріз закривається лише за Definition of Done `AGENTS.md`: рівень, user journey, fail-safely тригери, evidence, docs тим самим комітом, без «тимчасових обходів».
@@ -65,9 +65,10 @@
 ## 7. Evidence цього коміту
 
 - level: `core` (механізм), `host` (гарнес); target: `wasm32-wasip1`; portable `no_std`;
-- user journey: розробник запускає `bash scripts/check-rust-lisp-machine.sh`, бачить 24 рядки `CASE ... matched=true`, один `CASE negative ... fail_closed=true` і фінальний `RUST-LISP-MACHINE-PASS` з SHA-256 модуля;
+- user journey: розробник запускає `bash scripts/check-rust-lisp-machine.sh`, бачить 24 рядки `CASE ... matched=true`, один `CASE negative ... fail_closed=true` і фінальний `RUST-LISP-MACHINE-PASS` з SHA-256 модуля; у REPL режимі `wsm-host --wasm ... --repl` друкує результат кожного рядка stdin, а відхилений рядок не перериває сеанс;
 - fail safely: невідома проєкція, символ без прив’язки, хибна арність, порожня голова для `перше`/`решта`, переповнення арени й зайвий ввід дають exit 1, порожній stdout і жодного часткового результату; для п’яти pinned негативів stderr байт-у-байт збігається з SENS-записом;
 - evidence: `evidence/lazarus-nativeeval-g3-2/witness.json` (копія з pin-шляху, provenance у `PROVENANCE.md`, SHA див. вище), `evidence/rust-lisp-machine/witness.json` (генерується гейтом; module SHA-256 `b854ee7b1a3ea7c1c0ea20908ffe544fd3a72e764d1a7a82c768f66331c29135`), `crates/wsm-core/src/lib.rs` (selftest на всі 24 записи), CI job `rust-lisp-machine`;
+- REPL evidence: `scripts/check-rust-lisp-repl.sh` (`RUST-LISP-REPL-PASS`), CI step `Replay interactive host REPL over the same WASI core` у job `rust-lisp-machine`;
 - CI: run `46324310367` на `0ddefd0947a557b63cb4a291ba264477af3e5aa8` — `contracts` success, `rust-lisp-machine` success (2m27s), byte-exact host witness завантажено artifact'ом;
 - ports comparand: SENS `sens_stdout`/`sens_stderr`/`sens_exit` з pinned witness; жодного редагування еталона;
 - залізо: watt/MeV тут не вимірюється; switches — pinned toolchain `1.100.1`, wasmtime `51.0.0`, i5-6400/16 GiB host profile з `docs/OWNER-HARDWARE-PROFILE.md`; AVX2/GPU не є вимогою цього зрізу.
@@ -78,7 +79,7 @@
 2. Що змінюється, якщо `Pair(u16, u16)` замінити на вказівник? Чому індекс арени безпечніший для fixed-capacity Witness?
 3. Чому D7-таблиця — це pin-дані з oracle, а не обчислення з Unicode? Хто володіє законом 7-бітного слова?
 4. Що саме робить `arity()` з `(як-є)` і чому помилка має вийти до оцінки аргументу?
-5. Яка межа між цим replay-гарнесом і справжнім REPL/GC: що треба додати, щоб назвати зріз 3 завершеним?
+5. Чому REPL створює свіжий WASM-instance на кожен рядок, а не тримає стан у `core`? Що зміниться з arena/GC, коли інтерактивна сесія стане вимогою зрізу 4?
 
 ## 9. Перевірка
 

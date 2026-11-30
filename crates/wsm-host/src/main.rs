@@ -8,6 +8,7 @@
 use anyhow::{anyhow, bail, Context, Result};
 use std::env;
 use std::fs;
+use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use wasmtime::error::Error as WasmError;
 use wasmtime::{Caller, Engine, Linker, Memory, Module, Store, TypedFunc};
@@ -184,6 +185,32 @@ fn run(wasm: &Module, source: &str) -> Result<(Vec<u8>, Vec<u8>, u32)> {
     Ok((state.stdout.clone(), state.stderr.clone(), exit_code))
 }
 
+/// Interactive host REPL: each stdin line is one fresh call of the same WASI
+/// core. The host does not add semantics, state or a prompt; it forwards the
+/// core's stdout to stdout and its rejection diagnostic to stderr, then keeps
+/// reading. A rejected line therefore never terminates the session.
+fn run_repl(wasm: &Module) -> Result<()> {
+    let stdin = io::stdin();
+    let mut stdout = io::stdout().lock();
+    let mut stderr = io::stderr().lock();
+    for line in stdin.lock().lines() {
+        let line = line.context("reading REPL input")?;
+        let source = line.trim_end_matches(['\r', '\n']);
+        let (core_stdout, core_stderr, exit_code) = run(wasm, source)?;
+        stdout
+            .write_all(&core_stdout)
+            .context("writing REPL stdout")?;
+        stdout.flush().context("flushing REPL stdout")?;
+        if exit_code != 0 {
+            stderr
+                .write_all(&core_stderr)
+                .context("writing REPL stderr")?;
+            stderr.flush().context("flushing REPL stderr")?;
+        }
+    }
+    Ok(())
+}
+
 fn option_value(args: &[String], name: &str) -> Result<String> {
     args.iter()
         .position(|arg| arg == name)
@@ -198,7 +225,18 @@ fn is_sha256(value: &str) -> bool {
 
 fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
+    let repl_mode = args.iter().any(|arg| arg == "--repl");
     let wasm_path = PathBuf::from(option_value(&args, "--wasm")?);
+
+    let engine = Engine::default();
+    let module = Module::from_file(&engine, &wasm_path)
+        .map_err(|error| anyhow!("loading WASI core module: {error}"))?;
+    let imports = check_import_allowlist(&module)?;
+
+    if repl_mode {
+        return run_repl(&module);
+    }
+
     let witness_path = PathBuf::from(option_value(&args, "--witness")?);
     let module_sha256 = option_value(&args, "--module-sha256")?;
     if !is_sha256(&module_sha256) {
@@ -209,11 +247,6 @@ fn main() -> Result<()> {
         bail!("--oracle-sha256 must be 64 lowercase/uppercase hex digits");
     }
     let out = option_value(&args, "--out").map(PathBuf::from).ok();
-
-    let engine = Engine::default();
-    let module = Module::from_file(&engine, &wasm_path)
-        .map_err(|error| anyhow!("loading WASI core module: {error}"))?;
-    let imports = check_import_allowlist(&module)?;
 
     let raw = fs::read_to_string(&witness_path).context("reading pinned witness")?;
     let document: serde_json::Value = serde_json::from_str(&raw).context("parsing pinned witness")?;

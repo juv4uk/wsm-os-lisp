@@ -107,6 +107,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Replay pinned SENS G3.2 result records through Rust/WASI
         run: bash scripts/check-rust-lisp-machine.sh
+      - name: Replay interactive host REPL over the same WASI core
+        run: bash scripts/check-rust-lisp-repl.sh
       - name: Upload byte-exact host witness
         uses: actions/upload-artifact@v4
         with:
