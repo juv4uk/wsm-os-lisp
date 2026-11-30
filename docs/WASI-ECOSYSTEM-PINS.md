@@ -52,6 +52,8 @@
 
 Snapshot бота `sync-language-contract.yml` зберігається в `contracts/my-lisp/upstream-observation.lisp` (SHA збігається з `contracts/my-lisp/lock.lisp`), а не поверх активного `contracts/my-lisp/language-contract.lisp`. Причина: спостережуваний зріз `sens@bb651be…` містить до-12.0 формулювання в `note`, тому пряме перезаписування ламає вимогу «контракт всюди 12». Спостереження лишається provenance; чинна локальна проєкція — Contract 12.0.
 
+Оновлення 2026-11-30: у споживацьких `AGENTS.md` активну владу переведено на Contract 12.0 — `wsm@bc64822b4e0cafd44fcd8dfcc8b92d0e957074f5`, `wsm-os@19995f5cec894429bf348ab9fd9d4c49a7ff24b4`, `wsm-cuda@881a5281768d9ae997c5e06553310d619dc94244`, `wsm-target-contract@50e5b08e0eac9bbf35c3c0d3cea77a02a265b957`. У `wsm-target-contract` також виправлено застарілий «поточний факт» про ABI v9/SID8: реальна проєкція — v11 з `(target-scope . sens-contract-12)`. CI `wsm-target-contract` `46330247141` success, `wsm-cuda` `46330212772` success; `wsm` і `wsm-os` не мають окремого workflow для `AGENTS.md`-only змін. `cml` не змінювався: там брудне робоче дерево іншого агента.
+
 ## 5. Спільні конвенції для WASI-свідка
 
 - Формат result record: байт-у-байт stdout/stderr/exit + SHA-256 модуля + `--runtime-version` (за зразком `wsm-desktop/scripts/wasi_smoke.py`, схема `wsm-wasi-witness/1`).
