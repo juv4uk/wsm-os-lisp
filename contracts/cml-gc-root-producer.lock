@@ -1,16 +1,15 @@
-;; Research-only producer pin for the WSM x86 GC root-map QEMU witness.
+;; Research-only producer pin for the WSM x86 GC root-map witness.
 ;; This is deliberately separate from contracts/cml.lock's production CML pin.
-;; The CI gates cover allocator census, current PairConstruct/quote/rest wire
-;; projection, and relocation validation. The QEMU fixture itself remains the
-;; bounded (quote (A B C)) producer/consumer witness.
-;; Current CML no longer accepts historical SID8 LIST as an x86 call; the
-;; positive mechanism wire fixture uses SENS-verified PairConstruct IR and the
-;; negative fixture confirms legacy LIST fails closed.
-;; CML's SENS submodule remains at the same recorded pre-Contract-12 source pin.
+;; CI now checks allocator census, root-map wire/relocations, and a canonical
+;; SENS-source PairConstruct -> verified export -> CML x86 root-map projection.
+;; The WSM QEMU consumer fixture remains the bounded (quote (A B C)) witness;
+;; this is not yet an end-to-end PairConstruct QEMU claim.
+;; Historical SID8 LIST remains rejected on the current x86 path.
+;; CML's SENS submodule remains at the exact recorded source pin.
 ;; CML's wsm-os-target Git dependency uses a4b6..., one README-only commit
 ;; after the WSM runtime v11 pin b217...; target-contract.lisp is byte-identical.
 ;; No WSM ABI, allocator policy, or collector activation is changed by this pin.
-(gc-root-producer-cml-revision "e2c3e2a8e80a10f6a43e728c4754150af7f59480")
+(gc-root-producer-cml-revision "c11f57fe2f08510bb79f8057de345923ebb1877e")
 (gc-root-producer-sens-revision "d0787a40fcea36501747732aa61b6de19fe29c70")
 (gc-root-producer-target-contract-revision "a4b6c44f59385dce3b3fdef6e40847fb42798ed1")
 (runtime-target-abi-revision "b2176f95e1965d6c3c425dd42bde95958d5d4469")
