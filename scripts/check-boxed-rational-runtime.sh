@@ -24,6 +24,7 @@ boxed_arena:
 
 .section .data
 .balign 16
+.globl saved_boot_info
 saved_boot_info:
     .quad 0
 
