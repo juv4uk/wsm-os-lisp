@@ -1,8 +1,14 @@
-name: GC mark-sweep candidate evidence
+name: GC managed-heap mechanism candidate
 
 on:
   pull_request:
     paths:
+      - "crates/wsm-core/Cargo.toml"
+      - "crates/wsm-core/src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "docs/GC-TRICOLOR-HEAP-CORE.md"
       - "scripts/research-gc-mark-sweep-arena.py"
       - ".github/workflows/gc-mark-sweep-candidate.yml"
   workflow_dispatch:
@@ -13,25 +19,38 @@ permissions:
 jobs:
   candidate-a:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+          targets: x86_64-unknown-none
+      - name: Verify the no_std managed heap
+        run: |
+          cargo fmt --check --package wsm-core
+          cargo test --locked -p wsm-core --lib
+          cargo clippy --locked -p wsm-core --lib -- -D warnings
+          cargo check --locked -p wsm-core --lib --target x86_64-unknown-none
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run exact cons-arena mechanism witness
+      - name: Run exact cons-arena mechanism research witness
         run: python3 scripts/research-gc-mark-sweep-arena.py
       - name: Publish mechanism boundary
         if: always()
         run: |
           {
-            echo "## Mark-sweep candidate A — research only"
+            echo "## Mark-sweep candidate A — mechanism evidence only"
             echo
             echo '~~~text'
             python3 scripts/research-gc-mark-sweep-arena.py
             echo '~~~'
             echo
-            echo "- Explicit model roots only."
-            echo "- Production runtime OOM remains unchanged."
-            echo "- Collector is not enabled or ratified."
+            echo "- Rust heap is caller-backed and no_std; only Pair edges are admitted in this slice."
+            echo "- Roots must be explicitly certified; missing metadata is not an empty root set."
+            echo "- CML complete-root proof (#61) remains a production-activation blocker."
+            echo "- Assembly wsm_cons/wsm_closure_new and production OOM are unchanged."
+            echo "- Collector is not enabled in the live evaluator or bare-metal runtime."
           } >> "$GITHUB_STEP_SUMMARY"
