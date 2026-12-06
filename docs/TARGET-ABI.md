@@ -81,6 +81,17 @@ Error codes are fixed by the target projection: 1 out-of-memory, 2 Type, 3 inval
 
 The freestanding P0 profile does not yet claim all of these semantic paths are implemented. Each path graduates only with positive and negative hosted and QEMU witnesses, exact source/artifact hashes, and parity against the pinned SENS authority.
 
+### Runtime witness for D3:000 as a COND test
+
+`artifacts/predicate-bit-v11-d3-empty-cond-probe.s` is a deliberately narrow target-boundary probe. It passes target word `1` (WSM NIL / structural D3:000) directly to `wsm_predicate_bit_bits`, the exact PredicateBit decoder used by CML exact-D1 COND lowering before a clause is selected or skipped. The QEMU gate in `scripts/check-predicate-bit-v8.sh` requires this exact serial condition:
+
+```text
+WSM-OS CONDITION schema=1 kind=TYPE source=0 value=1
+```
+
+The generated witness manifest records the probe and transcript SHA-256 values. This proves that the freestanding runtime rejects structural empty at the D1 predicate boundary with a named Type condition. The probe calls the target import directly: it does **not** by itself prove the full source parser, exact two-field COND shape, rejection of historical three-field COND, all CML backends, or D12 numeric boundaries. Those remain separate acceptance items in [#109](https://github.com/juv4uk/wsm-os-lisp/issues/109); this is not a claim of complete Contract 12.0 conformance.
+
+
 ---
 
 # wsm-os-lisp x86_64 цільовий ABI — v11 / SENS Contract 12.0
@@ -166,3 +177,14 @@ uint64_t wsm_entry(void *runtime_context);
 - Числова драбина D12 починається з D12, D24, D48, D96, D192. D1/D7 не є арифметичними операндами.
 
 Freestanding P0 ще не заявляє, що всі ці семантичні маршрути реалізовані. Кожен маршрут отримує статус доведеного лише після позитивних і негативних hosted та QEMU-свідків, точних SHA джерел/артефактів і парності з pinned SENS authority.
+
+### Runtime-свідок межі D3:000 як тесту COND
+
+`artifacts/predicate-bit-v11-d3-empty-cond-probe.s` — вузький тест саме target/runtime-межі. Він передає машинне слово `1` (WSM NIL / структурне D3:000) безпосередньо в `wsm_predicate_bit_bits` — той самий точний PredicateBit-декодер, який CML exact-D1 COND викликає перед вибором або пропуском клаузи. QEMU-гейт у `scripts/check-predicate-bit-v8.sh` вимагає точний serial-рядок:
+
+```text
+WSM-OS CONDITION schema=1 kind=TYPE source=0 value=1
+```
+
+Маніфест свідка зберігає SHA-256 probe та serial transcript. Це доводить, що freestanding runtime відхиляє структурний empty на межі D1-предиката з іменною умовою Type. Probe викликає target import напряму: сам по собі він **не** доводить повний source parser, точну двопольову форму COND, відхилення історичної трипольової COND, усі CML backends чи числові межі D12. Це окремі критерії приймання в [#109](https://github.com/juv4uk/wsm-os-lisp); повну відповідність Contract 12.0 не заявляємо.
+
