@@ -140,7 +140,7 @@ jobs:
         run: |
           cat > "$WSM_QEMU_TRANSCRIPT" <<'EOF'
           WSM-OS BOOT schema=1 arch=x86_64 status=ok
-          WSM-OS RESULT schema=1 value=(sym1 sym2 sym3) status=ok
+          WSM-OS RESULT schema=1 value=(sym1 . (sym2 . (sym3 . nil))) status=ok
           EOF
           bash scripts/run-qemu-uefi.sh \
             target/cml-gc-root-producer/cml-wsm-gc-fixture.img
@@ -150,7 +150,7 @@ jobs:
           out = Path("target/cml-gc-root-producer")
           data = json.loads((out / "cml-wsm-gc-fixture.json").read_text())
           serial = Path(os.environ["WSM_QEMU_RAW_SERIAL_COPY"]).read_text()
-          assert "WSM-OS RESULT schema=1 value=(sym1 sym2 sym3) status=ok" in serial
+          assert "WSM-OS RESULT schema=1 value=(sym1 . (sym2 . (sym3 . nil))) status=ok" in serial
           data["status"] = "PASS"
           data["qemu_observation"] = "3 compiler-produced quote-bounded safepoints classified CERTIFIED"
           data["qemu_serial_sha256"] = hashlib.sha256(serial.encode()).hexdigest()

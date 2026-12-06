@@ -45,7 +45,7 @@ The assembler object intentionally does not need to retain the local `.Lgc_retur
 A passing run must prove:
 - CML emitted exactly three quote-root records, IDs 0–2;
 - the final ELF contains exactly three unique linked PCs;
-- WSM QEMU reports the CML program's value `(sym1 sym2 sym3)`;
+- WSM QEMU reports the CML program's value `(sym1 . (sym2 . (sym3 . nil)))`;
 - runtime observation reports all three actual allocation sites as `CERTIFIED`, with one stack-tail root at the final site.
 
 ## Explicit non-claims
