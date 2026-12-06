@@ -91,3 +91,38 @@
 - `rust-toolchain.toml` — точна версія `1.100.1`, компоненти й цілі; Smoke-свідки інструменту: `C:/Users/juv4u/AppData/Local/Temp/opencode/rust-smoke/EVIDENCE.md` (`runtime-proven` для тривіальних програм, **не** для WSM-семантики).
 - Pin-карта екосистеми: `docs/WASI-ECOSYSTEM-PINS.md`.
 - Мовна політика: `scripts/check-language-policy.sh` не забороняє Rust (перевірено).
+
+## 10. Bounded arena collection / Обмежене збирання арени
+
+`wsm-core::Arena::collect(&mut roots)` is a moving, bounded tracing
+collector for the **Rust/WASI witness arena only**. The caller supplies the
+complete mutable root set. The collector follows each reachable `Pair` edge,
+builds a compacted image, rewrites pair handles in both live slots and roots,
+and then replaces the old slot range. Shared references are visited once;
+cycles are bounded by the fixed 512-slot worklist. Reachable `Nil` values are
+preserved. An out-of-range handle returns `Error::InvalidHandle` without
+changing the arena or roots.
+
+Це механізм арени **лише Rust/WASI-свідка**. Викликач передає повний змінний
+набір коренів. Збирач проходить усі досяжні ребра `Pair`, створює компактний
+знімок, переписує індекси як у живих слотах, так і в коренях, а тоді замінює
+старий діапазон слотів. Спільні посилання обробляються один раз; цикли
+обмежені фіксованим worklist на 512 слотів. Досяжні значення `Nil`
+зберігаються. Handle поза межами арени повертає `Error::InvalidHandle`
+без зміни арени чи коренів.
+
+The root slice is an explicit contract: any copied `Value` omitted from it
+becomes unprotected and must not be used after collection. Until an evaluator
+or REPL owns and supplies all live roots at defined safe points, this API is
+tested as a standalone mechanism and is **not** called from the execution
+loop. It does not implement the separate x86-64 runtime collector, consume the
+CML root-map wire format, or close the existing safepoint/root-map tasks.
+
+Набір коренів — явний контракт: будь-яка копія `Value`, не включена до
+цього зрізу, не захищається і не може використовуватися після збирання.
+Поки evaluator або REPL не володіє повним набором живих коренів і не передає
+його у визначених safe point, API тестується як окремий механізм і
+**не викликається** з циклу виконання. Він не реалізує окремий x86-64
+runtime collector, не споживає CML root-map wire format і не закриває
+наявні задачі safepoint/root-map.
+

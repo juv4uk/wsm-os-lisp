@@ -54,6 +54,8 @@ pub enum Error {
     Unbound,
     CarNonEmpty,
     CdrNonEmpty,
+    /// A pair contains an arena handle outside the live slot range.
+    InvalidHandle,
     Arity {
         form: Form,
         expected: u16,
@@ -96,24 +98,143 @@ impl Arena {
         self.slots[index as usize]
     }
 
-    /// Compact the arena by removing `Nil` entries and shifting non-`Nil` values down.
-    /// Updates `len` to the new count of used slots.
-    /// Returns the number of `Nil` entries that were removed from the tracked range.
-    pub fn collect(&mut self) -> usize {
-        let mut write = 0usize;
-        for read in 0..self.len {
-            if self.slots[read] != Value::Nil {
-                self.slots[write] = self.slots[read];
-                write += 1;
+    /// Trace and compact the arena to the transitive closure of `roots`.
+    ///
+    /// Every copied `Value` that will be used after this call must be present
+    /// in `roots`. Pair handles in the arena and in the root slice are
+    /// rewritten to their compacted indices. A copied value omitted from the
+    /// root slice is not protected and must not be used after collection.
+    ///
+    /// `Nil` is an ordinary Lisp value: it is retained whenever reachable.
+    /// The collector uses fixed-capacity worklist/forwarding arrays and does
+    /// not allocate. Returns the number of unreachable slots reclaimed.
+    pub fn collect(&mut self, roots: &mut [Value]) -> Result<usize, Error> {
+        const UNMAPPED: u16 = u16::MAX;
+
+        fn mark(
+            handle: u16,
+            old_len: usize,
+            forwarding: &mut [u16; ARENA_CAPACITY],
+            worklist: &mut [u16; ARENA_CAPACITY],
+            worklist_len: &mut usize,
+            live_len: &mut usize,
+        ) -> Result<(), Error> {
+            let index = handle as usize;
+            if index >= old_len {
+                return Err(Error::InvalidHandle);
+            }
+            if forwarding[index] == u16::MAX {
+                if *live_len >= ARENA_CAPACITY || *worklist_len >= ARENA_CAPACITY {
+                    return Err(Error::Overflow);
+                }
+                forwarding[index] = *live_len as u16;
+                *live_len += 1;
+                worklist[*worklist_len] = handle;
+                *worklist_len += 1;
+            }
+            Ok(())
+        }
+
+        fn relocated_handle(
+            handle: u16,
+            forwarding: &[u16; ARENA_CAPACITY],
+        ) -> Result<u16, Error> {
+            forwarding
+                .get(handle as usize)
+                .copied()
+                .filter(|mapped| *mapped != u16::MAX)
+                .ok_or(Error::InvalidHandle)
+        }
+
+        fn relocate_value(
+            value: Value,
+            forwarding: &[u16; ARENA_CAPACITY],
+        ) -> Result<Value, Error> {
+            match value {
+                Value::Pair(car, cdr) => Ok(Value::Pair(
+                    relocated_handle(car, forwarding)?,
+                    relocated_handle(cdr, forwarding)?,
+                )),
+                other => Ok(other),
             }
         }
-        // Fill the tail with Nil
-        for i in write..self.len {
-            self.slots[i] = Value::Nil;
+
+        let old_len = self.len;
+        let mut forwarding = [UNMAPPED; ARENA_CAPACITY];
+        let mut worklist = [0u16; ARENA_CAPACITY];
+        let mut worklist_len = 0usize;
+        let mut live_len = 0usize;
+
+        // Seed the trace from every explicit root. Scalar values have no edges.
+        for root in roots.iter().copied() {
+            if let Value::Pair(car, cdr) = root {
+                mark(
+                    car,
+                    old_len,
+                    &mut forwarding,
+                    &mut worklist,
+                    &mut worklist_len,
+                    &mut live_len,
+                )?;
+                mark(
+                    cdr,
+                    old_len,
+                    &mut forwarding,
+                    &mut worklist,
+                    &mut worklist_len,
+                    &mut live_len,
+                )?;
+            }
         }
-        let freed = self.len - write;
-        self.len = write;
-        freed
+
+        // Walk every reachable pair exactly once; cycles and shared children
+        // are bounded by ARENA_CAPACITY and cannot duplicate worklist entries.
+        let mut cursor = 0usize;
+        while cursor < worklist_len {
+            let source = worklist[cursor] as usize;
+            cursor += 1;
+            if let Value::Pair(car, cdr) = self.slots[source] {
+                mark(
+                    car,
+                    old_len,
+                    &mut forwarding,
+                    &mut worklist,
+                    &mut worklist_len,
+                    &mut live_len,
+                )?;
+                mark(
+                    cdr,
+                    old_len,
+                    &mut forwarding,
+                    &mut worklist,
+                    &mut worklist_len,
+                    &mut live_len,
+                )?;
+            }
+        }
+
+        // Build the compacted image off to the side. No arena or root mutation
+        // occurs until every reachable edge has passed handle validation.
+        let mut compacted = [Value::Nil; ARENA_CAPACITY];
+        for old_index in 0..old_len {
+            let new_index = forwarding[old_index];
+            if new_index != UNMAPPED {
+                compacted[new_index as usize] =
+                    relocate_value(self.slots[old_index], &forwarding)?;
+            }
+        }
+        for root in roots.iter().copied() {
+            let _ = relocate_value(root, &forwarding)?;
+        }
+
+        // All relocations are now validated; applying them cannot fail.
+        for root in roots.iter_mut() {
+            *root = relocate_value(*root, &forwarding)?;
+        }
+        let reclaimed = old_len - live_len;
+        self.slots = compacted;
+        self.len = live_len;
+        Ok(reclaimed)
     }
 
     /// Render into a caller-owned buffer. Returns the exact byte count.
@@ -642,6 +763,50 @@ mod tests {
         assert!(evaluate(b"(+ 1 2)").is_err());
         assert!(evaluate("(як-є ё)".as_bytes()).is_err());
         assert!(evaluate(b"(() ) trailing").is_err());
+    }
+
+    #[test]
+    fn arena_collect_preserves_nil_and_rewrites_shared_pair_graph() {
+        let mut arena = Arena::new();
+        let nil = arena.push(Value::Nil).unwrap();
+        let word = arena.push(Value::Word(42)).unwrap();
+        let _garbage = arena.push(Value::Word(7)).unwrap();
+        let nested = arena.push(Value::Pair(nil, word)).unwrap();
+        let mut roots = [Value::Pair(nested, nil), Value::Pair(word, nested)];
+
+        assert_eq!(arena.collect(&mut roots), Ok(1));
+        assert_eq!(arena.len, 3);
+        assert_eq!(arena.get(0), Value::Pair(1, 2));
+        assert_eq!(arena.get(1), Value::Nil);
+        assert_eq!(arena.get(2), Value::Word(42));
+        assert_eq!(roots, [Value::Pair(0, 1), Value::Pair(2, 0)]);
+
+        // A reclaimed slot is immediately reusable by the bounded allocator.
+        assert_eq!(arena.push(Value::Word(9)), Ok(3));
+    }
+
+    #[test]
+    fn arena_collect_rejects_invalid_roots_without_mutating_state() {
+        let mut arena = Arena::new();
+        arena.push(Value::Word(5)).unwrap();
+        let mut roots = [Value::Pair(0, 1)];
+
+        assert_eq!(arena.collect(&mut roots), Err(Error::InvalidHandle));
+        assert_eq!(arena.len, 1);
+        assert_eq!(arena.get(0), Value::Word(5));
+        assert_eq!(roots, [Value::Pair(0, 1)]);
+    }
+
+    #[test]
+    fn arena_collect_with_no_roots_reclaims_every_slot() {
+        let mut arena = Arena::new();
+        arena.push(Value::Nil).unwrap();
+        arena.push(Value::Word(5)).unwrap();
+        let mut roots: [Value; 0] = [];
+
+        assert_eq!(arena.collect(&mut roots), Ok(2));
+        assert_eq!(arena.len, 0);
+        assert_eq!(arena.push(Value::Nil), Ok(0));
     }
 }
 
