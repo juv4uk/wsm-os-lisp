@@ -18,7 +18,6 @@
 
 /// Fixed capacity is a mechanism bound, not a semantic limit.
 pub const ARENA_CAPACITY: usize = 512;
-pub const MAX_ELEMENTS: usize = 16;
 pub const MAX_DEPTH: usize = 16;
 pub const OUTPUT_CAPACITY: usize = 256;
 pub const STDERR_CAPACITY: usize = 320;
@@ -423,6 +422,30 @@ fn next_token(input: &[u8], pos: &mut usize) -> Result<Token, Error> {
     }
 }
 
+/// Append one element to a proper list using arena slots for the tail.
+///
+/// Each node stores its element in one slot and its current tail in another.
+/// Extending a list rewrites only the previous tail slot, so list length is
+/// bounded by arena capacity rather than a separate temporary element array.
+fn append_list_element(
+    arena: &mut Arena,
+    head: &mut Value,
+    tail_slot: &mut Option<u16>,
+    element: Value,
+) -> Result<(), Error> {
+    let car_slot = arena.push(element)?;
+    let cdr_slot = arena.push(Value::Nil)?;
+    let pair = Value::Pair(car_slot, cdr_slot);
+
+    if let Some(previous_tail) = *tail_slot {
+        arena.slots[previous_tail as usize] = pair;
+    } else {
+        *head = pair;
+    }
+    *tail_slot = Some(cdr_slot);
+    Ok(())
+}
+
 fn parse_expr(
     input: &[u8],
     pos: &mut usize,
@@ -442,15 +465,11 @@ fn parse_expr(
                 return Ok(Value::Nil);
             }
 
-            let mut elements = [0u16; MAX_ELEMENTS];
-            let mut count = 0usize;
+            let mut head = Value::Nil;
+            let mut tail_slot = None;
             loop {
-                if count >= elements.len() {
-                    return Err(Error::Overflow);
-                }
                 let element = parse_expr(input, pos, arena, depth + 1)?;
-                elements[count] = arena.push(element)?;
-                count += 1;
+                append_list_element(arena, &mut head, &mut tail_slot, element)?;
                 skip_ws(input, pos);
                 if *pos < input.len() && input[*pos] == b')' {
                     *pos += 1;
@@ -460,12 +479,7 @@ fn parse_expr(
                     return Err(Error::Unadmitted);
                 }
             }
-
-            let mut tail = arena.push(Value::Nil)?;
-            for index in (0..count).rev() {
-                tail = arena.push(Value::Pair(elements[index], tail))?;
-            }
-            Ok(arena.get(tail))
+            Ok(head)
         }
     }
 }
@@ -481,18 +495,20 @@ fn atom_bytes<'a>(input: &'a [u8], value: Value) -> Result<&'a [u8], Error> {
     }
 }
 
-fn collect_args(arena: &Arena, tail: Value, args: &mut [u16]) -> Result<usize, Error> {
+/// Count every argument, retaining only the two handles needed by current forms.
+/// Arity validation still sees the full list; no fixed argument-count buffer exists.
+fn collect_args(arena: &Arena, tail: Value) -> Result<([u16; 2], usize), Error> {
+    let mut args = [0u16; 2];
     let mut count = 0usize;
     let mut cursor = tail;
     loop {
         match cursor {
-            Value::Nil => return Ok(count),
+            Value::Nil => return Ok((args, count)),
             Value::Pair(car, cdr) => {
-                if count >= args.len() {
-                    return Err(Error::Overflow);
+                if count < args.len() {
+                    args[count] = car;
                 }
-                args[count] = car;
-                count += 1;
+                count = count.checked_add(1).ok_or(Error::Overflow)?;
                 cursor = arena.get(cdr);
             }
             _ => return Err(Error::Unadmitted),
@@ -515,26 +531,21 @@ fn arity(form: Form, expected: u16, received: usize) -> Result<(), Error> {
 
 fn project_name(input: &[u8], arena: &mut Arena, value: Value) -> Result<Value, Error> {
     let bytes = atom_bytes(input, value)?;
-    let mut coordinates = [0u8; MAX_ELEMENTS];
-    let mut count = 0usize;
+    let mut head = Value::Nil;
+    let mut tail_slot = None;
     let mut index = 0usize;
     while index < bytes.len() {
         let pair = [bytes[index], *bytes.get(index + 1).ok_or(Error::Unadmitted)?];
         let coordinate = d7_coordinate(pair).ok_or(Error::Unadmitted)?;
-        if count >= coordinates.len() {
-            return Err(Error::Overflow);
-        }
-        coordinates[count] = coordinate;
-        count += 1;
+        append_list_element(
+            arena,
+            &mut head,
+            &mut tail_slot,
+            Value::Word(coordinate),
+        )?;
         index += 2;
     }
-
-    let mut tail = arena.push(Value::Nil)?;
-    for position in (0..count).rev() {
-        let word = arena.push(Value::Word(coordinates[position]))?;
-        tail = arena.push(Value::Pair(word, tail))?;
-    }
-    Ok(arena.get(tail))
+    Ok(head)
 }
 
 fn quote_project(
@@ -584,8 +595,7 @@ fn evaluate_value(
         }
         Value::Pair(car, cdr) => {
             let head = atom_bytes(input, arena.get(car))?;
-            let mut args = [0u16; MAX_ELEMENTS];
-            let count = collect_args(arena, arena.get(cdr), &mut args)?;
+            let (args, count) = collect_args(arena, arena.get(cdr))?;
 
             if head == QUOTE {
                 arity(Form::Quote, 1, count)?;
@@ -797,6 +807,53 @@ mod tests {
         assert!(evaluate(b"(+ 1 2)").is_err());
         assert!(evaluate("(як-є ё)".as_bytes()).is_err());
         assert!(evaluate(b"(() ) trailing").is_err());
+    }
+
+    #[test]
+    fn d7_name_projection_accepts_more_than_sixteen_coordinates() {
+        let mut source = alloc::string::String::from("(як-є ");
+        for _ in 0..6 {
+            source.push_str("так");
+        }
+        source.push(')');
+
+        let (arena, root) = evaluate(source.as_bytes()).unwrap();
+        let mut cursor = root;
+        let mut count = 0usize;
+        loop {
+            match cursor {
+                Value::Nil => break,
+                Value::Pair(_, cdr) => {
+                    count += 1;
+                    cursor = arena.get(cdr);
+                }
+                _ => panic!("D7 projection must remain a proper list"),
+            }
+        }
+        assert_eq!(count, 18);
+
+        let mut output = [0u8; OUTPUT_CAPACITY];
+        let length = arena.render(root, &mut output, 0).unwrap();
+        assert_eq!(length, 145);
+    }
+
+    #[test]
+    fn parser_and_argument_walker_accept_seventeen_arguments_before_exact_arity_error() {
+        let mut source = alloc::string::String::from("(сполучити");
+        for _ in 0..17 {
+            source.push_str(" так");
+        }
+        source.push(')');
+
+        match evaluate(source.as_bytes()) {
+            Err(Error::Arity {
+                form: Form::Cons,
+                expected: 2,
+                received: 17,
+            }) => {}
+            Err(_) => panic!("expected exact arity error for seventeen arguments"),
+            Ok(_) => panic!("seventeen-argument cons must be rejected"),
+        }
     }
 
     #[test]
