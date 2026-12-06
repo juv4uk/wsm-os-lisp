@@ -1,0 +1,11 @@
+;; Research-only producer pin for the WSM x86 GC root-map QEMU witness.
+;; This is deliberately separate from contracts/cml.lock's production CML pin.
+;; The witness compiles only the bounded (quote (A B C)) producer fixture.
+;; CML's SENS submodule remains at the same recorded pre-Contract-12 source pin.
+;; CML's wsm-os-target Git dependency uses a4b6..., one README-only commit
+;; after the WSM runtime v11 pin b217...; target-contract.lisp is byte-identical.
+;; No WSM ABI, allocator policy, or collector activation is changed by this pin.
+(gc-root-producer-cml-revision "36e139812b4eef36fc7dbdbba82fc403739325c5")
+(gc-root-producer-sens-revision "d0787a40fcea36501747732aa61b6de19fe29c70")
+(gc-root-producer-target-contract-revision "a4b6c44f59385dce3b3fdef6e40847fb42798ed1")
+(runtime-target-abi-revision "b2176f95e1965d6c3c425dd42bde95958d5d4469")
