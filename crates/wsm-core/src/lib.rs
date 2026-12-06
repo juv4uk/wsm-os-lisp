@@ -631,7 +631,13 @@ pub fn evaluate(input: &[u8]) -> Result<(Arena, Value), Error> {
         return Err(Error::TrailingInput);
     }
     let value = evaluate_value(input, &mut arena, parsed, 0)?;
-    Ok((arena, value))
+
+    // Collect only after Reader and evaluator have returned: their local
+    // temporaries are dead, and this one-expression API has exactly one
+    // managed root. Return the relocated root produced by compaction.
+    let mut roots = [value];
+    arena.collect(&mut roots)?;
+    Ok((arena, roots[0]))
 }
 
 /// Read, evaluate and render byte-exactly into `out`.
@@ -883,6 +889,14 @@ mod tests {
     }
 
     #[test]
+    fn evaluate_collects_intermediate_nodes_after_result_is_complete() {
+        let (arena, value) = evaluate("(перше (сполучити так ()))".as_bytes()).unwrap();
+
+        assert_eq!(value, Value::Predicate(true));
+        assert_eq!(arena.len, 0);
+    }
+
+    #[test]
     fn arena_collect_preserves_evaluator_output() {
         let source = "(як-є (кіт пес))".as_bytes();
         let (mut arena, value) = evaluate(source).unwrap();
@@ -890,7 +904,7 @@ mod tests {
         let before_len = arena.render(value, &mut before, 0).unwrap();
         let mut roots = [value];
 
-        assert!(arena.collect(&mut roots).unwrap() > 0);
+        assert_eq!(arena.collect(&mut roots), Ok(0));
 
         let mut after = [0u8; OUTPUT_CAPACITY];
         let after_len = arena.render(roots[0], &mut after, 0).unwrap();
