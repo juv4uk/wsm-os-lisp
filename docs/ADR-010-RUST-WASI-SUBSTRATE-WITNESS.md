@@ -143,3 +143,28 @@ CML root-map wire format, or close the existing safepoint/root-map tasks.
 runtime collector, не споживає CML root-map wire format і не закриває
 наявні задачі safepoint/root-map.
 
+
+## 11. Fresh FPC witness rebinding / Перевірка актуальності FPC-свідка
+
+The committed `evidence/rust-lisp-fresh-fpc/witness.json` retains
+`rust_witness_sha256` as the digest of the Rust/WASI witness file that was
+present when the FPC result records were produced. This is provenance, not a
+requirement that a later Rust build reproduce byte-identical JSON metadata or
+the same WASM module digest.
+
+On every CI verification, `scripts/check-rust-lisp-fresh-fpc.sh` now binds
+the committed FPC records to the **current** Rust/WASI witness at record level:
+all 24 unique source projections must exist in the pinned SENS oracle, the
+FPC record must match the pinned native result/exit, and the Rust record must
+match the pinned SENS stdout/stderr/exit. Positive cases must agree byte-for-byte
+between FPC and Rust; negative cases must both reject with empty stdout while
+retaining their independently pinned exit-code mappings.
+
+Це розділяє дві різні речі: `rust_witness_sha256` зберігає походження FPC
+артефакту на момент його створення, а поточний CI перевіряє актуальну
+відповідність **усіх 24 записів** через спільний SENS oracle. Зміна
+не дозволяє застарілому чи неповному FPC corpus пройти: пропущені, дубльовані,
+невідомі або змінені записи, неправильні виходи чи будь-яка розбіжність
+позитивних результатів призводять до FAIL. Негативні записи звіряються з
+окремими FPC та Rust кодами відхилення, не прирівнюючи їх штучно один до
+одного.
