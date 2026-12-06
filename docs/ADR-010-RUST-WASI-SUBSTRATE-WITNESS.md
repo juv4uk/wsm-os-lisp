@@ -117,28 +117,42 @@ Handle поза межами арени повертає `Error::InvalidHandle` 
 Вичерпання фіксованої місткості повертає окрему детерміновану помилку
 `Error::OutOfMemory` (`WSM-CORE-OOM`), а не загальний `Overflow`.
 
-The current `ARENA_CAPACITY=512`, `MAX_ELEMENTS=16` and `MAX_DEPTH=16`
-bounds remain unchanged. The first evaluator integration runs only at the
-completion boundary in `evaluate()`: parsing and evaluation have returned,
-their local temporaries are dead, and the returned `Value` is supplied as the
-complete root slice. `evaluate()` returns the relocated root after compaction.
-This reclaims unreachable intermediate nodes after a successful evaluation;
-it cannot reclaim memory before that boundary or recover an OOM during
-parsing/evaluation. Allocation-time collection remains blocked until pending
-arguments and active evaluator frames have explicit roots. This integration
-does not collect the separate x86-64 Assembly arena or consume the CML root-map
-wire format.
+The separate `MAX_ELEMENTS=16` ceiling is removed from the Rust/WASI
+core. The reader builds proper lists by extending arena-backed tail slots;
+D7 source projection appends coordinate nodes the same way. The evaluator
+retains only the first two argument handles needed by the currently admitted
+forms, but traverses the complete proper argument list to report exact arity.
+List length and D7 projection length therefore have no independent 16-element
+limit: both remain bounded by `ARENA_CAPACITY=512` and deterministic
+`Error::OutOfMemory`. `MAX_DEPTH=16` remains as a separate recursion guard.
 
-Поточні межі `ARENA_CAPACITY=512`, `MAX_ELEMENTS=16` та `MAX_DEPTH=16`
-залишаються незмінними. Перша інтеграція в evaluator виконується лише на межі
-завершення `evaluate()`: Reader та обчислення вже повернулися, локальні
-тимчасові значення більше не живі, а повернений `Value` передається як повний
-набір коренів. `evaluate()` повертає вже перенаправлений після ущільнення
-корінь. Це звільняє недосяжні проміжні вузли після успішного обчислення, але
-не звільняє пам'ять до цієї межі й не відновлює роботу після OOM під час
-читання/обчислення. Для GC під час алокації потрібні явні корені відкладених
-аргументів та активних кадрів evaluator. Ця інтеграція не збирає окрему
-x86-64 Assembly арену й не споживає CML root-map wire format.
+The first evaluator collection still runs only at the completion boundary in
+`evaluate()`: parsing and evaluation have returned, their local temporaries
+are dead, and the returned `Value` is supplied as the complete root slice.
+`evaluate()` returns the relocated root after compaction. This cannot reclaim
+memory before that boundary or recover an OOM during parsing/evaluation.
+Allocation-time collection remains blocked until pending arguments and active
+evaluator frames have explicit roots. This integration does not collect the
+separate x86-64 Assembly arena or consume the CML root-map wire format.
+
+Окреме обмеження `MAX_ELEMENTS=16` вилучено з Rust/WASI ядра. Reader будує
+правильні списки нарощуванням хвостових комірок арени; D7-проєкція людського
+імені додає координати тим самим способом. Evaluator зберігає лише перші два
+handles аргументів, потрібні наявним допущеним формам, але проходить увесь
+правильний список аргументів, щоб повідомляти точну арність. Довжина списку
+та D7-проєкції більше не мають окремого ліміту в 16 елементів: обидва шляхи
+обмежені `ARENA_CAPACITY=512` та детермінованим `Error::OutOfMemory`.
+`MAX_DEPTH=16` залишається окремим запобіжником рекурсивної глибини.
+
+Збирання в evaluator, як і раніше, виконується лише на межі завершення
+`evaluate()`: Reader та обчислення повернулися, їхні локальні тимчасові
+значення більше не живі, а повернений `Value` передається як повний набір
+коренів. `evaluate()` повертає перенаправлений після ущільнення корінь. Це
+не може звільнити пам'ять до цієї межі або відновити обчислення після OOM під
+час читання/обчислення. Збирання під час алокації залишається заблокованим,
+доки відкладені аргументи й активні кадри evaluator не матимуть явних
+коренів. Ця інтеграція не збирає окрему x86-64 Assembly арену й не споживає
+CML root-map wire format.
 
 The root slice is an explicit contract: any copied `Value` omitted from it
 becomes unprotected and must not be used after collection. The one-shot
