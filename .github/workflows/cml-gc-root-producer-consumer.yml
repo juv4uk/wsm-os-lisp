@@ -17,6 +17,7 @@ on:
   pull_request:
     paths:
       - "contracts/cml.lock"
+      - "contracts/cml-gc-root-producer.lock"
       - "src/entry.s"
       - "src/runtime.s"
       - "src/linker.ld"
@@ -68,6 +69,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             qemu-system-x86 ovmf mtools dosfstools gdisk binutils
+
+      - name: Run current CML GC census and root-map tests
+        working-directory: cml
+        run: |
+          cargo test --locked --test gc_allocator_census_test
+          cargo test --locked --test gc_root_map_wire_test
+          cargo test --locked --test gc_root_pc_reloc_test
 
       - name: Generate wire and binding records from the real CML API
         env:
