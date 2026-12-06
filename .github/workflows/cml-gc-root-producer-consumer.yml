@@ -103,7 +103,7 @@ jobs:
           assert len(set(pcs)) == len(pcs), pcs
           meta["linked_final_pcs"] = [{"site_id": sid, "final_pc": pc} for sid, pc in rows]
           meta["linked_pc_binding_sha256"] = __import__("hashlib").sha256(data).hexdigest()
-          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\\n")
+          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
           print("CML-LINKED-PC-BINDINGS-PASS:", len(rows), "unique final PCs")
           PY
 
@@ -128,7 +128,7 @@ jobs:
           data["status"] = "PASS"
           data["qemu_observation"] = "3 compiler-produced quote-bounded safepoints classified CERTIFIED"
           data["qemu_serial_sha256"] = hashlib.sha256(serial.encode()).hexdigest()
-          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n")
+          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
           print("CML-PRODUCER-TO-WSM-QEMU-PASS: 3/3 compiler-produced allocation sites classified CERTIFIED")
           PY
 

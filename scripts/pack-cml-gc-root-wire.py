@@ -242,7 +242,7 @@ def main():
     metadata["wire_sha256"] = hashlib.sha256(wire).hexdigest()
     metadata["assembly_sha256"] = hashlib.sha256(combined.encode()).hexdigest()
     args.metadata.parent.mkdir(parents=True, exist_ok=True)
-    args.metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n")
+    args.metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
     print(f"PACK-CML-GC-ROOT-WIRE-PASS: {len(records)} records, {len(wire)} wire bytes")
 
 
