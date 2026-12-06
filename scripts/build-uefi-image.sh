@@ -63,8 +63,9 @@ if [[ "${WSM_FORCE_M3_TIMER_MASKED:-0}" == "1" ]]; then
 fi
 
 # Assemble pure machine runtime and entry
-as --64 "${as_extra[@]}" "$ROOT_DIR/src/entry.s" -o "$BUILD_DIR/entry.o"
-as --64 "${as_extra[@]}" "$ROOT_DIR/src/runtime.s" -o "$BUILD_DIR/runtime.o"
+as --64 "${as_extra[@]}" -I "$ROOT_DIR/src" "$ROOT_DIR/src/entry.s" -o "$BUILD_DIR/entry.o"
+as --64 "${as_extra[@]}" -I "$ROOT_DIR/src" "$ROOT_DIR/src/runtime.s" -o "$BUILD_DIR/runtime.o"
+as --64 "${as_extra[@]}" -I "$ROOT_DIR/src" "$ROOT_DIR/src/fb_console.s" -o "$BUILD_DIR/fb_console.o"
 
 # Link freestanding kernel ELF. Garbage collection is opt-in and used only
 # by isolated FPC embedded ABI witnesses to drop unreferenced procedural RTTI.
@@ -75,6 +76,7 @@ fi
 ld "${ld_flags[@]}" -T "$ROOT_DIR/src/linker.ld" \
   "$BUILD_DIR/entry.o" \
   "$BUILD_DIR/runtime.o" \
+  "$BUILD_DIR/fb_console.o" \
   "$FIXTURE_OBJ" \
   -o "$BUILD_DIR/kernel-x86_64.elf"
 cp "$BUILD_DIR/kernel-x86_64.elf" "$ROOT_DIR/target/kernel-x86_64"

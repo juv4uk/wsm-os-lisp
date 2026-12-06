@@ -193,6 +193,12 @@ _start:
     # Setup stack
     leaq stack_top(%rip), %rsp
 
+    # Mirror the witness transcript onto the UEFI GOP linear framebuffer when
+    # the bootloader provided one (BootInfo.framebuffer = Some). No-op when
+    # absent, so QEMU/serial-only paths are unchanged; COM1 stays authoritative.
+    # RDI still holds &BootInfo here.
+    call fb_console_init
+
     # Initialize COM1 serial port
     call serial_init
 
@@ -429,6 +435,14 @@ serial_init:
     ret
 
 serial_putc:
+    # Mirror every serial byte to the GOP console first, so a machine without a
+    # UART adapter still shows the witness. fb_console_putc preserves registers
+    # and is a no-op when no framebuffer was handed off.
+    pushq %rax
+    movzbl %al, %edi
+    call fb_console_putc
+    popq %rax
+
     movl %eax, %r8d
     movw $0x3FD, %dx                # LSR
     movl $100000, %ecx              # finite retry bound (~100k polls)
