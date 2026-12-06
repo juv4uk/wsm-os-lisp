@@ -25,7 +25,7 @@ WSM-OS CONDITION schema=1 kind=ABI source=0 value=31
 EOF
 cat >"$work/d3-empty-cond.expected" <<'EOF'
 WSM-OS BOOT schema=1 arch=x86_64 status=ok
-WSM-OS CONDITION schema=1 kind=Type source=0 value=1
+WSM-OS CONDITION schema=1 kind=TYPE source=0 value=1
 EOF
 
 positive="$(
@@ -49,6 +49,7 @@ printf '%s\n' "$d3_empty_cond" >"$out/d3-empty-cond-transcript.txt"
 pin_sha="$(sha256sum "$ROOT_DIR/target-abi-pin.lisp" | awk '{print $1}')"
 runtime_sha="$(sha256sum "$ROOT_DIR/src/runtime.s" | awk '{print $1}')"
 d3_probe_sha="$(sha256sum "$ROOT_DIR/artifacts/predicate-bit-v11-d3-empty-cond-probe.s" | awk '{print $1}')"
+d3_transcript_sha="$(sha256sum "$out/d3-empty-cond-transcript.txt" | awk '{print $1}')"
 
 cat >"$out/witness.json" <<EOF
 {
@@ -76,11 +77,12 @@ cat >"$out/witness.json" <<EOF
   "d3_empty_cond_test_fails_closed": true,
   "d3_empty_cond_target_word": 1,
   "d3_empty_cond_condition": {
-    "kind": "Type",
+    "kind": "TYPE",
     "source": 0,
     "offending_value": 1
   },
   "d3_empty_cond_probe_sha256": "$d3_probe_sha",
+  "d3_empty_cond_transcript_sha256": "$d3_transcript_sha",
   "target_pin_file_sha256": "$pin_sha",
   "runtime_source_sha256": "$runtime_sha"
 }
@@ -88,4 +90,4 @@ EOF
 
 echo "PREDICATE-BIT-V11 + D3-COND-BOUNDARY: PASS"
 echo "stable-singletons=true exact-bits=0,1 malformed-handle=ABI-fail-closed"
-echo "D3:000-as-COND-test=Type(source=0,value=1)"
+echo "D3:000-as-COND-test=TYPE(source=0,value=1)"
