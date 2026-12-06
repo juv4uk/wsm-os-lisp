@@ -94,7 +94,8 @@ jobs:
           as --64 -I src "$OUT/cml-wsm-gc-fixture.s" -o "$OUT/cml-wsm-gc-fixture.o"
           readelf -rW "$OUT/cml-wsm-gc-fixture.o" > "$OUT/relocations.txt"
           python3 - "$OUT/relocations.txt" <<'PY'
-          import re, sys
+          import json, re, sys
+          from pathlib import Path
           text = open(sys.argv[1], encoding="utf-8").read()
           def section(name):
               match = re.search(
