@@ -77,6 +77,30 @@ sudo ./scripts/write-usb-image.sh /dev/sdX target/wsm-os-uefi.img
 The script refuses block devices larger than 64 GiB, asks for confirmation and
 runs `sync`. Writing is destructive for the whole device.
 
+### Option C — minimal ESP, non-destructive (plain FAT32 stick)
+
+If the stick is already a plain FAT32 partition, do not reformat it. Stage only
+the two files the loader needs — `BOOTX64.EFI` and `kernel-x86_64`:
+
+```bash
+lsblk                          # find the FAT32 partition, e.g. /dev/sdX1
+udisksctl mount -b /dev/sdX1   # prints the mount point
+./scripts/write-efi-usb.sh /media/$USER/USB
+```
+
+`BOOTX64.EFI` alone is **not** bootable: it reads `\kernel-x86_64` from the same
+filesystem, so the script always writes both. It refuses to run against the root
+filesystem, a plain directory that is not a mount, a non-FAT filesystem, a
+symlink target, or a stick with too little free space, and it writes a
+`WSM-OS-FLASH.txt` receipt with both SHA-256 values.
+
+Self-test, no device needed:
+
+```bash
+bash scripts/check-write-efi-usb.sh
+# WRITE_EFI_USB_SELFTEST=PASS positives=1 negatives=4
+```
+
 ## 3. Firmware settings (AMI Aptio V)
 
 | Setting | Value |
