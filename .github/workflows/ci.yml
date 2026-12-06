@@ -45,6 +45,8 @@ jobs:
         run: bash scripts/check-wasi-pin-map.sh
       - name: Prove pure assembly runtime has no forbidden host imports
         run: bash scripts/check-runtime-symbols.sh
+      - name: Prove bounded Boxed Rational runtime imports and fail-closed paths (#45)
+        run: bash scripts/check-boxed-rational-runtime.sh
       - name: Guard finite UART poll and distinct transport-failure exit (#31)
         run: bash scripts/check-serial-transport-gate.sh
       - name: Prove target observer is bounded (issue #33)

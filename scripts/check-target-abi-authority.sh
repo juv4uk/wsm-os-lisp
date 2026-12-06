@@ -29,6 +29,7 @@ ACTUAL=$(git -C "$TMP" rev-parse HEAD)
 }
 
 PROJECTION="$TMP/target-contract.lisp"
+TARGET_SOURCE="$TMP/wsm-os-target/src/lib.rs"
 ACTUAL_SHA=$(sha256sum "$PROJECTION" | awk '{print $1}')
 [ "$ACTUAL_SHA" = "$EXPECTED_SHA" ] || {
   echo "target ABI projection digest mismatch" >&2
@@ -52,7 +53,25 @@ fi
 grep -Fq "wsm_predicate_bit_0" "$PROJECTION"
 grep -Fq "wsm_predicate_bit_1" "$PROJECTION"
 grep -Fq "wsm_predicate_bit_bits" "$PROJECTION"
-grep -Fq "wsm_rational_new" "$PROJECTION"
+for import in wsm_rational_new wsm_rational_numerator wsm_rational_denominator; do
+  grep -Fq "$import" "$PROJECTION" || {
+    echo "pinned target projection omitted Rational import: $import" >&2
+    exit 1
+  }
+done
+
+# Wire tag and boxed-kind numeric discriminant are taken from the pinned target source.
+grep -Fq "(boxed . 7)" "$PROJECTION"
+grep -Fq "Boxed = 7," "$TARGET_SOURCE"
+grep -Fq "Rational = 3," "$TARGET_SOURCE"
+grep -Eq '^[[:space:]]*\.set WSM_TAG_BOXED,[[:space:]]*7([[:space:]]|$)' "$RUNTIME"
+grep -Eq '^[[:space:]]*\.set WSM_BOXED_KIND_RATIONAL,[[:space:]]*3([[:space:]]|$)' "$RUNTIME"
+for symbol in wsm_rational_new wsm_rational_numerator wsm_rational_denominator; do
+  grep -Fq ".globl $symbol" "$RUNTIME" || {
+    echo "runtime does not export pinned Rational import: $symbol" >&2
+    exit 1
+  }
+done
 
 if grep -Eiq 'sid8|sens8|function8|wsm_sid8_' "$PROJECTION"; then
   echo "retired flat-eight identity leaked into active target projection" >&2

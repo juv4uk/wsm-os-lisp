@@ -30,6 +30,11 @@
 .set PREDICATE_BIT0_WORD,      15                      # (1 << 3) | 7
 .set PREDICATE_BIT1_WORD,      23                      # (2 << 3) | 7
 
+# ABI v11: Rational is a kind inside the existing generic Boxed tag.
+# Handles 1/2 remain the PredicateBit singletons; the bounded table starts at 2.
+.set WSM_BOXED_KIND_RATIONAL,  3
+.set WSM_BOXED_ARENA_MAX_ENTRIES, 1024
+
 .set ERR_OOM,                 1
 .set ERR_TYPE,                2
 .set ERR_SYMBOL,              3
@@ -190,6 +195,10 @@ wsm_m3_idtr:
 #   offset 52: condition_source (uint32_t)
 #   offset 56: condition_value  (uint64_t)
 #   offset 64: failure_handler  (void (*)(RuntimeContext*, uint32_t))
+#   offset 72..120: definition and GC root-map fields (see entry.s)
+#   offset 128: boxed_base      (24-byte runtime-owned boxed entries)
+#   offset 136: boxed_capacity  (number of boxed handle slots, including IDs 1/2)
+#   offset 144: boxed_len       (next handle id; starts at 2 for PredicateBits)
 
 # ---------------------------------------------------------------------------
 # GC safepoint capture and root-map consumption (#71, #64)
@@ -942,6 +951,129 @@ wsm_predicate_bit_bits:
     jmp wsm_fail
 
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# ABI v11 Boxed Rational representation mechanism (#45).
+#
+# RuntimeContext +128/+136/+144 owns a bounded, append-only table of 24-byte
+# records: u64 kind, i64 numerator, i64 denominator. The two existing
+# PredicateBit singleton handles (1 and 2) occupy the first IDs; this arena's
+# first Rational handle is therefore 3. No GC/recycling or language arithmetic
+# happens here. SENS owns meaning; CML owns lowering and arithmetic.
+#
+# Word wsm_rational_new(ctx, int64 numerator, int64 denominator)
+#   RDI=ctx, RSI=numerator, RDX=denominator; RAX=generic Boxed word.
+# int64 wsm_rational_numerator(ctx, Value)
+# int64 wsm_rational_denominator(ctx, Value)
+# Accessors return raw exact signed i64, not a tagged WSM Word.
+# ---------------------------------------------------------------------------
+.globl wsm_rational_new
+.type wsm_rational_new, @function
+wsm_rational_new:
+    testq %rdx, %rdx
+    jz .Lrational_new_abi_error       # zero denominator is not a valid representation
+
+    movq 136(%rdi), %r9              # bounded handle capacity
+    cmpq $2, %r9
+    jb .Lrational_new_abi_error
+    cmpq $WSM_BOXED_ARENA_MAX_ENTRIES, %r9
+    ja .Lrational_new_abi_error
+
+    movq 144(%rdi), %rax             # next handle / current length
+    cmpq $2, %rax
+    jb .Lrational_new_abi_error      # reserved PredicateBit handles must exist
+    cmpq %r9, %rax
+    ja .Lrational_new_abi_error
+    je .Lrational_new_oom
+
+    movq 128(%rdi), %rcx             # runtime-owned table base
+    testq %rcx, %rcx
+    jz .Lrational_new_abi_error
+    testq $7, %rcx
+    jnz .Lrational_new_abi_error
+
+    imulq $24, %rax, %r8             # zero-based slot = current length, first Rational handle is 3
+    addq %r8, %rcx
+    movq $WSM_BOXED_KIND_RATIONAL, 0(%rcx)
+    movq %rsi, 8(%rcx)               # exact signed numerator
+    movq %rdx, 16(%rcx)              # exact signed denominator
+
+    incq %rax                        # publish handle only after full entry is written
+    movq %rax, 144(%rdi)
+    shlq $3, %rax
+    orq $WSM_TAG_BOXED, %rax
+    ret
+
+.Lrational_new_oom:
+    xorq %rdx, %rdx
+    movl $ERR_OOM, %esi
+    jmp wsm_fail
+
+.Lrational_new_abi_error:
+    xorq %rdx, %rdx
+    movl $ERR_ABI, %esi
+    jmp wsm_fail
+
+.globl wsm_rational_numerator
+.type wsm_rational_numerator, @function
+wsm_rational_numerator:
+    movl $8, %r8d
+    jmp .Lrational_access
+
+.globl wsm_rational_denominator
+.type wsm_rational_denominator, @function
+wsm_rational_denominator:
+    movl $16, %r8d
+
+.Lrational_access:
+    movq %rsi, %rdx                  # preserve offending target word for fail-closed errors
+    movq %rsi, %rax
+    andq $WSM_TAG_MASK, %rax
+    cmpq $WSM_TAG_BOXED, %rax
+    jne .Lrational_access_type_error
+
+    movq %rsi, %rax
+    shrq $3, %rax                    # opaque Boxed handle
+    testq %rax, %rax
+    jz .Lrational_access_abi_error
+    cmpq $2, %rax
+    jbe .Lrational_access_type_error # handles 1/2 are PredicateBit, not Rational
+
+    movq 136(%rdi), %r9
+    cmpq $2, %r9
+    jb .Lrational_access_abi_error
+    cmpq $WSM_BOXED_ARENA_MAX_ENTRIES, %r9
+    ja .Lrational_access_abi_error
+
+    movq 144(%rdi), %rcx
+    cmpq $2, %rcx
+    jb .Lrational_access_abi_error
+    cmpq %r9, %rcx
+    ja .Lrational_access_abi_error
+    cmpq %rcx, %rax
+    ja .Lrational_access_abi_error  # forged or not-yet-allocated handle
+
+    movq 128(%rdi), %rcx
+    testq %rcx, %rcx
+    jz .Lrational_access_abi_error
+    testq $7, %rcx
+    jnz .Lrational_access_abi_error
+
+    decq %rax                        # convert 1-based handle to zero-based slot
+    imulq $24, %rax, %rax
+    addq %rcx, %rax
+    cmpq $WSM_BOXED_KIND_RATIONAL, 0(%rax)
+    jne .Lrational_access_type_error
+    movq (%rax,%r8,1), %rax
+    ret
+
+.Lrational_access_type_error:
+    movl $ERR_TYPE, %esi
+    jmp wsm_fail
+
+.Lrational_access_abi_error:
+    movl $ERR_ABI, %esi
+    jmp wsm_fail
+
 # Word wsm_closure_new(RuntimeContext* ctx, uint32_t def_id, Word env)
 # Arguments: RDI = ctx, ESI = def_id, RDX = env
 # Returns:   RAX = closure tagged pointer (tag 101)

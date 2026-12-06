@@ -96,6 +96,11 @@ def_arena:
     .skip 4096                      # 256 global definition entries * 16 bytes
 def_arena_end:
 
+.balign 16
+boxed_arena:
+    .skip 24576                     # 1024 * 24-byte Boxed slots; IDs 1/2 are reserved
+boxed_arena_end:
+
 .section .data
 .align 16
 # Boot handoff state: raw pointer captured from RDI on entry. The actual
@@ -123,6 +128,9 @@ runtime_context:
     .quad 0                         # offset 104: gc_root_map_len
     .quad 0                         # offset 112: gc_root_map_pc_base
     .quad 0                         # offset 120: gc_root_map_valid
+    .quad boxed_arena               # offset 128: boxed_base
+    .quad 1024                      # offset 136: boxed_capacity (includes reserved IDs 1/2)
+    .quad 2                         # offset 144: boxed_len (next handle; PredicateBit IDs 1/2)
 
 .section .rodata
 msg_res_pre:

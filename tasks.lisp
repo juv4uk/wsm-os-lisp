@@ -461,6 +461,17 @@
      (depends-on . (WSM-OS-CONSTITUTION-FIRST-CLASS-CLOSURE-RUNTIME WSM-OS-GC-SAFEPOINT-CAPTURE WSM-OS-GC-ROOT-MAP-WIRE))
      (description . "Provide root enumeration and bounded collection for cons, closures and environments before widening heap value types. Exhaustion must yield a deterministic named target failure, not corruption or reset; prove live capture survival and deliberate OOM in hosted and QEMU.")))
 
+   ("WSM-OS-BOXED-RATIONAL-RUNTIME-P0" .
+    ((priority . 10.0)
+     (level . asm)
+     (component . boxed-runtime)
+     (user-journey . ("CML-generated native code materializes a Rational through the neutral ABI and recovers the exact signed numerator and denominator." "Invalid inputs, forged handles, wrong kinds and exhaustion stop through named runtime conditions."))
+     (fail-safely . ("zero denominator -> ABI violation; do not publish a handle" "non-Boxed or wrong-kind access -> Type" "zero, forged or unallocated handle and corrupt table metadata -> ABI violation" "full bounded arena -> OutOfMemory" "no reduction, float conversion, arithmetic or semantic coercion in runtime"))
+     (evidence-plan . "Assemble and link the real pure-ASM runtime into a native x86-64 harness; prove exact i64 round-trip including signed limits, reserved PredicateBit handle isolation, wrong-kind/forged-handle rejection, zero-denominator rejection, OOM and corrupt-length rejection. Wire the gate into always-run CI and retain exact commit/CI evidence.")
+     (origin . wsm-os-lisp)
+     (github-issue . 45)
+     (description . "Implement only the neutral ABI v11 Boxed Rational runtime mechanism. Preserve generic Tag::Boxed, RuntimeContext opacity and SENS/CML semantic ownership. This task does not implement Rational arithmetic or claim CML x86 code generation support.")))
+
    ("WSM-OS-CONSTITUTION-FULL-VALUES-ERRORS" .
     ((priority . 9.5)
      (capabilities . (wsm-os runtime strings bytes bignum rational errors qemu contract-3))
