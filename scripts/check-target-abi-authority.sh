@@ -66,4 +66,4 @@ grep -Fq "jmp wsm_predicate_bit_1" "$RUNTIME"
 grep -Fq "jmp wsm_predicate_bit_0" "$RUNTIME"
 grep -Fq "movl \$ERR_TYPE, %esi" "$RUNTIME"
 
-echo "TARGET-ABI-V10-CONTRACT12-PASS pin=$PIN schema=$SCHEMA version=$VERSION sha256=$ACTUAL_SHA"
+echo "TARGET-ABI-V${VERSION}-CONTRACT12-PASS pin=$PIN schema=$SCHEMA version=$VERSION sha256=$ACTUAL_SHA"

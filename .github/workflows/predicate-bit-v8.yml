@@ -1,4 +1,4 @@
-name: PredicateBit v11 + Contract 12 D1
+name: PredicateBit v11 + Contract 12 D1 / D3 COND boundary
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - "src/runtime.s"
       - "artifacts/predicate-bit-v8-probe.s"
       - "artifacts/predicate-bit-v8-malformed-probe.s"
+      - "artifacts/predicate-bit-v11-d3-empty-cond-probe.s"
       - "scripts/check-target-abi-authority.sh"
       - "scripts/check-predicate-bit-v8.sh"
       - ".github/workflows/predicate-bit-v8.yml"
@@ -18,6 +19,7 @@ on:
       - "src/runtime.s"
       - "artifacts/predicate-bit-v8-probe.s"
       - "artifacts/predicate-bit-v8-malformed-probe.s"
+      - "artifacts/predicate-bit-v11-d3-empty-cond-probe.s"
       - "scripts/check-target-abi-authority.sh"
       - "scripts/check-predicate-bit-v8.sh"
       - ".github/workflows/predicate-bit-v8.yml"
