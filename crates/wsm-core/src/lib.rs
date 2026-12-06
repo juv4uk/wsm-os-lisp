@@ -607,7 +607,15 @@ pub fn evaluate(input: &[u8]) -> Result<(Arena, Value), Error> {
         return Err(Error::TrailingInput);
     }
     let value = evaluate_value(input, &mut arena, parsed, 0)?;
-    Ok((arena, value))
+
+    // Safe collection boundary: parsing/evaluation have completed, their local
+    // temporaries are dead, and the returned value is the complete root set.
+    // This reclaims intermediate expression nodes without collecting during
+    // evaluation, where pending arguments and recursive frames are not yet
+    // registered as roots.
+    let mut roots = [value];
+    arena.collect(&mut roots)?;
+    Ok((arena, roots[0]))
 }
 
 /// Read, evaluate and render byte-exactly into `out`.
@@ -808,6 +816,29 @@ mod tests {
         assert_eq!(arena.len, 0);
         assert_eq!(arena.push(Value::Nil), Ok(0));
     }
+    #[test]
+    fn arena_collect_traces_cycles_without_recursion() {
+        let mut arena = Arena::new();
+        let left = arena.push(Value::Nil).unwrap();
+        let right = arena.push(Value::Pair(left, left)).unwrap();
+        arena.slots[left as usize] = Value::Pair(right, right);
+        let mut roots = [Value::Pair(left, left)];
+
+        assert_eq!(arena.collect(&mut roots), Ok(0));
+        assert_eq!(arena.len, 2);
+        assert_eq!(arena.slots[0], Value::Pair(1, 1));
+        assert_eq!(arena.slots[1], Value::Pair(0, 0));
+        assert_eq!(roots, [Value::Pair(0, 0)]);
+    }
+
+    #[test]
+    fn evaluate_collects_intermediate_nodes_after_result_is_complete() {
+        let (arena, value) = evaluate("(перше (сполучити так ()))".as_bytes()).unwrap();
+
+        assert_eq!(value, Value::Predicate(true));
+        assert_eq!(arena.len, 0);
+    }
+
 }
 
 #[cfg(any(target_os = "none", test))]
