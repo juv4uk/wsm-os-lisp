@@ -78,8 +78,9 @@ jobs:
             wsm-os-lisp/target/cml-gc-root-producer
 
       - name: Assemble the compiler output and verify linked safepoint section
+        working-directory: wsm-os-lisp
         run: |
-          OUT="wsm-os-lisp/target/cml-gc-root-producer"
+          OUT="target/cml-gc-root-producer"
           as --64 -I wsm-os-lisp/src "$OUT/cml-wsm-gc-fixture.s" -o "$OUT/cml-wsm-gc-fixture.o"
           readelf -rW "$OUT/cml-wsm-gc-fixture.o" > "$OUT/relocations.txt"
           python3 - "$OUT/relocations.txt" <<'PY'
@@ -109,10 +110,10 @@ jobs:
           )
           print("CML-OBJECT-RELOCATION-PASS: 3 final-PC relocations match the exact CALL return offsets")
           PY
-          bash wsm-os-lisp/scripts/build-uefi-image.sh \
+          bash scripts/build-uefi-image.sh \
             "$OUT/cml-wsm-gc-fixture.o" "$OUT/cml-wsm-gc-fixture.img"
           objcopy --dump-section .wsm_gc_root_pc_bind="$OUT/linked-pc-bindings.bin" \
-            wsm-os-lisp/target/kernel-x86_64
+            target/kernel-x86_64
           python3 - "$OUT" <<'PY'
           import json, struct, sys
           from pathlib import Path
@@ -132,6 +133,7 @@ jobs:
           PY
 
       - name: Execute the exact CML-produced safe points in QEMU
+        working-directory: wsm-os-lisp
         env:
           WSM_QEMU_TRANSCRIPT: ${{ github.workspace }}/expected-cml-gc-root-transcript.txt
           WSM_QEMU_RAW_SERIAL_COPY: ${{ github.workspace }}/cml-gc-root-qemu-serial.log
@@ -140,14 +142,14 @@ jobs:
           WSM-OS BOOT schema=1 arch=x86_64 status=ok
           WSM-OS RESULT schema=1 value=(sym1 sym2 sym3) status=ok
           EOF
-          bash wsm-os-lisp/scripts/run-qemu-uefi.sh \
-            wsm-os-lisp/target/cml-gc-root-producer/cml-wsm-gc-fixture.img
+          bash scripts/run-qemu-uefi.sh \
+            target/cml-gc-root-producer/cml-wsm-gc-fixture.img
           python3 - <<'PY'
-          import hashlib, json
+          import hashlib, json, os
           from pathlib import Path
-          out = Path("wsm-os-lisp/target/cml-gc-root-producer")
+          out = Path("target/cml-gc-root-producer")
           data = json.loads((out / "cml-wsm-gc-fixture.json").read_text())
-          serial = Path("cml-gc-root-qemu-serial.log").read_text()
+          serial = Path(os.environ["WSM_QEMU_RAW_SERIAL_COPY"]).read_text()
           assert "WSM-OS RESULT schema=1 value=(sym1 sym2 sym3) status=ok" in serial
           data["status"] = "PASS"
           data["qemu_observation"] = "3 compiler-produced quote-bounded safepoints classified CERTIFIED"
