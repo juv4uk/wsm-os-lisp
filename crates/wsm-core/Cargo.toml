@@ -12,4 +12,3 @@ path = "src/lib.rs"
 name = "wsm-core"
 path = "src/main.rs"
 test = false
-panic = "abort"

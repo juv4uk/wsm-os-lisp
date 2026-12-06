@@ -24,6 +24,12 @@ fi
 [[ "$ORACLE_SHA" == "$EXPECTED_ORACLE_SHA" ]] || fail "pinned oracle SHA-256 changed: $ORACLE_SHA"
 
 cargo test --locked -p wsm-core --lib
+
+# Compile the privileged x86 port-I/O backend as a bare-metal target. The
+# ordinary host tests above exercise only the mock register transport.
+rustup target add x86_64-unknown-none
+cargo check --locked --lib -p wsm-core --target x86_64-unknown-none
+
 cargo build --locked --release -p wsm-core --target wasm32-wasip1
 [[ -s "$WASM" ]] || fail "WASI module was not produced"
 MODULE_SHA="$(sha256sum "$WASM" | awk '{print $1}')"
