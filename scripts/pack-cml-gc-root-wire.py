@@ -59,26 +59,26 @@ def parse_manifest(path: Path):
         }
         records.append(rec)
 
-    if len(records) != 3:
-        raise SystemExit(f"expected exactly 3 CML producer records, got {len(records)}")
-    if [r["id"] for r in records] != [0, 1, 2]:
-        raise SystemExit("CML site IDs must be exactly 0,1,2")
+    if len(records) != 2:
+        raise SystemExit(f"expected exactly 2 SENS PairConstruct records, got {len(records)}")
+    if [r["id"] for r in records] != [0, 1]:
+        raise SystemExit("CML site IDs must be exactly 0,1")
     labels = set()
     for rec in records:
         if rec["label"] != f'.Lgc_return_{rec["id"]}' or rec["label"] in labels:
             raise SystemExit("CML root label identity is invalid or duplicated")
         labels.add(rec["label"])
-        if rec["allocator"] != "wsm_cons" or rec["kind"] != "quote-bounded":
-            raise SystemExit("only the reviewed quote-bounded wsm_cons fixture is admitted")
+        if rec["allocator"] != "wsm_cons" or rec["kind"] != "runtime-call-structured":
+            raise SystemExit("only SENS-authorized PairConstruct wsm_cons records are admitted")
         if rec["frame"] <= 0 or rec["frame"] % 16:
             raise SystemExit("CML frame size must be a positive 16-byte multiple")
-        if len(rec["stack"]) != 1:
-            raise SystemExit("quote fixture expects one rewriteable tail slot per safepoint")
-        off = rec["stack"][0]
-        if off < 0 or off % 8 or off + 8 > rec["frame"]:
-            raise SystemExit("CML stack root is unaligned or outside its frame")
+        if len(rec["stack"]) > 2:
+            raise SystemExit("GCRM v1 admits at most two rewriteable stack roots")
+        for off in rec["stack"]:
+            if off < 0 or off % 8 or off + 8 > rec["frame"]:
+                raise SystemExit("CML stack root is unaligned or outside its frame")
         if rec["regs"] != ("%rdx", "%rsi"):
-            raise SystemExit("CML quote root registers must be exactly %rdx,%rsi")
+            raise SystemExit("PairConstruct root registers must be exactly %rdx,%rsi")
     return records
 
 
@@ -122,6 +122,7 @@ def make_combined_assembly(source_assembly: Path, wire_path: Path, records) -> s
 
     wire_abs = str(wire_path.resolve()).replace("\\", "\\\\").replace('"', '\\"')
     count = len(records)
+    last_stack_count = len(records[-1]["stack"])
     wrapper = f"""
 .section .rodata
 .p2align 4
@@ -147,8 +148,8 @@ wsm_entry:
     movq ${count}, %rcx
     call wsm_gc_wire_register
 
-    # Execute the untouched CML-generated program. Each of its three
-    # wsm_cons return PCs must resolve to one of the just-registered maps.
+    # Execute the untouched SENS-authorized CML program. Each PairConstruct
+    # wsm_cons return PC must resolve to one of the just-registered maps.
     movq %r12, %rdi
     call cml_generated_gc_entry
     movq %rax, 0(%rsp)
@@ -160,7 +161,7 @@ wsm_entry:
     jne .Lwsm_cml_gc_witness_fail
     movq %r12, %rdi
     call wsm_gc_safepoint_stack_count
-    cmpl $1, %eax                       # quote-bounded has one tail slot
+    cmpl ${last_stack_count}, %eax      # exact final PairConstruct stack-root count
     jne .Lwsm_cml_gc_witness_fail
     movq %r12, %rdi
     call wsm_gc_safepoint_captures
@@ -205,14 +206,14 @@ def main():
     metadata = {
         "schema": "wsm-cml-gc-root-producer-qemu/1",
         "status": "pending-qemu",
-        "source_projection": "(quote (A B C))",
+        "source_projection": "canonical SENS D3 PairConstruct binary fixture",
         "cml_commit": args.cml_sha,
         "sens_submodule_commit": args.sens_sha,
         "target_abi_commit": args.target_sha,
         "target_abi_version": 11,
         "wire_schema": "GCRM-v1",
         "pc_base": PC_BASE,
-        "producer": "CML X86FreestandingBackend::compile_program_with_metadata + assembly_with_gc_root_pc_bindings",
+        "producer": "SENS pinned compiler-export -> CML lower_current_sens_binary_projection -> X86FreestandingBackend",
         "records": [
             {
                 "site_id": r["id"],
@@ -228,6 +229,7 @@ def main():
         "expected_certified_allocations": len(records),
         "collector_enabled": False,
         "claims": [
+            "canonical SENS PairConstruct source was admitted through the pinned verified compiler export",
             "CML-generated root manifest is packed without widening compiler-certified locations",
             "CML return-label relocations are linked into the real WSM kernel ELF",
             "WSM runtime registers the linked final-PC table and classifies each real wsm_cons call",
@@ -235,7 +237,8 @@ def main():
         "non_claims": [
             "no mark/sweep/free-list or moving collection",
             "no allocation-time reclamation or OOM replacement",
-            "no completeness claim beyond the three quote-bounded sites in this fixture",
+            "no completeness claim beyond the two PairConstruct sites in this fixture",
+            "register-root rewrite/write-back for a moving collector is not proved by this observation",
             "no final GC section ABI ratification",
         ],
     }

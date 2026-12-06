@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build an actual pinned CML compiler artifact and adapt only its proved
-# quote-bounded records to the already-existing WSM wire-v1 QEMU consumer.
+# Build a real pinned SENS -> CML PairConstruct producer and adapt its proved
+# root records to the already-existing WSM GCRM-v1 QEMU consumer.
 set -euo pipefail
 
 if [[ $# -ne 4 ]]; then
@@ -37,6 +37,13 @@ grep -Eq '^[[:space:]]*\.[[:space:]]*=[[:space:]]*0x100000[[:space:]]*;' "$WSM_R
 # exact URL to the checked-out immutable commit so the build is reproducible.
 git config --global url."file://${TARGET_ROOT}".insteadOf "https://github.com/juv4uk/wsm-target-contract.git"
 
+SENS_EXPORT="$OUT_DIR/pinned-sens-compiler-export.txt"
+(
+  cd "$CML_ROOT/external/sens"
+  cargo run --locked --quiet --manifest-path "$CML_ROOT/external/sens/Cargo.toml" \
+    -p xtask -- compiler-export
+) > "$SENS_EXPORT"
+
 BUILD="$OUT_DIR/cargo-harness"
 mkdir -p "$BUILD/src"
 cat > "$BUILD/Cargo.toml" <<EOF
@@ -54,7 +61,8 @@ cp "$WSM_ROOT/scripts/cml-gc-root-producer.rs" "$BUILD/src/main.rs"
 
 export CARGO_TARGET_DIR="$OUT_DIR/cargo-target"
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
-cargo run --quiet --manifest-path "$BUILD/Cargo.toml" -- "$OUT_DIR"
+SENS_COMPILER_EXPORT_FILE="$SENS_EXPORT" \
+  cargo run --quiet --manifest-path "$BUILD/Cargo.toml" -- "$OUT_DIR"
 
 CML_SHA="$(git -C "$CML_ROOT" rev-parse HEAD)"
 SENS_SHA="$(git -C "$CML_ROOT/external/sens" rev-parse HEAD)"
