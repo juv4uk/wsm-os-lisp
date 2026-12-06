@@ -94,22 +94,39 @@
 
 ## 10. Bounded arena collection / Обмежене збирання арени
 
-`wsm-core::Arena::collect(&mut roots)` is a moving, bounded tracing
-collector for the **Rust/WASI witness arena only**. The caller supplies the
-complete mutable root set. The collector follows each reachable `Pair` edge,
-builds a compacted image, rewrites pair handles in both live slots and roots,
-and then replaces the old slot range. Shared references are visited once;
-cycles are bounded by the fixed 512-slot worklist. Reachable `Nil` values are
-preserved. An out-of-range handle returns `Error::InvalidHandle` without
-changing the arena or roots.
+`wsm-core::Arena::collect(&mut roots)` is a moving, bounded
+**tri-colour tracing compactor** for the **Rust/WASI witness arena only**.
+The caller supplies the complete mutable root set. The mark phase uses White
+(unseen), Gray (queued) and Black (fully traced) states; each reachable
+`Pair` edge is visited once. A forwarding table builds a compacted image and
+rewrites pair handles in live slots and roots before the arena is replaced.
+Cycles are bounded by the fixed 512-slot worklist. Reachable `Nil` values
+are preserved. An out-of-range handle returns `Error::InvalidHandle` without
+changing the arena or roots. Exhausted storage returns the separate,
+deterministic `Error::OutOfMemory` diagnostic `WSM-CORE-OOM`, not the
+general `Overflow` condition.
 
 Це механізм арени **лише Rust/WASI-свідка**. Викликач передає повний змінний
-набір коренів. Збирач проходить усі досяжні ребра `Pair`, створює компактний
-знімок, переписує індекси як у живих слотах, так і в коренях, а тоді замінює
-старий діапазон слотів. Спільні посилання обробляються один раз; цикли
-обмежені фіксованим worklist на 512 слотів. Досяжні значення `Nil`
-зберігаються. Handle поза межами арени повертає `Error::InvalidHandle`
-без зміни арени чи коренів.
+набір коренів. Фаза позначення використовує три кольори: White (ще не
+відвідано), Gray (у черзі), Black (усі дочірні ребра перевірено); кожне
+досяжне ребро `Pair` обходиться один раз. Таблиця перенаправлення будує
+ущільнений знімок і переписує індекси в живих слотах та коренях до заміни
+арени. Цикли обмежені worklist на 512 слотів. Досяжний `Nil` зберігається.
+Handle поза межами арени повертає `Error::InvalidHandle` без зміни стану.
+Вичерпання фіксованої місткості повертає окрему детерміновану помилку
+`Error::OutOfMemory` (`WSM-CORE-OOM`), а не загальний `Overflow`.
+
+The current `ARENA_CAPACITY=512`, `MAX_ELEMENTS=16` and `MAX_DEPTH=16`
+bounds are **not removed by this slice**. The collector remains an explicit,
+standalone API and is not invoked by the evaluator until all live temporary
+values can be supplied at defined safe points. This does not implement the
+separate x86-64 runtime collector or consume the CML root-map wire format.
+
+Поточні межі `ARENA_CAPACITY=512`, `MAX_ELEMENTS=16` та `MAX_DEPTH=16`
+**цим зрізом не усунуті**. Збирач залишається явним окремим API й не
+викликається evaluator-ом, доки всі живі тимчасові значення не можна буде
+передати у визначених safe point. Це не реалізує окремий x86-64 runtime GC
+і не споживає формат CML root-map.
 
 The root slice is an explicit contract: any copied `Value` omitted from it
 becomes unprotected and must not be used after collection. Until an evaluator
