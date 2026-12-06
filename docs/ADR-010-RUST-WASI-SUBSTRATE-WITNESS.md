@@ -112,17 +112,26 @@ changing the arena or roots.
 без зміни арени чи коренів.
 
 The root slice is an explicit contract: any copied `Value` omitted from it
-becomes unprotected and must not be used after collection. Until an evaluator
-or REPL owns and supplies all live roots at defined safe points, this API is
-tested as a standalone mechanism and is **not** called from the execution
-loop. It does not implement the separate x86-64 runtime collector, consume the
-CML root-map wire format, or close the existing safepoint/root-map tasks.
+becomes unprotected and must not be used after collection. The first execution
+integration is deliberately limited to the completion boundary in
+`evaluate()`: parsing/evaluation have returned, their local temporaries are
+dead, and the sole returned value is supplied as the complete root. This
+reclaims intermediate expression nodes after a successful evaluation; it does
+not collect during parsing/evaluation or rescue an OOM that occurs before the
+completion boundary. Allocation-time collection still requires explicit roots
+for every pending argument and active evaluator frame. This API does not
+implement the separate x86-64 runtime collector, consume the CML root-map wire
+format, or close the existing safepoint/root-map tasks.
 
 Набір коренів — явний контракт: будь-яка копія `Value`, не включена до
 цього зрізу, не захищається і не може використовуватися після збирання.
-Поки evaluator або REPL не володіє повним набором живих коренів і не передає
-його у визначених safe point, API тестується як окремий механізм і
-**не викликається** з циклу виконання. Він не реалізує окремий x86-64
+Перша інтеграція у виконання обмежена межею завершення `evaluate()`: Reader
+та evaluator уже повернулися, їхні локальні тимчасові значення більше не
+живі, а єдиний результат передається як повний набір коренів. Це звільняє
+проміжні вузли після успішного обчислення, але не збирає сміття під час
+читання/обчислення і не рятує від OOM, що виник до цієї межі. Для збирання
+безпосередньо під час алокації потрібні явні корені всіх відкладених
+аргументів та активних кадрів evaluator. API не реалізує окремий x86-64
 runtime collector, не споживає CML root-map wire format і не закриває
 наявні задачі safepoint/root-map.
 
