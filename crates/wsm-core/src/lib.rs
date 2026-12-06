@@ -96,6 +96,26 @@ impl Arena {
         self.slots[index as usize]
     }
 
+    /// Compact the arena by removing `Nil` entries and shifting non-`Nil` values down.
+    /// Updates `len` to the new count of used slots.
+    /// Returns the number of `Nil` entries that were removed from the tracked range.
+    pub fn collect(&mut self) -> usize {
+        let mut write = 0usize;
+        for read in 0..self.len {
+            if self.slots[read] != Value::Nil {
+                self.slots[write] = self.slots[read];
+                write += 1;
+            }
+        }
+        // Fill the tail with Nil
+        for i in write..self.len {
+            self.slots[i] = Value::Nil;
+        }
+        let freed = self.len - write;
+        self.len = write;
+        freed
+    }
+
     /// Render into a caller-owned buffer. Returns the exact byte count.
     pub fn render(&self, value: Value, out: &mut [u8], depth: usize) -> Result<usize, Error> {
         if depth > MAX_DEPTH {
