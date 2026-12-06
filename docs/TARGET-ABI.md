@@ -55,6 +55,38 @@ The ABI v11 projection no longer lists `wsm_atom` or `wsm_eq` as runtime imports
 
 Predicate semantics belong to SENS. The runtime only implements the admitted machine boundary: pair-vs-atom classification, atom-only equality, and canonical PredicateBit transport. It does not infer generic truthiness or coerce lists/numbers into predicate answers.
 
+## Boxed Rational runtime mechanism
+
+ABI v11 admits Rational as an existing generic Boxed kind: the wire tag remains
+`Tag::Boxed = 7`, while the pinned target source assigns
+`BoxedKind::Rational = 3`. The runtime does not allocate a new tag or expose
+its private table layout to generated code.
+
+| Import | Arguments | Result |
+|---|---|---|
+| `wsm_rational_new(ctx, numerator, denominator)` | context, raw signed i64 numerator and denominator | opaque Boxed target word |
+| `wsm_rational_numerator(ctx, value)` | context, Boxed word | raw signed i64 numerator |
+| `wsm_rational_denominator(ctx, value)` | context, Boxed word | raw signed i64 denominator |
+
+The runtime appends three private fields to `RuntimeContext`: `boxed_base`
+at +128, `boxed_capacity` at +136 and `boxed_len` at +144. Its fixed arena
+has 1,024 handle slots and 24-byte records (`u64 kind`, `i64 numerator`,
+`i64 denominator`). Handles 1 and 2 are already reserved by the canonical
+PredicateBit singleton words; the first Rational handle is 3. The table is
+bounded and append-only, is not collected or recycled, and can hold at most
+1,022 Rational values in the current boot session.
+
+The constructor stores the exact pair it receives: it does not reduce,
+normalize, convert to floating point or perform arithmetic. A zero denominator
+is rejected as an ABI representation violation; exhaustion is OutOfMemory.
+Accessors require a Boxed word with an allocated handle and the Rational kind:
+a PredicateBit/other kind or non-Boxed word is Type, while a forged handle or
+corrupt table metadata is an ABI violation. Accessor results are raw signed
+64-bit integers, not tagged WSM words. NumericOverflow and Lisp arithmetic
+semantics remain outside this representation mechanism.
+
+---
+
 ## Calling convention and errors
 
 Generated functions use the integer subset of System V AMD64:
@@ -151,6 +183,38 @@ PredicateBit — runtime-owned boxed singleton із рівно одним біт
 Проєкція ABI v11 більше не містить `wsm_atom` і `wsm_eq` серед runtime imports. Файл assembly тимчасово експортує ці legacy-символи для старих fixtures, але вони не належать до активного ABI Contract 12.0 і не можуть викликатися сучасним CML. Поточний lowering викликає лише імпорти `*_predicate_bit`.
 
 Семантика предикатів належить SENS. Runtime реалізує лише допущену машинну межу: класифікацію пара/атом, рівність лише атомів і канонічне перенесення PredicateBit. Він не виводить загальну truthiness і не перетворює списки чи числа на відповіді предиката.
+
+## Boxed Rational: runtime-механізм
+
+ABI v11 допускає Rational як уже наявний універсальний Boxed-kind: wire-тег
+залишається `Tag::Boxed = 7`, а pinned target source визначає
+`BoxedKind::Rational = 3`. Runtime не створює нового тегу й не відкриває
+згенерованому коду внутрішню структуру таблиці.
+
+| Імпорт | Аргументи | Результат |
+|---|---|---|
+| `wsm_rational_new(ctx, numerator, denominator)` | контекст, сирі знакові i64 чисельник і знаменник | opaque Boxed target word |
+| `wsm_rational_numerator(ctx, value)` | контекст, Boxed word | сирий знаковий i64 чисельник |
+| `wsm_rational_denominator(ctx, value)` | контекст, Boxed word | сирий знаковий i64 знаменник |
+
+До приватного `RuntimeContext` додано три поля: `boxed_base` за +128,
+`boxed_capacity` за +136 і `boxed_len` за +144. Фіксована арена має 1 024
+слоти handle та записи по 24 байти (`u64 kind`, `i64 numerator`,
+`i64 denominator`). Handle 1 і 2 уже зарезервовані канонічними singleton
+PredicateBit; перший Rational handle має номер 3. Таблиця обмежена й
+append-only: GC її не збирає, слоти не перевикористовуються, за одну boot-сесію
+можна створити не більше 1 022 Rational-значень.
+
+Конструктор зберігає отриману пару точно: не скорочує дріб, не нормалізує
+його, не переходить до floating point і не виконує арифметику. Нульовий
+знаменник відхиляється як ABI-порушення представлення; вичерпання арени —
+OutOfMemory. Accessor-и вимагають Boxed word із виданим handle та kind
+Rational: PredicateBit/інший kind або не-Boxed word дає Type, підроблений
+handle чи пошкоджені метадані таблиці — ABI violation. Результати accessor-ів
+є сирими знаковими 64-бітними цілими, не тегованими WSM words. NumericOverflow
+і Lisp-арифметика залишаються поза цим механізмом представлення.
+
+---
 
 ## Calling convention і помилки
 
