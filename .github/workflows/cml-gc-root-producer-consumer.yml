@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "contracts/cml.lock"
+      - "contracts/cml-gc-root-producer.lock"
       - "src/entry.s"
       - "src/runtime.s"
       - "src/linker.ld"
@@ -46,14 +47,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: juv4uk/cml
-          ref: 004362ea3dbda8a0d2f73eb69c5b7ae43e07a609
+          ref: 36e139812b4eef36fc7dbdbba82fc403739325c5
           path: cml
           submodules: recursive
 
       - uses: actions/checkout@v4
         with:
           repository: juv4uk/wsm-target-contract
-          ref: b2176f95e1965d6c3c425dd42bde95958d5d4469
+          ref: a4b6c44f59385dce3b3fdef6e40847fb42798ed1
           path: wsm-target-contract
 
       - name: Use the pinned neutral target ABI source
@@ -70,8 +71,9 @@ jobs:
 
       - name: Generate wire and binding records from the real CML API
         env:
-          CML_PIN: 004362ea3dbda8a0d2f73eb69c5b7ae43e07a609
-          TARGET_PIN: b2176f95e1965d6c3c425dd42bde95958d5d4469
+          CML_PIN: 36e139812b4eef36fc7dbdbba82fc403739325c5
+          TARGET_PIN: a4b6c44f59385dce3b3fdef6e40847fb42798ed1
+          SENS_PIN: d0787a40fcea36501747732aa61b6de19fe29c70
         run: |
           bash wsm-os-lisp/scripts/check-cml-gc-root-producer-consumer.sh \
             cml wsm-target-contract wsm-os-lisp \

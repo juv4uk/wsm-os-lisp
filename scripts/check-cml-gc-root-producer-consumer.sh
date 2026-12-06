@@ -12,8 +12,8 @@ TARGET_ROOT="$(realpath "$2")"
 WSM_ROOT="$(realpath "$3")"
 OUT_DIR="$(mkdir -p "$4" && realpath "$4")"
 
-CML_PIN="${CML_PIN:-004362ea3dbda8a0d2f73eb69c5b7ae43e07a609}"
-TARGET_PIN="${TARGET_PIN:-b2176f95e1965d6c3c425dd42bde95958d5d4469}"
+CML_PIN="${CML_PIN:-36e139812b4eef36fc7dbdbba82fc403739325c5}"
+TARGET_PIN="${TARGET_PIN:-a4b6c44f59385dce3b3fdef6e40847fb42798ed1}"
 
 [[ "$(git -C "$CML_ROOT" rev-parse HEAD)" == "$CML_PIN" ]] || {
   echo "CML checkout does not match pinned revision $CML_PIN" >&2
@@ -23,7 +23,8 @@ TARGET_PIN="${TARGET_PIN:-b2176f95e1965d6c3c425dd42bde95958d5d4469}"
   echo "target contract checkout does not match pinned revision $TARGET_PIN" >&2
   exit 1
 }
-[[ "$(git -C "$CML_ROOT/external/sens" rev-parse HEAD)" == "d0787a40fcea36501747732aa61b6de19fe29c70" ]] || {
+SENS_PIN="${SENS_PIN:-d0787a40fcea36501747732aa61b6de19fe29c70}"
+[[ "$(git -C "$CML_ROOT/external/sens" rev-parse HEAD)" == "$SENS_PIN" ]] || {
   echo "CML SENS submodule does not match contracts/cml.lock" >&2
   exit 1
 }
