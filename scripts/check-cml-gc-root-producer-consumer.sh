@@ -12,7 +12,7 @@ TARGET_ROOT="$(realpath "$2")"
 WSM_ROOT="$(realpath "$3")"
 OUT_DIR="$(mkdir -p "$4" && realpath "$4")"
 
-CML_PIN="${CML_PIN:-36e139812b4eef36fc7dbdbba82fc403739325c5}"
+CML_PIN="${CML_PIN:-e2c3e2a8e80a10f6a43e728c4754150af7f59480}"
 TARGET_PIN="${TARGET_PIN:-a4b6c44f59385dce3b3fdef6e40847fb42798ed1}"
 
 [[ "$(git -C "$CML_ROOT" rev-parse HEAD)" == "$CML_PIN" ]] || {
