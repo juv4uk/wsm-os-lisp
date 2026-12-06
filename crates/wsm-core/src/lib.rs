@@ -56,6 +56,8 @@ pub enum Error {
     CdrNonEmpty,
     /// A pair contains an arena handle outside the live slot range.
     InvalidHandle,
+    /// The bounded arena has no free slot.
+    OutOfMemory,
     Arity {
         form: Form,
         expected: u16,
@@ -68,6 +70,14 @@ impl Error {
     pub fn exit_code(self) -> u32 {
         1
     }
+}
+
+/// Temporary collector state; it is never represented as a Lisp value.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GcColor {
+    White,
+    Gray,
+    Black,
 }
 
 /// Allocation-free value arena. Indices are handles, never raw addresses.
@@ -86,7 +96,7 @@ impl Arena {
 
     fn push(&mut self, value: Value) -> Result<u16, Error> {
         if self.len >= ARENA_CAPACITY {
-            return Err(Error::Overflow);
+            return Err(Error::OutOfMemory);
         }
         let index = self.len;
         self.slots[index] = value;
@@ -105,15 +115,19 @@ impl Arena {
     /// rewritten to their compacted indices. A copied value omitted from the
     /// root slice is not protected and must not be used after collection.
     ///
-    /// `Nil` is an ordinary Lisp value: it is retained whenever reachable.
-    /// The collector uses fixed-capacity worklist/forwarding arrays and does
-    /// not allocate. Returns the number of unreachable slots reclaimed.
+    /// The mark phase is tri-colour: White = unseen, Gray = queued,
+    /// Black = fully traced. `Nil` is an ordinary Lisp value and survives
+    /// whenever reachable. All scratch storage is fixed-capacity and the
+    /// collector performs no allocation.
+    ///
+    /// Returns the number of unreachable slots reclaimed.
     pub fn collect(&mut self, roots: &mut [Value]) -> Result<usize, Error> {
         const UNMAPPED: u16 = u16::MAX;
 
         fn mark(
             handle: u16,
             old_len: usize,
+            colors: &mut [GcColor; ARENA_CAPACITY],
             forwarding: &mut [u16; ARENA_CAPACITY],
             worklist: &mut [u16; ARENA_CAPACITY],
             worklist_len: &mut usize,
@@ -123,10 +137,11 @@ impl Arena {
             if index >= old_len {
                 return Err(Error::InvalidHandle);
             }
-            if forwarding[index] == u16::MAX {
+            if colors[index] == GcColor::White {
                 if *live_len >= ARENA_CAPACITY || *worklist_len >= ARENA_CAPACITY {
                     return Err(Error::Overflow);
                 }
+                colors[index] = GcColor::Gray;
                 forwarding[index] = *live_len as u16;
                 *live_len += 1;
                 worklist[*worklist_len] = handle;
@@ -160,6 +175,7 @@ impl Arena {
         }
 
         let old_len = self.len;
+        let mut colors = [GcColor::White; ARENA_CAPACITY];
         let mut forwarding = [UNMAPPED; ARENA_CAPACITY];
         let mut worklist = [0u16; ARENA_CAPACITY];
         let mut worklist_len = 0usize;
@@ -171,6 +187,7 @@ impl Arena {
                 mark(
                     car,
                     old_len,
+                    &mut colors,
                     &mut forwarding,
                     &mut worklist,
                     &mut worklist_len,
@@ -179,6 +196,7 @@ impl Arena {
                 mark(
                     cdr,
                     old_len,
+                    &mut colors,
                     &mut forwarding,
                     &mut worklist,
                     &mut worklist_len,
@@ -187,16 +205,20 @@ impl Arena {
             }
         }
 
-        // Walk every reachable pair exactly once; cycles and shared children
-        // are bounded by ARENA_CAPACITY and cannot duplicate worklist entries.
+        // Drain the Gray worklist iteratively. Mark each cell Black only after
+        // both child edges have been validated and shaded.
         let mut cursor = 0usize;
         while cursor < worklist_len {
             let source = worklist[cursor] as usize;
             cursor += 1;
+            if colors[source] != GcColor::Gray {
+                return Err(Error::InvalidHandle);
+            }
             if let Value::Pair(car, cdr) = self.slots[source] {
                 mark(
                     car,
                     old_len,
+                    &mut colors,
                     &mut forwarding,
                     &mut worklist,
                     &mut worklist_len,
@@ -205,20 +227,22 @@ impl Arena {
                 mark(
                     cdr,
                     old_len,
+                    &mut colors,
                     &mut forwarding,
                     &mut worklist,
                     &mut worklist_len,
                     &mut live_len,
                 )?;
             }
+            colors[source] = GcColor::Black;
         }
 
         // Build the compacted image off to the side. No arena or root mutation
         // occurs until every reachable edge has passed handle validation.
         let mut compacted = [Value::Nil; ARENA_CAPACITY];
         for old_index in 0..old_len {
-            let new_index = forwarding[old_index];
-            if new_index != UNMAPPED {
+            if colors[old_index] == GcColor::Black {
+                let new_index = forwarding[old_index];
                 compacted[new_index as usize] =
                     relocate_value(self.slots[old_index], &forwarding)?;
             }
@@ -669,6 +693,10 @@ pub fn write_error_stderr(error: &Error, out: &mut [u8]) -> Result<usize, Error>
             }
             let _ = expected;
         }
+        Error::OutOfMemory => push_bytes(out, &mut used, b"WSM-CORE-OOM\n")?,
+        Error::InvalidHandle => {
+            push_bytes(out, &mut used, b"WSM-CORE-INVALID-HANDLE\n")?
+        }
         _ => push_bytes(out, &mut used, b"WSM-CORE-FAIL-CLOSED\n")?,
     }
     Ok(used)
@@ -807,6 +835,66 @@ mod tests {
         assert_eq!(arena.collect(&mut roots), Ok(2));
         assert_eq!(arena.len, 0);
         assert_eq!(arena.push(Value::Nil), Ok(0));
+    }
+
+    #[test]
+    fn arena_collect_traces_rooted_cycles_and_reclaims_unrooted_cycles() {
+        let mut arena = Arena::new();
+        let first = arena.push(Value::Nil).unwrap();
+        let second = arena.push(Value::Nil).unwrap();
+        arena.slots[first as usize] = Value::Pair(second, second);
+        arena.slots[second as usize] = Value::Pair(first, first);
+        let mut roots = [Value::Pair(first, second)];
+
+        assert_eq!(arena.collect(&mut roots), Ok(0));
+        assert_eq!(arena.len, 2);
+        assert_eq!(arena.get(0), Value::Pair(1, 1));
+        assert_eq!(arena.get(1), Value::Pair(0, 0));
+        assert_eq!(roots, [Value::Pair(0, 1)]);
+
+        let mut unrooted = Arena::new();
+        let a = unrooted.push(Value::Nil).unwrap();
+        let b = unrooted.push(Value::Nil).unwrap();
+        unrooted.slots[a as usize] = Value::Pair(b, b);
+        unrooted.slots[b as usize] = Value::Pair(a, a);
+        let mut no_roots: [Value; 0] = [];
+        assert_eq!(unrooted.collect(&mut no_roots), Ok(2));
+        assert_eq!(unrooted.len, 0);
+    }
+
+    #[test]
+    fn arena_collect_traces_a_full_graph_iteratively_and_preserves_oom() {
+        let mut arena = Arena::new();
+        let mut tail = arena.push(Value::Nil).unwrap();
+        for _ in 1..ARENA_CAPACITY {
+            tail = arena.push(Value::Pair(tail, tail)).unwrap();
+        }
+        let mut roots = [Value::Pair(tail, tail)];
+
+        assert_eq!(arena.collect(&mut roots), Ok(0));
+        assert_eq!(arena.len, ARENA_CAPACITY);
+        assert_eq!(roots, [Value::Pair(0, 0)]);
+        assert_eq!(arena.get(0), Value::Pair(1, 1));
+        assert_eq!(arena.push(Value::Nil), Err(Error::OutOfMemory));
+
+        let mut diagnostic = [0u8; STDERR_CAPACITY];
+        let length = write_error_stderr(&Error::OutOfMemory, &mut diagnostic).unwrap();
+        assert_eq!(&diagnostic[..length], b"WSM-CORE-OOM\n");
+    }
+
+    #[test]
+    fn arena_collect_preserves_evaluator_output() {
+        let source = "(як-є (кіт пес))".as_bytes();
+        let (mut arena, value) = evaluate(source).unwrap();
+        let mut before = [0u8; OUTPUT_CAPACITY];
+        let before_len = arena.render(value, &mut before, 0).unwrap();
+        let mut roots = [value];
+
+        assert!(arena.collect(&mut roots).unwrap() > 0);
+
+        let mut after = [0u8; OUTPUT_CAPACITY];
+        let after_len = arena.render(roots[0], &mut after, 0).unwrap();
+        assert_eq!(&after[..after_len], &before[..before_len]);
     }
 }
 
