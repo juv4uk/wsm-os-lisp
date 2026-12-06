@@ -85,6 +85,14 @@ corrupt table metadata is an ABI violation. Accessor results are raw signed
 64-bit integers, not tagged WSM words. NumericOverflow and Lisp arithmetic
 semantics remain outside this representation mechanism.
 
+The committed acceptance gate `scripts/check-boxed-rational-runtime.sh`
+assembles the real `src/runtime.s`, links it to a freestanding native
+x86-64 harness and runs seven positive/negative cases: exact ordinary and
+signed-boundary i64 round-trips, PredicateBit handle isolation, wrong-kind
+Type, forged-handle ABI, zero-denominator ABI, bounded-arena OutOfMemory and
+corrupt-length ABI. This gate is an execution witness for the representation
+mechanism only; it does not prove CML lowering or Rational arithmetic.
+
 ---
 
 ## Calling convention and errors
@@ -213,6 +221,15 @@ Rational: PredicateBit/інший kind або не-Boxed word дає Type, пі�
 handle чи пошкоджені метадані таблиці — ABI violation. Результати accessor-ів
 є сирими знаковими 64-бітними цілими, не тегованими WSM words. NumericOverflow
 і Lisp-арифметика залишаються поза цим механізмом представлення.
+
+Закомічений acceptance-гейт `scripts/check-boxed-rational-runtime.sh`
+асемблює справжній `src/runtime.s`, лінкує його з freestanding native
+x86-64 harness і запускає сім позитивних/негативних випадків: точний
+round-trip звичайних та граничних i64, ізоляція PredicateBit handles,
+Type для чужого kind, ABI для підробленого handle, ABI для нульового
+знаменника, OutOfMemory для заповненої арени та ABI для пошкодженого
+лічильника. Цей гейт є свідком лише механізму представлення; він не доводить
+CML lowering або Rational-арифметику.
 
 ---
 
