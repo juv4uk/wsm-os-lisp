@@ -1,0 +1,150 @@
+name: CML-produced GC roots consumed by WSM QEMU
+
+on:
+  push:
+    paths:
+      - "contracts/cml.lock"
+      - "src/entry.s"
+      - "src/runtime.s"
+      - "src/linker.ld"
+      - "scripts/cml-gc-root-producer.rs"
+      - "scripts/pack-cml-gc-root-wire.py"
+      - "scripts/check-cml-gc-root-producer-consumer.sh"
+      - "scripts/build-uefi-image.sh"
+      - "scripts/run-qemu-uefi.sh"
+      - ".github/workflows/cml-gc-root-producer-consumer.yml"
+  pull_request:
+    paths:
+      - "contracts/cml.lock"
+      - "src/entry.s"
+      - "src/runtime.s"
+      - "src/linker.ld"
+      - "scripts/cml-gc-root-producer.rs"
+      - "scripts/pack-cml-gc-root-wire.py"
+      - "scripts/check-cml-gc-root-producer-consumer.sh"
+      - "scripts/build-uefi-image.sh"
+      - "scripts/run-qemu-uefi.sh"
+      - ".github/workflows/cml-gc-root-producer-consumer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compiler-produced-root-map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: wsm-os-lisp
+
+      - uses: actions/checkout@v4
+        with:
+          repository: juv4uk/cml
+          ref: 004362ea3dbda8a0d2f73eb69c5b7ae43e07a609
+          path: cml
+          submodules: recursive
+
+      - uses: actions/checkout@v4
+        with:
+          repository: juv4uk/wsm-target-contract
+          ref: b2176f95e1965d6c3c425dd42bde95958d5d4469
+          path: wsm-target-contract
+
+      - name: Use the pinned neutral target ABI source
+        run: |
+          git config --global url."file://${GITHUB_WORKSPACE}/wsm-target-contract".insteadOf "https://github.com/juv4uk/wsm-target-contract.git"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pure target dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 ovmf mtools dosfstools gdisk binutils
+
+      - name: Generate wire and binding records from the real CML API
+        env:
+          CML_PIN: 004362ea3dbda8a0d2f73eb69c5b7ae43e07a609
+          TARGET_PIN: b2176f95e1965d6c3c425dd42bde95958d5d4469
+        run: |
+          bash wsm-os-lisp/scripts/check-cml-gc-root-producer-consumer.sh \
+            cml wsm-target-contract wsm-os-lisp \
+            wsm-os-lisp/target/cml-gc-root-producer
+
+      - name: Assemble the compiler output and verify linked safepoint section
+        run: |
+          OUT="wsm-os-lisp/target/cml-gc-root-producer"
+          as --64 -I wsm-os-lisp/src "$OUT/cml-wsm-gc-fixture.s" -o "$OUT/cml-wsm-gc-fixture.o"
+          readelf -rW "$OUT/cml-wsm-gc-fixture.o" > "$OUT/relocations.txt"
+          grep -q 'Lgc_return_0' "$OUT/relocations.txt"
+          grep -q 'Lgc_return_1' "$OUT/relocations.txt"
+          grep -q 'Lgc_return_2' "$OUT/relocations.txt"
+          bash wsm-os-lisp/scripts/build-uefi-image.sh \
+            "$OUT/cml-wsm-gc-fixture.o" "$OUT/cml-wsm-gc-fixture.img"
+          objcopy --dump-section .wsm_gc_root_pc_bind="$OUT/linked-pc-bindings.bin" \
+            wsm-os-lisp/target/kernel-x86_64
+          python3 - "$OUT" <<'PY'
+          import json, struct, sys
+          from pathlib import Path
+          out = Path(sys.argv[1])
+          meta = json.loads((out / "cml-wsm-gc-fixture.json").read_text())
+          data = (out / "linked-pc-bindings.bin").read_bytes()
+          assert len(data) == 16 * meta["expected_certified_allocations"], (len(data), meta)
+          rows = [struct.unpack_from("<QQ", data, i) for i in range(0, len(data), 16)]
+          assert [row[0] for row in rows] == [0, 1, 2], rows
+          pcs = [row[1] for row in rows]
+          assert all(pc >= meta["pc_base"] for pc in pcs), pcs
+          assert len(set(pcs)) == len(pcs), pcs
+          meta["linked_final_pcs"] = [{"site_id": sid, "final_pc": pc} for sid, pc in rows]
+          meta["linked_pc_binding_sha256"] = __import__("hashlib").sha256(data).hexdigest()
+          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\\n")
+          print("CML-LINKED-PC-BINDINGS-PASS:", len(rows), "unique final PCs")
+          PY
+
+      - name: Execute the exact CML-produced safe points in QEMU
+        env:
+          WSM_QEMU_TRANSCRIPT: ${{ github.workspace }}/expected-cml-gc-root-transcript.txt
+          WSM_QEMU_RAW_SERIAL_COPY: ${{ github.workspace }}/cml-gc-root-qemu-serial.log
+        run: |
+          cat > "$WSM_QEMU_TRANSCRIPT" <<'EOF'
+          WSM-OS BOOT schema=1 arch=x86_64 status=ok
+          WSM-OS RESULT schema=1 value=(sym1 sym2 sym3) status=ok
+          EOF
+          bash wsm-os-lisp/scripts/run-qemu-uefi.sh \
+            wsm-os-lisp/target/cml-gc-root-producer/cml-wsm-gc-fixture.img
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          out = Path("wsm-os-lisp/target/cml-gc-root-producer")
+          data = json.loads((out / "cml-wsm-gc-fixture.json").read_text())
+          serial = Path("cml-gc-root-qemu-serial.log").read_text()
+          assert "WSM-OS RESULT schema=1 value=(sym1 sym2 sym3) status=ok" in serial
+          data["status"] = "PASS"
+          data["qemu_observation"] = "3 compiler-produced quote-bounded safepoints classified CERTIFIED"
+          data["qemu_serial_sha256"] = hashlib.sha256(serial.encode()).hexdigest()
+          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n")
+          print("CML-PRODUCER-TO-WSM-QEMU-PASS: 3/3 compiler-produced allocation sites classified CERTIFIED")
+          PY
+
+      - name: Upload compiler-to-runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cml-produced-gc-root-map-qemu
+          path: |
+            wsm-os-lisp/target/cml-gc-root-producer/CML_GC_ROOT_MAP_V1.txt
+            wsm-os-lisp/target/cml-gc-root-producer/cml-wsm-gc-fixture.json
+            wsm-os-lisp/target/cml-gc-root-producer/cml-wsm-gc-fixture.s
+            wsm-os-lisp/target/cml-gc-root-producer/cml-gc-root-wire.bin
+            wsm-os-lisp/target/cml-gc-root-producer/cml-wsm-gc-fixture.o
+            wsm-os-lisp/target/cml-gc-root-producer/cml-wsm-gc-fixture.img
+            wsm-os-lisp/target/cml-gc-root-producer/linked-pc-bindings.bin
+            wsm-os-lisp/target/cml-gc-root-producer/relocations.txt
+            cml-gc-root-qemu-serial.log
+          if-no-files-found: error
