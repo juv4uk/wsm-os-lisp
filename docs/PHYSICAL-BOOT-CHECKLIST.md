@@ -1,8 +1,12 @@
 # Physical boot checklist — GIGABYTE GA-H170-Gaming 3 / Core i5-6400
 
 **Goal:** promote the pinned artefact from `QEMU-BOOT-PARITY` to
-`PHYSICAL-HARDWARE-PARITY` by booting `target/wsm-os-uefi.img` on the
-graduation machine and observing the same two transcript lines.
+`PHYSICAL-HARDWARE-PARITY` by booting the witness on the graduation machine and
+observing the same two transcript lines.
+
+Two transports exist for the same ESP: a raw 8 MiB GPT image (`dd`) and a UEFI
+El Torito ISO (Ventoy or any CD/ISO loader). Both were booted under OVMF here
+and produce the identical transcript.
 
 Read `docs/GOP-CONSOLE.md` first: the kernel mirrors its serial transcript to
 the UEFI framebuffer, so no UART adapter is required. Serial is still the
@@ -34,6 +38,35 @@ Re-run the QEMU gate on the exact file you are about to write:
 ```
 
 ## 2. Write the USB stick
+
+### Option A — Ventoy (ISO, non-destructive)
+
+If the stick already runs Ventoy, do **not** `dd` over it. Build the UEFI ISO
+and just copy it to the stick:
+
+```bash
+. ~/.local/bin/sens-env.sh
+./scripts/build-uefi-image.sh artifacts/fixture.o target/wsm-os-uefi.img
+./scripts/build-uefi-iso.sh target/wsm-os-uefi.img target/wsm-os-uefi.iso
+cp target/wsm-os-uefi.iso /media/$USER/Ventoy/
+```
+
+Then boot the stick, pick `wsm-os-uefi.iso` in the Ventoy menu and choose the
+UEFI/normal entry. Secure Boot must still be **off**: Ventoy's shim signs
+Ventoy itself, not this kernel. The ISO embeds the same FAT ESP
+(`EFI/BOOT/BOOTX64.EFI` + `kernel-x86_64`) as the raw image, so the QEMU gate
+above covers the exact bytes Ventoy will chainload.
+
+Verify the ISO in QEMU before copying (CD-ROM boot path, same OVMF firmware):
+
+```bash
+qemu-system-x86_64 -machine q35 -m 128M \
+  -drive if=pflash,unit=0,format=raw,readonly=on,file="$OVMF_CODE" \
+  -drive if=pflash,unit=1,format=raw,file=/tmp/wsm-vars.fd \
+  -cdrom target/wsm-os-uefi.iso -serial stdio
+```
+
+### Option B — dedicated stick (destructive)
 
 Identify the device first (`lsblk`), then:
 
