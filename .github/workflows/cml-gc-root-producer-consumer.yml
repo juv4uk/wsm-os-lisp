@@ -82,9 +82,33 @@ jobs:
           OUT="wsm-os-lisp/target/cml-gc-root-producer"
           as --64 -I wsm-os-lisp/src "$OUT/cml-wsm-gc-fixture.s" -o "$OUT/cml-wsm-gc-fixture.o"
           readelf -rW "$OUT/cml-wsm-gc-fixture.o" > "$OUT/relocations.txt"
-          grep -q 'Lgc_return_0' "$OUT/relocations.txt"
-          grep -q 'Lgc_return_1' "$OUT/relocations.txt"
-          grep -q 'Lgc_return_2' "$OUT/relocations.txt"
+          python3 - "$OUT/relocations.txt" <<'PY'
+          import re, sys
+          text = open(sys.argv[1], encoding="utf-8").read()
+          def section(name):
+              match = re.search(
+                  rf"Relocation section '{re.escape(name)}'.*?(?=Relocation section|$)",
+                  text, re.S
+              )
+              assert match, f"missing relocation section {name}"
+              return match.group(0)
+          text_relocs = section(".rela.text")
+          bind_relocs = section(".rela.wsm_gc_root_pc_bind")
+          call_offsets = []
+          for line in text_relocs.splitlines():
+              if "R_X86_64_PLT32" in line and re.search(r"\\bwsm_cons\\b", line):
+                  call_offsets.append(int(line.split()[0], 16))
+          binding_addends = []
+          for line in bind_relocs.splitlines():
+              if "R_X86_64_64" in line and ".text" in line:
+                  binding_addends.append(int(line.split()[-1], 16))
+          assert len(call_offsets) == 3, call_offsets
+          assert len(binding_addends) == 3, binding_addends
+          assert sorted(binding_addends) == sorted(offset + 4 for offset in call_offsets), (
+              call_offsets, binding_addends
+          )
+          print("CML-OBJECT-RELOCATION-PASS: 3 final-PC relocations match the exact CALL return offsets")
+          PY
           bash wsm-os-lisp/scripts/build-uefi-image.sh \
             "$OUT/cml-wsm-gc-fixture.o" "$OUT/cml-wsm-gc-fixture.img"
           objcopy --dump-section .wsm_gc_root_pc_bind="$OUT/linked-pc-bindings.bin" \
