@@ -607,7 +607,15 @@ pub fn evaluate(input: &[u8]) -> Result<(Arena, Value), Error> {
         return Err(Error::TrailingInput);
     }
     let value = evaluate_value(input, &mut arena, parsed, 0)?;
-    Ok((arena, value))
+
+    // Safe collection boundary: parsing/evaluation have completed, their local
+    // temporaries are dead, and the returned value is the complete root set.
+    // This reclaims intermediate expression nodes without collecting during
+    // evaluation, where pending arguments and recursive frames are not yet
+    // registered as roots.
+    let mut roots = [value];
+    arena.collect(&mut roots)?;
+    Ok((arena, roots[0]))
 }
 
 /// Read, evaluate and render byte-exactly into `out`.
@@ -808,111 +816,28 @@ mod tests {
         assert_eq!(arena.len, 0);
         assert_eq!(arena.push(Value::Nil), Ok(0));
     }
-}
+    #[test]
+    fn arena_collect_traces_cycles_without_recursion() {
+        let mut arena = Arena::new();
+        let left = arena.push(Value::Nil).unwrap();
+        let right = arena.push(Value::Pair(left, left)).unwrap();
+        arena.slots[left as usize] = Value::Pair(right, right);
+        let mut roots = [Value::Pair(left, left)];
 
-// UART 16550 registers
-const UART0_PORT: usize = 0x3F8; // Primary UART (com1)
-const UART1_PORT: usize = 0x2F8; // Secondary UART (com2)
-
-// UART Line Status Register offsets
-const LSR_DATA_AVAILABLE: u8 = 0x01; // Receiver Data Available
-const LSR_TRANSMITTER_EMPTY: u8 = 0x20; // Transmitter Holding Register Empty
-
-/// Write a byte to UART data register
-fn uart_outb(port: usize, byte: u8) {
-    unsafe {
-        core::ptr::write_volatile(port as *mut u8, byte);
+        assert_eq!(arena.collect(&mut roots), Ok(0));
+        assert_eq!(arena.len, 2);
+        assert_eq!(arena.slots[0], Value::Pair(1, 1));
+        assert_eq!(arena.slots[1], Value::Pair(0, 0));
+        assert_eq!(roots, [Value::Pair(0, 0)]);
     }
-}
 
-/// Read a byte from UART data register
-fn uart_inb(port: usize) -> u8 {
-    unsafe {
-        core::ptr::read_volatile(port as *const u8)
+    #[test]
+    fn evaluate_collects_intermediate_nodes_after_result_is_complete() {
+        let (arena, value) = evaluate("(перше (сполучити так ()))".as_bytes()).unwrap();
+
+        assert_eq!(value, Value::Predicate(true));
+        assert_eq!(arena.len, 0);
     }
+
 }
 
-/// Check if UART has data available (polling)
-fn uart_input_available(port: usize) -> bool {
-    let lsr = uart_inb(port + 5); // LSR offset is 5
-    lsr & LSR_DATA_AVAILABLE != 0
-}
-
-/// Check if UART transmitter is empty (ready to accept new byte)
-fn uart_transmitter_empty(port: usize) -> bool {
-    let lsr = uart_inb(port + 5); // LSR offset is 5
-    lsr & LSR_TRANSMITTER_EMPTY != 0
-}
-
-/// Put a character to UART (blocking if buffer full)
-fn uart_putc(port: usize, c: u8) {
-    // Wait until transmitter is empty
-    while !uart_transmitter_empty(port) {
-        // Could add a tiny delay here
-    }
-    uart_outb(port, c);
-}
-
-/// Get a character from UART (blocking)
-fn uart_getc(port: usize) -> u8 {
-    // Wait until data is available
-    while !uart_input_available(port) {
-        // busy wait
-    }
-    uart_inb(port)
-}
-
-/// Initialize UART (9600 baud, 8N1)
-fn uart_init(port: usize) {
-    // Disable interrupts during init
-    uart_outb(port + 1, 0); // Disable interrupts
-    // Set baud rate divisor for 9600 at typical CPU freq
-    // Divisor = freq / (16 * baud)
-    // For 115200 baud: divisor = 115200 / (16 * 9600) ... let's just use 3
-    uart_outb(port + 3, 0x80); // Enable divisor latch access
-    uart_outb(port + 0, 3); // Divisor latch low byte (3 = 9600 @ 14.7456MHz)
-    uart_outb(port + 1, 0); // Divisor latch high byte
-    // 8 data bits, 1 stop bit, no parity
-    uart_outb(port + 3, 0x03); // 8N1
-    // Enable FIFO
-    uart_outb(port + 2, 0xC7); // Enable FIFO, clear r/x, set trigger level 14
-    uart_outb(port + 1, 0); // Disable interrupts
-    uart_outb(port + 4, 0x0B); // Set RTS & DTR
-}
-
-/// Read a line from UART (with newline handling)
-fn uart_read_line(port: usize, buf: &mut [u8], max: usize) -> usize {
-    let mut i = 0;
-    loop {
-        if i >= max { break; }
-        let c = uart_getc(port);
-        if c == b'\n' || c == b'\r' {
-            uart_putc(port, b'\n'); // echo
-            break;
-        } else if c == 0x08 || c == 0x7F { // backspace
-            if i > 0 {
-                i -= 1;
-                uart_putc(port, b' ');
-                uart_putc(port, b'\x08');
-            }
-        } else {
-            buf[i] = c;
-            i += 1;
-            uart_putc(port, c); // echo
-        }
-    }
-    i
-}
-
-#[test]
-fn uart_self_test() {
-    // Verify UART functions are declared (compile check only)
-    // Actual hardware testing requires H170 board
-    let _ = uart_init;
-    let _ = uart_putc;
-    let _ = uart_getc;
-    let _ = uart_input_available;
-    let _ = uart_transmitter_empty;
-    let _ = uart_putc;
-    let _ = uart_read_line;
-}
