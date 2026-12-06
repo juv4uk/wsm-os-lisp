@@ -16,6 +16,8 @@
 
 #![no_std]
 
+pub mod heap;
+
 /// Fixed capacity is a mechanism bound, not a semantic limit.
 pub const ARENA_CAPACITY: usize = 512;
 pub const MAX_ELEMENTS: usize = 16;
