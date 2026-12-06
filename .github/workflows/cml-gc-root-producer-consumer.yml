@@ -96,7 +96,7 @@ jobs:
           bind_relocs = section(".rela.wsm_gc_root_pc_bind")
           call_offsets = []
           for line in text_relocs.splitlines():
-              if "R_X86_64_PLT32" in line and re.search(r"\\bwsm_cons\\b", line):
+              if "R_X86_64_PLT32" in line and "wsm_cons" in line:
                   call_offsets.append(int(line.split()[0], 16))
           binding_addends = []
           for line in bind_relocs.splitlines():
