@@ -16,9 +16,13 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 
 as --64 tests/serial-timeout-entry.s -o "$WORK_DIR/entry.o"
 as --64 src/runtime.s -o "$WORK_DIR/runtime.o"
+# entry.s always references the fail-closed GOP mirror; include the same
+# object as the production image builder, even when this fixture has no FB.
+as --64 -I src src/fb_console.s -o "$WORK_DIR/fb_console.o"
 ld -m elf_x86_64 -T src/linker.ld \
   "$WORK_DIR/entry.o" \
   "$WORK_DIR/runtime.o" \
+  "$WORK_DIR/fb_console.o" \
   artifacts/fixture.o \
   -o "$WORK_DIR/kernel-x86_64.elf"
 
