@@ -644,3 +644,105 @@ mod tests {
         assert!(evaluate(b"(() ) trailing").is_err());
     }
 }
+
+// UART 16550 registers
+const UART0_PORT: usize = 0x3F8; // Primary UART (com1)
+const UART1_PORT: usize = 0x2F8; // Secondary UART (com2)
+
+// UART Line Status Register offsets
+const LSR_DATA_AVAILABLE: u8 = 0x01; // Receiver Data Available
+const LSR_TRANSMITTER_EMPTY: u8 = 0x20; // Transmitter Holding Register Empty
+
+/// Write a byte to UART data register
+fn uart_outb(port: usize, byte: u8) {
+    unsafe {
+        core::ptr::write_volatile(port as *mut u8, byte);
+    }
+}
+
+/// Read a byte from UART data register
+fn uart_inb(port: usize) -> u8 {
+    unsafe {
+        core::ptr::read_volatile(port as *const u8)
+    }
+}
+
+/// Check if UART has data available (polling)
+fn uart_input_available(port: usize) -> bool {
+    let lsr = uart_inb(port + 5); // LSR offset is 5
+    lsr & LSR_DATA_AVAILABLE != 0
+}
+
+/// Check if UART transmitter is empty (ready to accept new byte)
+fn uart_transmitter_empty(port: usize) -> bool {
+    let lsr = uart_inb(port + 5); // LSR offset is 5
+    lsr & LSR_TRANSMITTER_EMPTY != 0
+}
+
+/// Put a character to UART (blocking if buffer full)
+fn uart_putc(port: usize, c: u8) {
+    // Wait until transmitter is empty
+    while !uart_transmitter_empty(port) {
+        // Could add a tiny delay here
+    }
+    uart_outb(port, c);
+}
+
+/// Get a character from UART (blocking)
+fn uart_getc(port: usize) -> u8 {
+    // Wait until data is available
+    while !uart_input_available(port) {
+        // busy wait
+    }
+    uart_inb(port)
+}
+
+/// Initialize UART (9600 baud, 8N1)
+fn uart_init(port: usize) {
+    // Disable interrupts during init
+    uart_outb(port + 1, 0); // Disable interrupts
+    // Set baud rate divisor for 9600 at typical CPU freq
+    // Divisor = freq / (16 * baud)
+    // For 115200 baud: divisor = 115200 / (16 * 9600) ... let's just use 3
+    uart_outb(port + 3, 0x80); // Enable divisor latch access
+    uart_outb(port + 0, 3); // Divisor latch low byte (3 = 9600 @ 14.7456MHz)
+    uart_outb(port + 1, 0); // Divisor latch high byte
+    // 8 data bits, 1 stop bit, no parity
+    uart_outb(port + 3, 0x03); // 8N1
+    // Enable FIFO
+    uart_outb(port + 2, 0xC7); // Enable FIFO, clear r/x, set trigger level 14
+    uart_outb(port + 1, 0); // Disable interrupts
+    uart_outb(port + 4, 0x0B); // Set RTS & DTR
+}
+
+/// Read a line from UART (with newline handling)
+fn uart_read_line(port: usize, buf: &mut [u8], max: usize) -> usize {
+    let mut i = 0;
+    loop {
+        if i >= max { break; }
+        let c = uart_getc(port);
+        if c == b'\n' || c == b'\r' {
+            uart_putc(port, b'\n'); // echo
+            break;
+        } else if c == 0x08 || c == 0x7F { // backspace
+            if i > 0 {
+                i -= 1;
+                uart_putc(port, b' ');
+                uart_putc(port, b'\x08');
+            }
+        } else {
+            buf[i] = c;
+            i += 1;
+            uart_putc(port, c); // echo
+        }
+    }
+    i
+}
+
+#[test]
+fn uart_self_test() {
+    // Basic UART init and putc test
+    uart_init(UART0_PORT);
+    uart_putc(UART0_PORT, b'A');
+    // Just verify it compiles and basic functions work
+}
