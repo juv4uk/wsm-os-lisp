@@ -94,3 +94,8 @@ Reproduce:
   `ExitBootServices`.
 - If the firmware hands off `framebuffer = None`, the screen stays as the
   firmware left it and only serial output exists.
+
+- Fault-injection builds that assemble `src/entry.s` directly must also
+  assemble and link `src/fb_console.s` (with `-I src` for its font include):
+  the entry path references `fb_console_init` and `fb_console_putc` even when
+  the handed-off framebuffer is absent. The console then remains a safe no-op.
