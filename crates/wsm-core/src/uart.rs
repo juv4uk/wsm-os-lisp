@@ -80,6 +80,10 @@ fn read_line_with<I: PortIo>(
 ) -> Result<usize, UartError> {
     let capacity = core::cmp::min(max, buffer.len());
     let mut length = 0usize;
+    // Count visible characters that were echoed but not stored because the
+    // caller's buffer is full. Backspace removes these before touching stored
+    // bytes, keeping the accepted prefix consistent with what the user sees.
+    let mut overflow = 0usize;
 
     loop {
         let byte = getc_with(io, base);
@@ -89,16 +93,29 @@ fn read_line_with<I: PortIo>(
                 break;
             }
             0x08 | 0x7F => {
-                if length != 0 {
+                let removed = if overflow != 0 {
+                    overflow -= 1;
+                    true
+                } else if length != 0 {
                     length -= 1;
+                    true
+                } else {
+                    false
+                };
+
+                if removed {
+                    // Standard terminal erase sequence: BS, space, BS.
+                    putc_with(io, base, 0x08, TX_POLL_LIMIT)?;
                     putc_with(io, base, b' ', TX_POLL_LIMIT)?;
                     putc_with(io, base, 0x08, TX_POLL_LIMIT)?;
                 }
             }
             other => {
-                if length < capacity {
+                if overflow == 0 && length < capacity {
                     buffer[length] = other;
                     length += 1;
+                } else {
+                    overflow = overflow.saturating_add(1);
                 }
                 // Drain and echo excess input through newline, without writing
                 // beyond the caller's storage or leaking it into the next line.
@@ -288,7 +305,7 @@ mod tests {
         assert_eq!(&buffer[..length], b"HELO");
         assert_eq!(
             &io.written_bytes()[..io.written_byte_count()],
-            b"HEL \x08LO\n"
+            b"HEL\x08 \x08LO\n"
         );
     }
 
@@ -306,6 +323,49 @@ mod tests {
             b"abcdef\n"
         );
         assert_eq!(io.input_pos, io.input.len());
+    }
+
+    #[test]
+    fn backspace_removes_echoed_overflow_before_stored_bytes() {
+        let mut io = MockPortIo::new(COM1_BASE, b"abc\x08\r");
+        let mut buffer = [0u8; 2];
+
+        let length = read_line_with(&mut io, COM1_BASE, &mut buffer, 2).unwrap();
+
+        assert_eq!(length, 2);
+        assert_eq!(&buffer, b"ab");
+        assert_eq!(
+            &io.written_bytes()[..io.written_byte_count()],
+            b"abc\x08 \x08\n"
+        );
+        assert_eq!(io.input_pos, io.input.len());
+    }
+
+    #[test]
+    fn backspace_can_then_remove_stored_text_after_overflow() {
+        let mut io = MockPortIo::new(COM1_BASE, b"abcd\x08\x08\x08Z\r");
+        let mut buffer = [0u8; 2];
+
+        let length = read_line_with(&mut io, COM1_BASE, &mut buffer, 2).unwrap();
+
+        assert_eq!(length, 2);
+        assert_eq!(&buffer, b"aZ");
+        assert_eq!(io.input_pos, io.input.len());
+    }
+
+    #[test]
+    fn zero_capacity_still_drains_the_line() {
+        let mut io = MockPortIo::new(COM1_BASE, b"abc\r");
+        let mut buffer = [];
+
+        let length = read_line_with(&mut io, COM1_BASE, &mut buffer, 0).unwrap();
+
+        assert_eq!(length, 0);
+        assert_eq!(io.input_pos, io.input.len());
+        assert_eq!(
+            &io.written_bytes()[..io.written_byte_count()],
+            b"abc\n"
+        );
     }
 
     #[test]
