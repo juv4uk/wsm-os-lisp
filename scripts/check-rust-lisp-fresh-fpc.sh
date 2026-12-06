@@ -150,13 +150,14 @@ fi
 python3 - "$ORACLE" "$RUST_WITNESS" "$OUT" "$ORACLE_SHA" <<'PY'
 import hashlib
 import json
+import re
 import sys
 
 oracle_path, rust_path, out_path, oracle_sha = sys.argv[1:]
 with open(oracle_path, encoding="utf-8") as handle:
     oracle = json.load(handle)
-with open(rust_path, "rb") as handle:
-    rust_bytes = handle.read()
+with open(rust_path, encoding="utf-8") as handle:
+    rust = json.load(handle)
 with open(out_path, encoding="utf-8") as handle:
     doc = json.load(handle)
 
@@ -166,29 +167,73 @@ if doc.get("language_contract") != "12.0":
     raise SystemExit("fresh FPC witness has no Contract 12.0 label")
 if doc.get("oracle", {}).get("sha256") != oracle_sha:
     raise SystemExit("fresh FPC witness pins a different oracle")
-if doc.get("rust_witness_sha256") != hashlib.sha256(rust_bytes).hexdigest():
-    raise SystemExit("fresh FPC witness is not bound to the current Rust/WASI witness")
 if doc.get("sens_authority_pin") != oracle.get("sens_pin"):
     raise SystemExit("fresh FPC witness uses a different SENS authority pin")
 if doc.get("counts") != {"records": 24, "positive": 19, "negative": 5}:
     raise SystemExit("unexpected fresh FPC record counts")
+if rust.get("schema") != "wsm-rust-wasi-lisp-witness/1" or rust.get("status") != "PASS":
+    raise SystemExit("current Rust/WASI witness is invalid")
+if rust.get("language_contract") != "12.0":
+    raise SystemExit("current Rust/WASI witness has no Contract 12.0 label")
+if rust.get("oracle", {}).get("sha256") != oracle_sha:
+    raise SystemExit("current Rust/WASI witness pins a different oracle")
 
-by_source = {record["source_projection"]: record for record in oracle["records"]}
-records = doc.get("records", [])
-if len(records) != 24:
-    raise SystemExit("fresh FPC witness does not contain 24 records")
-for item in records:
-    source = item["source_projection"]
-    record = by_source.get(source)
-    if record is None or item.get("matched") is not True:
+# The recorded file hash identifies the Rust witness available when this FPC
+# artifact was produced. Later Rust rebuilds may change JSON metadata/module
+# hashes while preserving all 24 result records. Bind current CI by record,
+# not by requiring an old JSON file hash to remain identical.
+origin_hash = doc.get("rust_witness_sha256")
+if not isinstance(origin_hash, str) or re.fullmatch(r"[0-9a-f]{64}", origin_hash) is None:
+    raise SystemExit("fresh FPC witness has no valid origin Rust witness SHA-256")
+
+oracle_by_source = {record["source_projection"]: record for record in oracle["records"]}
+rust_by_source = {
+    case["source_projection"]: case
+    for case in rust.get("cases", [])
+}
+fpc_records = doc.get("records", [])
+if len(oracle_by_source) != 24 or len(rust_by_source) != 24 or len(fpc_records) != 24:
+    raise SystemExit("oracle, Rust or FPC witness does not contain exactly 24 unique records")
+
+seen = set()
+for item in fpc_records:
+    source = item.get("source_projection")
+    if source in seen:
+        raise SystemExit(f"duplicate fresh FPC record: {source}")
+    seen.add(source)
+    expected = oracle_by_source.get(source)
+    current = rust_by_source.get(source)
+    if expected is None or current is None or item.get("matched") is not True:
         raise SystemExit(f"fresh FPC witness record invalid: {source}")
-    if item.get("native_stdout") != record["native_stdout"]:
-        raise SystemExit(f"fresh FPC witness stdout drift: {source}")
-    if item.get("native_exit") != record["native_exit"]:
-        raise SystemExit(f"fresh FPC witness exit drift: {source}")
-    if item.get("positive") != record["positive"]:
+    if current.get("matched") is not True:
+        raise SystemExit(f"current Rust/WASI record is not oracle-exact: {source}")
+    if item.get("positive") != expected.get("positive"):
         raise SystemExit(f"fresh FPC witness polarity drift: {source}")
-print("FRESH-FPC-WITNESS-VERIFIED: 24 records, 19 positive + 5 negative")
+    if item.get("native_stdout") != expected.get("native_stdout"):
+        raise SystemExit(f"fresh FPC witness stdout drift: {source}")
+    if item.get("native_exit") != expected.get("native_exit"):
+        raise SystemExit(f"fresh FPC witness exit drift: {source}")
+    if current.get("actual_stdout") != expected.get("sens_stdout"):
+        raise SystemExit(f"current Rust/WASI stdout differs from SENS: {source}")
+    if current.get("actual_stderr") != expected.get("sens_stderr"):
+        raise SystemExit(f"current Rust/WASI stderr differs from SENS: {source}")
+    if current.get("actual_exit") != expected.get("sens_exit"):
+        raise SystemExit(f"current Rust/WASI exit differs from SENS: {source}")
+    if expected["positive"]:
+        if item["native_stdout"] != current["actual_stdout"] or item["native_exit"] != current["actual_exit"]:
+            raise SystemExit(f"positive FPC/Rust result differs: {source}")
+    else:
+        # Native FPC and Rust/WASI use different process exit-code mappings for
+        # semantic rejection; both must reject, emit no stdout, and match their
+        # own pinned oracle exit plus the same source record.
+        if item["native_stdout"] != "" or current["actual_stdout"] != "":
+            raise SystemExit(f"negative FPC/Rust result emitted stdout: {source}")
+        if item["native_exit"] == 0 or current["actual_exit"] == 0:
+            raise SystemExit(f"negative FPC/Rust result did not reject: {source}")
+
+if seen != set(oracle_by_source):
+    raise SystemExit("fresh FPC witness record set differs from the pinned oracle")
+print("FRESH-FPC-WITNESS-RECORD-PARITY: 24 records, 19 positive + 5 negative")
 PY
 
 printf 'RUST-LISP-FRESH-FPC-PASS: oracle=%s\n' "$ORACLE_SHA"
