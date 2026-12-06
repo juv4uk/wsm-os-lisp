@@ -81,7 +81,7 @@ jobs:
         working-directory: wsm-os-lisp
         run: |
           OUT="target/cml-gc-root-producer"
-          as --64 -I wsm-os-lisp/src "$OUT/cml-wsm-gc-fixture.s" -o "$OUT/cml-wsm-gc-fixture.o"
+          as --64 -I src "$OUT/cml-wsm-gc-fixture.s" -o "$OUT/cml-wsm-gc-fixture.o"
           readelf -rW "$OUT/cml-wsm-gc-fixture.o" > "$OUT/relocations.txt"
           python3 - "$OUT/relocations.txt" <<'PY'
           import re, sys
@@ -154,7 +154,7 @@ jobs:
           data["status"] = "PASS"
           data["qemu_observation"] = "3 compiler-produced quote-bounded safepoints classified CERTIFIED"
           data["qemu_serial_sha256"] = hashlib.sha256(serial.encode()).hexdigest()
-          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+          (out / "cml-wsm-gc-fixture.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
           print("CML-PRODUCER-TO-WSM-QEMU-PASS: 3/3 compiler-produced allocation sites classified CERTIFIED")
           PY
 
