@@ -117,31 +117,45 @@ Handle поза межами арени повертає `Error::InvalidHandle` 
 `Error::OutOfMemory` (`WSM-CORE-OOM`), а не загальний `Overflow`.
 
 The current `ARENA_CAPACITY=512`, `MAX_ELEMENTS=16` and `MAX_DEPTH=16`
-bounds are **not removed by this slice**. The collector remains an explicit,
-standalone API and is not invoked by the evaluator until all live temporary
-values can be supplied at defined safe points. This does not implement the
-separate x86-64 runtime collector or consume the CML root-map wire format.
+bounds remain unchanged. The first evaluator integration runs only at the
+completion boundary in `evaluate()`: parsing and evaluation have returned,
+their local temporaries are dead, and the returned `Value` is supplied as the
+complete root slice. `evaluate()` returns the relocated root after compaction.
+This reclaims unreachable intermediate nodes after a successful evaluation;
+it cannot reclaim memory before that boundary or recover an OOM during
+parsing/evaluation. Allocation-time collection remains blocked until pending
+arguments and active evaluator frames have explicit roots. This integration
+does not collect the separate x86-64 Assembly arena or consume the CML root-map
+wire format.
 
 Поточні межі `ARENA_CAPACITY=512`, `MAX_ELEMENTS=16` та `MAX_DEPTH=16`
-**цим зрізом не усунуті**. Збирач залишається явним окремим API й не
-викликається evaluator-ом, доки всі живі тимчасові значення не можна буде
-передати у визначених safe point. Це не реалізує окремий x86-64 runtime GC
-і не споживає формат CML root-map.
+залишаються незмінними. Перша інтеграція в evaluator виконується лише на межі
+завершення `evaluate()`: Reader та обчислення вже повернулися, локальні
+тимчасові значення більше не живі, а повернений `Value` передається як повний
+набір коренів. `evaluate()` повертає вже перенаправлений після ущільнення
+корінь. Це звільняє недосяжні проміжні вузли після успішного обчислення, але
+не звільняє пам'ять до цієї межі й не відновлює роботу після OOM під час
+читання/обчислення. Для GC під час алокації потрібні явні корені відкладених
+аргументів та активних кадрів evaluator. Ця інтеграція не збирає окрему
+x86-64 Assembly арену й не споживає CML root-map wire format.
 
 The root slice is an explicit contract: any copied `Value` omitted from it
-becomes unprotected and must not be used after collection. Until an evaluator
-or REPL owns and supplies all live roots at defined safe points, this API is
-tested as a standalone mechanism and is **not** called from the execution
-loop. It does not implement the separate x86-64 runtime collector, consume the
-CML root-map wire format, or close the existing safepoint/root-map tasks.
+becomes unprotected and must not be used after collection. The one-shot
+`evaluate()` API has exactly one managed root at its completion boundary.
+A persistent REPL, globals, environments, closures, pending arguments and
+active evaluator frames must each join the explicit root set before collection
+moves into allocation or inner evaluator safepoints. The separate x86-64
+runtime collector and the CML root-map/safepoint protocol remain independent
+and are not enabled by this change.
 
 Набір коренів — явний контракт: будь-яка копія `Value`, не включена до
-цього зрізу, не захищається і не може використовуватися після збирання.
-Поки evaluator або REPL не володіє повним набором живих коренів і не передає
-його у визначених safe point, API тестується як окремий механізм і
-**не викликається** з циклу виконання. Він не реалізує окремий x86-64
-runtime collector, не споживає CML root-map wire format і не закриває
-наявні задачі safepoint/root-map.
+нього, не захищається і не може використовуватися після збирання. Поточний
+одноразовий API `evaluate()` має рівно один керований корінь на межі
+завершення. Перед перенесенням GC у процес алокації або внутрішні safepoint-и
+evaluator потрібно додати до явного набору коренів постійний стан REPL,
+глобальні значення, середовища, замикання, відкладені аргументи й активні
+кадри evaluator. Окремий x86-64 runtime collector та протокол CML
+root-map/safepoint залишаються незалежними й цим зміною не вмикаються.
 
 
 ## 11. Fresh FPC witness rebinding / Перевірка актуальності FPC-свідка
