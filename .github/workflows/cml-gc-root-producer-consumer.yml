@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: juv4uk/cml
-          ref: 36e139812b4eef36fc7dbdbba82fc403739325c5
+          ref: e2c3e2a8e80a10f6a43e728c4754150af7f59480
           path: cml
           submodules: recursive
 
@@ -79,7 +79,7 @@ jobs:
 
       - name: Generate wire and binding records from the real CML API
         env:
-          CML_PIN: 36e139812b4eef36fc7dbdbba82fc403739325c5
+          CML_PIN: e2c3e2a8e80a10f6a43e728c4754150af7f59480
           TARGET_PIN: a4b6c44f59385dce3b3fdef6e40847fb42798ed1
           SENS_PIN: d0787a40fcea36501747732aa61b6de19fe29c70
         run: |
