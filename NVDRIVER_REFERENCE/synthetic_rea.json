@@ -1,0 +1,6 @@
+{
+  "module_sha256": "b854ee7b1a3ea7c1c0ea20908ffe544fd3a72e764d1a7a82c768f66331c29135",
+  "scope": "GP107",
+  "evidence_kind": ["CUDA_PARITY", "UVM_CRC", "HARDENING"],
+  "native_binary_sha256": "75f801b72a327072b50f77f17c6783401ba5dc48cebabd521b3f7d5193482e66"
+}

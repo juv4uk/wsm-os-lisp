@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/schema#",
+  "title": "NVDRIVER_REFERENCE Evidence Schema",
+  "type": "object",
+  "description": "Normalized evidence schema with 4 independent dimensions: verification_status, scope, evidence_kind, comparison_result. Does not imply GP107 support.",
+  "properties": {
+    "verification_status": {
+      "type": "string",
+      "description": "Overall verification state of the evidence claim.",
+      "enum": [
+        "NOT_VERIFIED",
+        "OFFLINE_ORACLE_PASS",
+        "BOOT_WITNESS_PASS",
+        "FEATURE_WITNESS_PASS",
+        "RT_WITNESS_PASS",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "description": "GPU die/chip scope this evidence applies to.",
+      "enum": [
+        "GP107",
+        "GP104",
+        "GP102",
+        "AD107",
+        "GB100",
+        "UNKNOWN"
+      ],
+      "default": "UNKNOWN"
+    },
+    "evidence_kind": {
+      "type": "string",
+      "description": "Category of evidence — CRC/ABI, functional ioctl, firmware, hardening, etc.",
+      "enum": [
+        "CUDA_PARITY",
+        "UVM_CRC",
+        "UVM_IOCTL",
+        "FIRMWARE_BOOT",
+        "FIRMWARE_ACR",
+        "FIRMWARE_PMU",
+        "HARDENING",
+        "BTF_LAYOUT",
+        "ORACLE_COMPAT",
+        "MOCK_BASELINE"
+      ]
+    },
+    "comparison_result": {
+      "type": "string",
+      "description": "Result of comparator or manual review: MATCH, PARTIAL_MATCH, MISMATCH, or N/A if not comparable.",
+      "enum": [
+        "MATCH",
+        "PARTIAL_MATCH",
+        "MISMATCH",
+        "N/A"
+      ],
+      "default": "N/A"
+    },
+    "subject_artifact": {
+      "type": "string",
+      "description": "SHA-256 or identifier of the gp107-nvidia-re artifact (e.g. nvidia-uvm.ko).",
+      "pattern": "^[a-f0-9]{64}$|^NOT_LOADED$|^PENDING$"
+    },
+    "reference_artifact": {
+      "type": "string",
+      "description": "SHA-256 or identifier of the nvdriver reference artifact.",
+      "pattern": "^[a-f0-9]{64}$|^NOT_LOADED$|^PENDING$"
+    },
+    "subject_chip": {
+      "type": "string",
+      "description": "Chip identifier for the subject artifact.",
+      "pattern": "^GP10[0-9]|^AD10[0-9]|^GB100|^TU10[0-9]$"
+    },
+    "reference_chip": {
+      "type": "string",
+      "description": "Chip identifier for the nvdriver reference artifact.",
+      "pattern": "^GP10[0-9]|^AD10[0-9]|^GB100|^TU10[0-9]$"
+    },
+    "driver_version": {
+      "type": "string",
+      "description": "NVIDIA driver version for the subject artifact."
+    },
+    "nvdriver_version": {
+      "type": "string",
+      "description": "nvdriver release version (e.g. 0.2.0)."
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Source and derivation chain for the evidence.",
+      "properties": {
+        "source_repo": {
+          "type": "string",
+          "description": "Git repository URL."
+        },
+        "source_commit": {
+          "type": "string",
+          "description": "Specific commit SHA."
+        },
+        "extracted": {
+          "type": "boolean",
+          "description": "Whether this was extracted from binary or read from source."
+        }
+      },
+      "required": ["source_repo"]
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-form notes explaining exceptions, caveats, or why a status is set."
+    }
+  },
+  "required": ["verification_status", "scope", "evidence_kind"],
+  "additionalProperties": false
+}

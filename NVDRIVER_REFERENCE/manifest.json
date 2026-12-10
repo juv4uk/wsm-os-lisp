@@ -1,0 +1,79 @@
+{
+  "schema": "nvdriver-reference/v1",
+  "description": "NVDRIVER reference observation layer for gp107-nvidia-re REA corpus. External reference only; does not imply GP107 support or PREEMPT_RT compatibility.",
+  "created": "2026-12-11",
+  "nvdriver": {
+    "repo": "https://github.com/nvdriver/nvdriver",
+    "version": "0.2.0",
+    "commit": "unknown",
+    "release_date": "2026-12-01",
+    "license": "MIT",
+    "dkms_config": {
+      "PACKAGE_NAME": "nvdriver",
+      "PACKAGE_VERSION": "0.2.0",
+      "BUILT_MODULE_NAME": ["nvidia_rs", "nvidia_rs_modeset", "nvidia_rs_drm", "nvidia_rs_peermem"],
+      "DEST_MODULE_LOCATION": ["/updates/nvdriver"]
+    }
+  },
+  "artifacts": {
+    "nvidia_rs_ko": {
+      "description": "nvidia_rs.ko kernel module from nvdriver 0.2.0",
+      "sha256": "NOT_LOADED",
+      "note": "SHA-256 must be loaded from actual built module; not provided to avoid cross-contamination"
+    },
+    "nvidia_uvm_bridge": {
+      "description": "nvidia_rs_uvm_bridge.ko UVM bridge module",
+      "sha256": "NOT_LOADED",
+      "note": "Separate integration component; not counted as primary DKMS module"
+    },
+    "nvidia_modeset_bridge": {
+      "description": "nvidia_rs_modeset_bridge.ko modeset bridge module",
+      "sha256": "NOT_LOADED",
+      "note": "Separate integration component"
+    },
+    "nvidia_drm_bridge": {
+      "description": "nvidia_rs_drm.ko KMS/DRM bridge module",
+      "sha256": "NOT_LOADED",
+      "note": "Separate integration component"
+    },
+    "nvidia_peermem_bridge": {
+      "description": "nvidia_rs_peermem.ko P2P/DMA bridge module",
+      "sha256": "NOT_LOADED",
+      "note": "Separate integration component"
+    }
+  },
+  "gpu_identity": {
+    "model": "GTX 1050 Ti",
+    "chip": "GP107",
+    "architecture": "Pascal",
+    "vendor_id": "0x10de",
+    "device_id": "PENDING_VERIFICATION",
+    "pci_ids_verified": false,
+    "vbios_version": "PENDING_VERIFICATION",
+    "vbios_sha256": "NOT_LOADED"
+  },
+  "evidence_levels": {
+    "nvdriver_gp107": "NOT_VERIFIED",
+    "offline_oracle_pass": "PENDING",
+    "boot_witness_pass": "NOT_APPLICABLE",
+    "feature_witness_pass": "PENDING",
+    "rt_witness_pass": "NOT_VERIFIED",
+    "cuda_parity_77_77": "NOT_GP107 (AD107/RTX 4060 results)",
+    "uvm_76_76_crc": "NOT_FUNCTIONAL (CRC only, not ioctl parity)",
+    "validate_all_119_119": "MOCK_GV100_DIFF (not standalone GP107 gate)",
+    "preempt_rt": "HARDENING != REALTIME (IBT/SLS/BTI/PAC ≠ PREEMPT_RT witness)"
+  },
+  "architectural_separation": {
+    "gp107_gtx_1050_ti": "PASCAL-GP107 - target of this investigation",
+    "ad107_rtx_4060": "ADA-LOVÉLACE-AD107 - separate architecture; results NOT applicable to GP107",
+    "gp104_gtx_1070_1080_ti": "PASCAL-GP104 - separate die; results NOT applicable to GP107",
+    "notes": "Do not mix architectural levels. AD107 (RTX 4060) 77/77 CUDA parity does not imply GP107 (GTX 1050 Ti) support."
+  },
+  "nvdriver_reference_summary": {
+    "pre_gsp_acr_pmu": "Under active research in nvdriver; documented in HANDOFF.md waves 6-9. Not automatically ported to GP107.",
+    "uvm_structures": "uvm_mutex_t, uvm_spinlock_irqsave_t documented in BTF facts; offsets/sizes version-specific. Not ported without GP107 witness.",
+    "oracle_infrastructure": "tools/oracle_*.py, validate_all.sh, check_kernel_module.py - nvdriver-specific; adapted as external reference only.",
+    "gate_based_validation": "18/18 test_gate_cases.py, 30/30 test_kernel_module.py - nvdriver-specific validation gates, not GP107 gates.",
+    "hardening": "IBT, SLS, kCFI, BTI, PAC - kernel security features, NOT PREEMPT_RT real-time guarantees."
+  }
+}
