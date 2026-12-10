@@ -1,0 +1,38 @@
+{
+  "comparison_id": 8442961994659338713,
+  "generated": "2026-12-10T03:36:29.978402Z",
+  "results": [
+    {
+      "category": "CUDA_PARITY",
+      "reason": "Comparison category '['CUDA_PARITY', 'UVM_CRC', 'HARDENING']' not explicitly handled. Add handling to comparator.py or mark as N/A manually.",
+      "reference_scope": "PASCAL-GP107 - target of this investigation",
+      "result": "N/A",
+      "subject_scope": "GP107",
+      "verification_status": "NOT_GP107"
+    },
+    {
+      "category": "UVM_CRC",
+      "reason": "Comparison category '['CUDA_PARITY', 'UVM_CRC', 'HARDENING']' not explicitly handled. Add handling to comparator.py or mark as N/A manually.",
+      "reference_scope": "PASCAL-GP107 - target of this investigation",
+      "result": "N/A",
+      "subject_scope": "GP107",
+      "verification_status": "NOT_VERIFIED"
+    },
+    {
+      "category": "HARDENING",
+      "reason": "Comparison category '['CUDA_PARITY', 'UVM_CRC', 'HARDENING']' not explicitly handled. Add handling to comparator.py or mark as N/A manually.",
+      "reference_scope": "PASCAL-GP107 - target of this investigation",
+      "result": "N/A",
+      "subject_scope": "GP107",
+      "verification_status": "NOT_VERIFIED"
+    }
+  ],
+  "schema": "nvdriver-reference-comparator/v1",
+  "summary": {
+    "match": 0,
+    "mismatch": 0,
+    "n_a": 3,
+    "partial_match": 0,
+    "total": 3
+  }
+}

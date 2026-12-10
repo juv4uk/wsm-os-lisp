@@ -1,0 +1,14 @@
+{
+  "artifacts": {
+    "nvidia_rs_ko": {
+      "sha256": "NOT_LOADED",
+      "note": "SHA-256 must be loaded from actual built module"
+    }
+  },
+  "architectural_separation": {
+    "gp107_gtx_1050_ti": "PASCAL-GP107 - target of this investigation"
+  },
+  "nvdriver_reference_summary": {
+    "oracle_infrastructure": "tools/oracle_*.py, validate_all.sh, check_kernel_module.py - nvdriver-specific; adapted as external reference only."
+  }
+}
