@@ -111,7 +111,7 @@
 | 4 — Firmware Analysis | `NOT_STARTED` | Document extraction method; do not auto-port nvdriver firmware results to GP107 |
 | 5 — UVM Analysis | `NOT_STARTED` | Derive `uvm_mutex_t`/`uvm_spinlock_irqsave_t` from actual GP107 `.ko` BTF |
 | 6 — Oracle Infrastructure | `IN_PROGRESS` | Map adaptable items (import allowlist, contract version); document non-portable items |
-| 7 — Automation | `NOT_STARTED` | Implement comparator script with unit tests; verify determinism |
+| 7 — Automation | `IN_PROGRESS` | Local comparator implementation complete (13/13 tests passing); CI integration and full corpus validation pending |
 | 8 — Repository Integrity | `PASS` | No cross-contamination; only `NVDRIVER_REFERENCE/` added |
 
 > **Final**: All gates must be `PASS` or explicitly `NOT_STARTED` with a plan before any GP107 evidence state can be upgraded. Passing these gates does NOT imply GP107 support or compatibility — it only means the NVDRIVER_REFERENCE observation layer is properly structured and audited.
