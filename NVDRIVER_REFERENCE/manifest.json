@@ -55,7 +55,7 @@
   "evidence_levels": {
     "nvdriver_gp107": "NOT_VERIFIED",
     "offline_oracle_pass": "PENDING",
-    "boot_witness_pass": "NOT_APPLICABLE",
+    "boot_witness_pass": "NOT_VERIFIED",
     "feature_witness_pass": "PENDING",
     "rt_witness_pass": "NOT_VERIFIED",
     "cuda_parity_77_77": "NOT_GP107 (AD107/RTX 4060 results)",
