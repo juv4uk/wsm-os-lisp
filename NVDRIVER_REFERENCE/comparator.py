@@ -126,6 +126,17 @@ def compare_evidence(subject_evidence, reference_evidence):
                       "results do not apply to GP107 without independent witness."
         }
 
+    # 1b. Missing SHA-256 check — cannot produce exact MATCH without provenance
+    subj_sha = subject_evidence.get("subject_artifact", "") or subject_evidence.get("module_sha256", "")
+    ref_sha = reference_evidence.get("reference_artifact", "") or reference_evidence.get("module_sha256", "")
+    if subj_sha in ("NOT_LOADED", "") or ref_sha in ("NOT_LOADED", ""):
+        return "N/A", {
+            "reason": "Missing SHA-256 provenance: cannot produce MATCH without binary identity. "
+                      "Subject SHA: {}, Reference SHA: {}".format(subj_sha, ref_sha)
+        }
+
+    # 1b. Verification status consistency check
+
     # 2. If scopes differ and neither is GP107, still allow comparison but mark N/A for GP107
     if subj_scope != ref_scope and subj_scope != "GP107" and ref_scope != "GP107":
         return "N/A", {
