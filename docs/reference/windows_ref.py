@@ -302,6 +302,9 @@ class WindowManager:
         before = self._snapshot()
         w.frame = new_frame
         self._apply_damage(before)
+        # The moved window's content is now at a new local-to-screen mapping.
+        # Even pixels visible both before and after must be repainted.
+        w.dirty = w.dirty.union(self.visible_region_of(wid))
         return True
 
     def raise_window(self, wid: int) -> bool:
@@ -505,6 +508,17 @@ def test_06_move_invalidates_old_and_new() -> None:
     # разом 50*50 + 50*50 = 5000 (рядки нижче y=50 не змінилися)
     d = m2.take_dirty(10)
     assert d.area() == 5000, d.area()
+
+    # Критичний випадок: нова й стара рамки перекриваються.
+    # Спільна площа лишається visible, але її піксельне джерело змінилося,
+    # тому новий повністю видимий кадр рухомого вікна треба перемалювати.
+    m3 = WindowManager()
+    m3.add_window(20, (0, 0, 10, 10))
+    m3.take_dirty(20)
+    assert m3.move_window(20, (5, 0, 15, 10))
+    d = m3.take_dirty(20)
+    assert d.area() == 150, d.area()  # union: 100 + 100 - 50 overlap
+    assert d.bbox() == (0, 0, 15, 10), d.bbox()
 
 
 @test
