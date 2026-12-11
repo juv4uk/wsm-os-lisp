@@ -69,11 +69,11 @@ def comment_segments(rel, source):
     line_tokens = LINE_COMMENTS.get(suffix, ())
     block_tokens = BLOCK_COMMENTS.get(suffix, ())
     block_end = None
+    quote = None
+    triple_quote = False
 
     for line_number, line in enumerate(source.splitlines(), 1):
         i = 0
-        quote = None
-        triple_quote = False
         while i < len(line):
             if block_end is not None:
                 end = line.find(block_end, i)
@@ -119,6 +119,8 @@ def comment_segments(rel, source):
                 i += 1
                 continue
             i += 1
+        if quote is not None and not triple_quote:
+            quote = None
 
 
 def scan_markers(rel, source):
