@@ -1,0 +1,44 @@
+name: A10 fixture digest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/check-a10-fixture-digest.yml"
+      - "tasks.lisp"
+permissions:
+  contents: read
+jobs:
+  a10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recorded digest must match the committed artifact
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/a10-fixture-digest.txt
+          ACTUAL=$(sha256sum artifacts/fixture.o | awk '{print $1}')
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "artifact=artifacts/fixture.o"
+            echo "actual_sha256=$ACTUAL"
+          } >"$OUT"
+          if grep -q "$ACTUAL" tasks.lisp; then
+            echo "recorded=present" >>"$OUT"
+            sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+            cat "$OUT"
+            echo "RESULT: PASS"
+          else
+            CLAIM=$(grep -oE '[0-9a-f]{64}' tasks.lisp | head -1)
+            echo "recorded=absent first_claim=$CLAIM" >>"$OUT"
+            sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+            cat "$OUT"
+            echo "RESULT: FAIL tasks.lisp does not contain the artifact digest; first recorded claim=$CLAIM actual=$ACTUAL"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a10-fixture-digest
+          path: evidence/a10-fixture-digest.txt
