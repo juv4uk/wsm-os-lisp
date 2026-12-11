@@ -191,7 +191,9 @@ def command_executes_path(path, commands):
     non_execution = {
         "echo", "printf", "cat", "grep", "rg", "sed", "awk", "sha256sum",
         "cp", "mv", "mkdir", "rm", "ls", "pwd", "find", "head", "tail",
+        "test", "[", "[[", "type", "which", "stat", "readlink", "realpath",
     }
+    control_words = {"if", "then", "elif", "else", "!", "do", "done"}
     wrappers = {
         "python", "python2", "python3", "python3.10", "python3.11", "python3.12",
         "pypy", "pypy3", "bash", "sh", "dash", "pytest", "py.test", "node",
@@ -222,7 +224,10 @@ def command_executes_path(path, commands):
 
         for tokens in segments:
             start = 0
-            while start < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", tokens[start]):
+            while start < len(tokens) and (
+                tokens[start] in control_words
+                or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", tokens[start])
+            ):
                 start += 1
             if start >= len(tokens):
                 continue
@@ -233,6 +238,8 @@ def command_executes_path(path, commands):
                 continue
 
             args = tokens[start + 1:]
+            if command == "command" and args and args[0] in {"-v", "-V"}:
+                continue
             if command in wrappers and _unittest_discovery_matches(path, tokens[start:]):
                 return True
 
@@ -307,6 +314,10 @@ jobs:
           bash scripts/test-wired.sh
           # python3 tests/commented.py
           echo "python3 tests/echo.py"
+          test -f tests/probe-exists.py
+          [[ -f tests/probe-brackets.py ]]
+          if test -e tests/probe-if.py; then echo present; fi
+          command -v tests/probe-command.py
 """
     legacy_doc = (
         "| Script | Legacy reason | Successor |\n"
@@ -322,6 +333,10 @@ jobs:
         "scripts/test-wired.sh",
         "tests/commented.py",
         "tests/echo.py",
+        "tests/probe-exists.py",
+        "tests/probe-brackets.py",
+        "tests/probe-if.py",
+        "tests/probe-command.py",
     ]
     commands = workflow_run_commands(workflow)
     wired, legacy, candidates = classify_test_wiring(paths, commands, legacy_doc)
