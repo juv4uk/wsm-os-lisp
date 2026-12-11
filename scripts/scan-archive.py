@@ -1305,6 +1305,56 @@ def scanner_self_test_coverage(source_text):
         def visit_GeneratorExp(self, node):
             self._visit_comprehension(node)
 
+        @staticmethod
+        def _literal_truthiness(expression):
+            try:
+                return bool(ast.literal_eval(expression))
+            except (ValueError, TypeError, SyntaxError):
+                return None
+
+        def visit_BoolOp(self, node):
+            values = list(node.values)
+            for index, value in enumerate(values):
+                self.visit(value)
+                if index == len(values) - 1:
+                    return
+                truth = self._literal_truthiness(value)
+                if truth is None:
+                    self._visit_binding_only(values[index + 1:])
+                    return
+                if isinstance(node.op, ast.And) and not truth:
+                    return
+                if isinstance(node.op, ast.Or) and truth:
+                    return
+
+        def visit_IfExp(self, node):
+            self.visit(node.test)
+            truth = self._literal_truthiness(node.test)
+            if truth is True:
+                self.visit(node.body)
+                self._visit_binding_only([node.orelse])
+            elif truth is False:
+                self._visit_binding_only([node.body])
+                self.visit(node.orelse)
+            else:
+                self._visit_binding_only([node.body, node.orelse])
+
+        def visit_Compare(self, node):
+            self.visit(node.left)
+            if not node.comparators:
+                return
+            # The first comparator is always evaluated; later chained
+            # comparators are short-circuited after a false comparison.
+            self.visit(node.comparators[0])
+            if len(node.comparators) > 1:
+                self._visit_binding_only(node.comparators[1:])
+
+        def visit_Assert(self, node):
+            self.visit(node.test)
+            if node.msg is not None:
+                # Assertion messages are evaluated only when the test is false.
+                self._visit_binding_only([node.msg])
+
         def visit_MatchAs(self, node):
             if node.name in self.verifier_names:
                 self.shadowed.add(node.name)
