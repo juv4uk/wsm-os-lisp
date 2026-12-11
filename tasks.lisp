@@ -613,5 +613,7 @@
    (:agent A14 :step 2 :workflow ".github/workflows/nvdriver-negative-tests.yml" :expected "PASS|FAIL" :artifact "evidence/A14-step2.digest" :run-id "pending" :digest "pending" :gate "PENDING")
    (:agent A14 :step 3 :workflow ".github/workflows/nvdriver-negative-tests.yml" :expected "PASS|FAIL" :artifact "evidence/A14-step3.digest" :run-id "pending" :digest "pending" :gate "PENDING")
    (:agent A15 :step 1 :workflow ".github/workflows/agent-swarm.yml" :expected "PASS|FAIL" :artifact "evidence/A15.digest" :run-id 48883393298 :job-id 150330600001 :digest "3cd5555a207659f7862593173543fd4bdeab66955c7a0637d1b2f56b526ce9b0" :artifact-zip-sha256 "b0e7289d5789e961048442000035693c392c3c1d486a0615eb96415bcf45afcc" :gate "PASS" :result-line "RESULT: PASS" :scope "task-dag-only-not-graduation" :run-url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48883393298")
+   (:agent A8 :quest "Політика без зубів" :run "48884118129" :digest "af8bdf25373458eb9f809ccaea50ba34244c10f4f453e6d6cbb3e6f19116f8e7" :gate PASS :xp 1)
+
  ))
 )
