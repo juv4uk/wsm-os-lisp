@@ -1,0 +1,35 @@
+name: check-a13-ffi-ref
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run FFI reference oracle
+        id: g
+        run: |
+          set +e
+          OUT=$(python3 docs/reference/ulisp_ffi_ref.py 2>&1)
+          RC=$?
+          echo "$OUT" | tail -3
+          DIG=$(sha256sum docs/reference/ulisp_ffi.pas | awk '{print $1}')
+          mkdir -p evidence
+          printf '%s\n' "$DIG  docs/reference/ulisp_ffi.pas" > evidence/a13-ffi.digest
+          echo "digest=$DIG" >> "$GITHUB_OUTPUT"
+          if [ $RC -eq 0 ]; then
+            echo "RESULT: PASS"
+            echo "result=PASS" >> "$GITHUB_OUTPUT"
+          else
+            echo "RESULT: FAIL rc=$RC"
+            echo "result=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-a13
+          path: evidence/a13-ffi.digest
+      - name: Emit
+        run: echo "DIGEST=${{ steps.g.outputs.digest }} RESULT=${{ steps.g.outputs.result }}"
