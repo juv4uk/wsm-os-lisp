@@ -50,6 +50,7 @@
 - docs/reference/uheap.pas, heap_test.pas, heap_ref.py — Handle/movable heap prototype (13 Python + 13 Pascal tests).
 - docs/reference/ucompositor.pas, compositor_test.pas, compositor_ref.py — headless damage compositor (25 Pascal assertions + 5 Python reference tests / 550 deterministic scenarios).
 - docs/reference/uviewtree.pas, viewtree_test.pas, viewtree_ref.py — nested View tree, clipping, hit-test, bubbling, capture/focus/cancel (30 Pascal assertions + 7 Python reference suites / 20,051 pixel comparisons).
+- docs/reference/uviewdrag.pas, viewdrag_test.pas, viewdrag_ref.py — pointer-capture → window-manager drag → damage → compositor redraw/cancel (18 Pascal assertions + 4 Python reference tests).
 
 **Host CI: PASS.** [Run 48883187703](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48883187703) на x86_64 Linux/FPC 3.3.1 пройшов незалежні Python references та всі Pascal GUI suites; View tree має 30/30 Pascal assertions, 7/7 Python suites і 20,051 deterministic pixel comparisons. Попередні окремі host докази compositor-а та artifact policy залишаються прив'язаними до своїх commit SHA. Warnings про managed function-result arrays у базових region/window units — окрема hardening задача.
 
@@ -63,7 +64,7 @@
 | 2 | Hardening 1-bit framebuffer: bounds, odd widths, rowBytes, bit order, additional golden tests | bounds + odd-width tail bits перевірено; повний golden/stride acceptance ще відкритий |
 | 3 | Compositor: damage tracking + visible-region clipping для перекриття вікон | HOST PASS: 25 Pascal assertions + 550 deterministic Python scenarios; [CI run](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48880977969) |
 
-| 4 | View tree та event routing: hit-test, bubbling, pointer capture, focus, drag | HOST CORE PASS: 30 Pascal assertions + 7 Python suites; event-loop/window-drag binding ще не інтегрований |
+| 4 | View tree та event routing: hit-test, bubbling, pointer capture, focus, drag | HOST PASS: View 30/30 + drag 18/18 Pascal; event-loop/LCL/UEFI інтеграція відкрита |
 | 5 | Menu context: глобальний рядок меню, власник активного документа, command IDs | середній |
 | 6 | Інтеграція Handle heap із runtime після pin/unpin та compaction tests | високий |
 
@@ -89,7 +90,9 @@ Pointer capture зберігає адресата pointer move/up/cancel поз�
 
 `viewtree_ref.py` — незалежна геометрична модель через піксельні множини й координатний oracle; вона звірила 20,051 точки у випадкових nested layouts. `viewtree_test.pas` пройшов 30/30 assertions на FPC 3.3.1; Python — 7/7 suites. [Hosted proof](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48883187703).
 
-Межі цього slice: один pointer (без multi-touch IDs), один root на вікно, без повного event loop, hover/click synthesis або accessibility tree. Pointer capture дає основу для drag gestures, а `uwindows` уже має окремий drag/damage API; пряме з'єднання handler → window manager та end-to-end move-and-recompose test ще не зроблені. LCL/UEFI backend не входить у host proof.
+Window drag інтегровано через `uviewdrag.pas`: явно зареєстрований title-bar handle починає `uwindows` drag, pointer capture зберігає ціль поза старою рамкою, кожний move передає нову рамку в менеджер вікон, а його damage споживає compositor. `pointer-up` завершує drag; `pointer-cancel` повертає початкову рамку і також залишає damage для redraw. Pascal `viewdrag_test.pas` проходить 18/18 assertions; незалежний `viewdrag_ref.py` — 4/4 тести, де incremental redraw порівнюється з full-scene oracle. [Hosted proof](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48884382139).
+
+Межі цього slice: один pointer (без multi-touch IDs), один root на вікно, без повного event loop, hover/click synthesis або accessibility tree. LCL/UEFI backend не входить у host proof.
 ## Межа SENS
 
 SENS лишається власником семантики. GUI не вводить нових мовних законів і не обходить authority sens/cml. Lisp/SENS політика не отримує raw framebuffer address або raw heap offset — тільки явні обмежені capabilities/handles. Будь-які surface names та проєкції мають пройти канонічну перевірку SENS Contract 12.0; приклади імен у прототипах не є ратифікованим API.
