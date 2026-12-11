@@ -4,14 +4,14 @@
 
 ## Публічні модулі
 
-- src/uheap.pas — купа рухомих блоків. Клієнт зберігає цілий handle; Compact змінює фізичний зсув блока в master table, а не значення handle.
+- src/uheap.pas — купа рухомих блоків із generation-tagged handles. Клієнт зберігає повний handle (18-бітний slot + 11-бітне generation); Compact змінює фізичний зсув блока в master table, а не значення handle. Покоління не обертається: вичерпаний slot retired, щоб не допустити ABA-повторного використання старого ID.
 - src/ulisp_core.pas — TLisp, теговане TCell, інтернування символів, cons, lexical frames, closure, Eval/Apply, арифметичні примітиви та непрозорі HandleBuf.
 - tests/fpc/test_ulisp_core.pas — Free Pascal тести, зокрема збереження cons, closure, середовища та буфера після ущільнення.
 - docs/reference/ulisp_core_ref.py — незалежна Python поведінкова модель для основного обчислювального зрізу.
 
 ## Представлення слова
 
-TCell — приватне 32-бітне машинне слово: три молодші біти задають тег, верхні 29 бітів — payload. Ціле є знаковим 29-бітним immediate. Symbol payload — індекс таблиці інтернованих імен. Для Cons, Closure, Environment і HandleBuf payload — цілий handle THeap, а не адреса. Записи в купі містять інші TCell значення; тому ущільнення не переписує зовнішні посилання.
+TCell — приватне 32-бітне машинне слово: три молодші біти задають тег, верхні 29 бітів — payload. Ціле є знаковим 29-бітним immediate. Symbol payload — індекс таблиці інтернованих імен. Для Cons, Closure, Environment і HandleBuf payload — цілий непрозорий handle THeap, а не адреса. У handle 18 біт кодують slot і 11 біт — generation; generation не обертається, а slot після фінального generation остаточно retired. Це не дає старій копії TCell знову послатися на інший об'єкт після Release і повторного Alloc. Compact змінює тільки offset у master table, не повний handle. Записи в купі містять інші TCell значення; тому ущільнення не переписує зовнішні посилання.
 
 HandleBufRead повертає копію байтів, HandleBufWrite приймає діапазон байтів. Жоден метод не повертає адресу блока чи Pascal pointer. ReleaseHandleBuf дозволений лише за ексклюзивного володіння: усі копії відповідного TCell перед звільненням мають бути відкинуті.
 
