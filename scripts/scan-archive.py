@@ -1235,6 +1235,60 @@ def scanner_self_test_coverage(source_text):
                     self.visit(item.optional_vars)
             return self._visit_block(node.body)
 
+        def _visit_comprehension_walrus_bindings(self, node):
+            class WalrusTargets(ast.NodeVisitor):
+                def __init__(self, verifier_names, shadowed):
+                    self.verifier_names = verifier_names
+                    self.shadowed = shadowed
+
+                def visit_NamedExpr(self, expression):
+                    if (
+                        isinstance(expression.target, ast.Name)
+                        and expression.target.id in self.verifier_names
+                    ):
+                        self.shadowed.add(expression.target.id)
+                    self.visit(expression.value)
+
+                def visit_Lambda(self, expression):
+                    # Lambda bodies and local bindings belong to a deferred scope.
+                    for default in list(expression.args.defaults) + [
+                        value for value in expression.args.kw_defaults
+                        if value is not None
+                    ]:
+                        self.visit(default)
+
+                def visit_FunctionDef(self, expression):
+                    return
+
+                def visit_AsyncFunctionDef(self, expression):
+                    return
+
+            visitor = WalrusTargets(self.verifier_names, self.shadowed)
+            roots = []
+            if isinstance(node, ast.DictComp):
+                roots.extend([node.key, node.value])
+            else:
+                roots.append(node.elt)
+            for generator in node.generators:
+                roots.append(generator.iter)
+                roots.extend(generator.ifs)
+            for expression in roots:
+                visitor.visit(expression)
+
+        def visit_ListComp(self, node):
+            # A comprehension may be empty; its body is not proof of invocation.
+            self._visit_comprehension_walrus_bindings(node)
+
+        def visit_SetComp(self, node):
+            self._visit_comprehension_walrus_bindings(node)
+
+        def visit_DictComp(self, node):
+            self._visit_comprehension_walrus_bindings(node)
+
+        def visit_GeneratorExp(self, node):
+            # Generator bodies are deferred until iteration and may never run.
+            self._visit_comprehension_walrus_bindings(node)
+
         def visit_MatchAs(self, node):
             if node.name in self.verifier_names:
                 self.shadowed.add(node.name)
