@@ -169,6 +169,9 @@ class RaplEnergyTests(unittest.TestCase):
         self.assertNotIn("\t0\t", text.splitlines()[1])
 
 
-print("P2-RAPL-FIXTURES: PASS (8 cases)")
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(RaplEnergyTests)
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    if not result.wasSuccessful():
+        raise SystemExit(1)
+    print("P2-RAPL-FIXTURES: PASS (8 cases)")
