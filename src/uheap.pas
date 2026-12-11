@@ -211,8 +211,9 @@ begin
     raise EInvalidHandle.CreateFmt('недійсний handle: %d', [AHandle]);
   slot := SlotOf(AHandle);
   generation := GenerationOf(AHandle);
-  if (slot <= 0) or (slot > High(FMaster)) or (generation = 0) or
-     FMaster[slot].Retired or (not FMaster[slot].Used) or
+  if (slot <= 0) or (slot > High(FMaster)) or (generation = 0) then
+    raise EInvalidHandle.CreateFmt('недійсний або застарілий handle: %d', [AHandle]);
+  if FMaster[slot].Retired or (not FMaster[slot].Used) or
      (FMaster[slot].Generation <> generation) then
     raise EInvalidHandle.CreateFmt('недійсний або застарілий handle: %d', [AHandle]);
   for i := 0 to High(FBlocks) do
@@ -233,8 +234,10 @@ begin
   begin
     slot := FFreeHandles[High(FFreeHandles)];
     SetLength(FFreeHandles, Length(FFreeHandles) - 1);
-    if (slot <= 0) or (slot > High(FMaster)) or FMaster[slot].Used or
-       FMaster[slot].Retired or (FMaster[slot].Generation = 0) or
+    if (slot <= 0) or (slot > High(FMaster)) then
+      raise EHeapError.Create('пошкоджений список вільних heap slot-ів');
+    if FMaster[slot].Used or FMaster[slot].Retired or
+       (FMaster[slot].Generation = 0) or
        (FMaster[slot].Generation > HEAP_HANDLE_MAX_GENERATION) then
       raise EHeapError.Create('пошкоджений список вільних heap slot-ів');
   end
@@ -357,7 +360,7 @@ end;
 
 function THeap.Compact: TMoves;
 var
-  i, j, dest, n: Integer;
+  i, j, dest, n, slot: Integer;
   tmp: array of Byte;
   nb: array of TBlock;
 begin
@@ -385,8 +388,14 @@ begin
         FMem[dest + j] := tmp[j];
       FBlocks[i].Offset := dest;
     end;
-    { Master table is indexed by slot; keep the full opaque handle in block metadata. }
-    FMaster[SlotOf(FBlocks[i].Handle)].Offset := dest;
+    { The block carries the complete ID; the master table is slot-indexed. }
+    slot := SlotOf(FBlocks[i].Handle);
+    if (slot <= 0) or (slot > High(FMaster)) then
+      raise EHeapError.Create('блок має handle поза master table');
+    if (not FMaster[slot].Used) or FMaster[slot].Retired or
+       (FMaster[slot].Generation <> GenerationOf(FBlocks[i].Handle)) then
+      raise EHeapError.Create('блок має застарілий generation під час Compact');
+    FMaster[slot].Offset := dest;
     Inc(dest, FBlocks[i].Len);
     Inc(n);
   end;
@@ -520,6 +529,9 @@ begin
       raise EHeapError.CreateFmt('інваріант: завелике generation у slot %d', [i]);
     if FMaster[i].Retired and FMaster[i].Used then
       raise EHeapError.CreateFmt('інваріант: retired slot %d ще використовується', [i]);
+    if FMaster[i].Retired and
+       (FMaster[i].Generation <> HEAP_HANDLE_MAX_GENERATION) then
+      raise EHeapError.CreateFmt('інваріант: retired slot %d має не фінальне generation', [i]);
     if FMaster[i].Used then
     begin
       if FMaster[i].Generation = 0 then
@@ -538,8 +550,9 @@ begin
     if not FBlocks[i].Free then
     begin
       slot := SlotOf(FBlocks[i].Handle);
-      if (slot <= 0) or (slot > High(FMaster)) or
-         (not FMaster[slot].Used) or FMaster[slot].Retired or
+      if (slot <= 0) or (slot > High(FMaster)) then
+        raise EHeapError.CreateFmt('інваріант: блок %d має handle поза master table', [i]);
+      if (not FMaster[slot].Used) or FMaster[slot].Retired or
          (FMaster[slot].Generation <> GenerationOf(FBlocks[i].Handle)) then
         raise EHeapError.CreateFmt('інваріант: блок %d має застарілий handle', [i]);
     end;
