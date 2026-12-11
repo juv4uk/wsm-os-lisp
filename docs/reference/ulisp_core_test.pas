@@ -156,6 +156,11 @@ begin
   WriteLn('--- цілісність після ущільнення купи ---');
   machine := TLispMachine.Create(16384);
   try
+    { Тимчасовий блок створюємо ПЕРЕД списком: тоді після його звільнення
+      дірка буде внизу купи, і ущільнення справді зсуне список. Якби дірка
+      була в кінці, зсувати було б нічого — і тест нічого не доводив би. }
+    temp := machine.MakeCons(machine.MakeInt(1), machine.MakeInt(2));
+
     list := machine.Run('(list 10 20 30 40 50)');
     count := machine.ListLength(list);
     Check(count = 5, 'список має 5 елементів');
@@ -177,8 +182,7 @@ begin
     end;
     Check(i = count, 'усі 5 комірок прочитано');
 
-    { Тимчасовий блок унизу купи, потім звільняємо — дірка перед списком. }
-    temp := machine.MakeCons(machine.MakeInt(1), machine.MakeInt(2));
+    { Звільняємо тимчасовий блок — тепер дірка внизу, перед списком. }
     machine.Heap.Release(temp.Bits);
 
     movedCount := Length(machine.Heap.Compact);
