@@ -88,6 +88,7 @@ jobs:
           python3 docs/reference/framebuffer_ref.py
           python3 docs/reference/compositor_ref.py
           python3 docs/reference/viewtree_ref.py | tee "$RUNNER_TEMP/viewtree_ref.log"
+          python3 docs/reference/viewdrag_ref.py | tee "$RUNNER_TEMP/viewdrag_ref.log"
           python3 docs/reference/ulisp_core_ref.py | tee "$RUNNER_TEMP/ulisp_core_ref.log"
           python3 docs/reference/artifact_envelope_ref.py | tee "$RUNNER_TEMP/artifact_envelope_ref.log"
 
@@ -97,7 +98,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test windows_test framebuffer_test compositor_test viewtree_test artifact_test; do
+          for test in region_test menubar_test heap_test windows_test framebuffer_test compositor_test viewtree_test viewdrag_test artifact_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
               -FE"$OUT" -FU"$OUT" -Fudocs/reference \
@@ -131,4 +132,6 @@ jobs:
             ${{ runner.temp }}/artifact_test.log
             ${{ runner.temp }}/viewtree_ref.log
             ${{ runner.temp }}/viewtree_test.log
+            ${{ runner.temp }}/viewdrag_ref.log
+            ${{ runner.temp }}/viewdrag_test.log
           if-no-files-found: warn
