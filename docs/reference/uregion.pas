@@ -200,7 +200,7 @@ begin
 end;
 
 function ZRiadkiv(const Riadky: array of LongInt;
-  const Danі: array of TIntervalArray): TRehion;
+  const Dani: array of TIntervalArray): TRehion;
 var
   I: LongInt;
 begin
@@ -209,7 +209,7 @@ begin
   begin
     Result.Smuhy[I].Y1 := Riadky[I];
     Result.Smuhy[I].Y2 := Riadky[I] + 1;
-    Result.Smuhy[I].Intervaly := Normalizuvaty(Danі[I]);
+    Result.Smuhy[I].Intervaly := Normalizuvaty(Dani[I]);
   end;
   Result := Skleity(Result);
 end;
@@ -300,47 +300,47 @@ end;
 function RehionObiednannia(const A, B: TRehion): TRehion;
 var
   Riadky: array of LongInt;
-  Danі: array of TIntervalArray;
+  Dani: array of TIntervalArray;
   Left, Right: TIntervalArray;
   I, J, K: LongInt;
 begin
   Riadky := ZibratyRiadky(A, B);
-  SetLength(Danі, Length(Riadky));
+  SetLength(Dani, Length(Riadky));
   for I := 0 to High(Riadky) do
   begin
     Left := RiadokOb(A, Riadky[I]);
     Right := RiadokOb(B, Riadky[I]);
-    SetLength(Danі[I], Length(Left) + Length(Right));
+    SetLength(Dani[I], Length(Left) + Length(Right));
     K := 0;
     for J := 0 to High(Left) do
     begin
-      Danі[I][K] := Left[J];
+      Dani[I][K] := Left[J];
       Inc(K);
     end;
     for J := 0 to High(Right) do
     begin
-      Danі[I][K] := Right[J];
+      Dani[I][K] := Right[J];
       Inc(K);
     end;
   end;
-  Result := ZRiadkiv(Riadky, Danі);
+  Result := ZRiadkiv(Riadky, Dani);
 end;
 
 function RehionPeretyn(const A, B: TRehion): TRehion;
 var
   Riadky: array of LongInt;
-  Danі: array of TIntervalArray;
+  Dani: array of TIntervalArray;
   Left, Right: TIntervalArray;
   I, P, Q, K: LongInt;
   S1, S2: LongInt;
 begin
   Riadky := ZibratyRiadky(A, B);
-  SetLength(Danі, Length(Riadky));
+  SetLength(Dani, Length(Riadky));
   for I := 0 to High(Riadky) do
   begin
     Left := RiadokOb(A, Riadky[I]);
     Right := RiadokOb(B, Riadky[I]);
-    SetLength(Danі[I], 0);
+    SetLength(Dani[I], 0);
     P := 0;
     Q := 0;
     K := 0;
@@ -354,9 +354,9 @@ begin
         S2 := Right[Q].X2;
       if S1 < S2 then
       begin
-        SetLength(Danі[I], K + 1);
-        Danі[I][K].X1 := S1;
-        Danі[I][K].X2 := S2;
+        SetLength(Dani[I], K + 1);
+        Dani[I][K].X1 := S1;
+        Dani[I][K].X2 := S2;
         Inc(K);
       end;
       if Left[P].X2 < Right[Q].X2 then
@@ -365,25 +365,25 @@ begin
         Inc(Q);
     end;
   end;
-  Result := ZRiadkiv(Riadky, Danі);
+  Result := ZRiadkiv(Riadky, Dani);
 end;
 
 function RehionRiznytsia(const A, B: TRehion): TRehion;
 var
   Riadky: array of LongInt;
-  Danі: array of TIntervalArray;
+  Dani: array of TIntervalArray;
   Left, Right, Pieces: TIntervalArray;
   I, J, K, M, P: LongInt;
   S1, S2: LongInt;
   Cut: Boolean;
 begin
   Riadky := ZibratyRiadky(A, B);
-  SetLength(Danі, Length(Riadky));
+  SetLength(Dani, Length(Riadky));
   for I := 0 to High(Riadky) do
   begin
     Left := RiadokOb(A, Riadky[I]);
     Right := RiadokOb(B, Riadky[I]);
-    SetLength(Danі[I], 0);
+    SetLength(Dani[I], 0);
     K := 0;
     for J := 0 to High(Left) do
     begin
@@ -391,7 +391,7 @@ begin
       Pieces[0] := Left[J];
       for M := 0 to High(Right) do
       begin
-        SetLength(Danі[I], K);   { тимчасово, щоб мати буфер }
+        SetLength(Dani[I], K);   { тимчасово, щоб мати буфер }
         SetLength(Pieces, Length(Pieces));
         P := 0;
         while P <= High(Pieces) do
@@ -433,13 +433,13 @@ begin
       end;
       for M := 0 to High(Pieces) do
       begin
-        SetLength(Danі[I], K + 1);
-        Danі[I][K] := Pieces[M];
+        SetLength(Dani[I], K + 1);
+        Dani[I][K] := Pieces[M];
         Inc(K);
       end;
     end;
   end;
-  Result := ZRiadkiv(Riadky, Danі);
+  Result := ZRiadkiv(Riadky, Dani);
 end;
 
 function RehionZsunuty(const R: TRehion; DX, DY: LongInt): TRehion;
