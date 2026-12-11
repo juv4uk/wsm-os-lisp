@@ -335,7 +335,7 @@ function NodeClip(const Tree: TViewTree; const Windows: TMenedzherVikon;
 var
   I, P: LongInt;
   ParentClip, ParentAbsolute, WindowClip: TRect;
-  ParentEnabled, OwnEnabled: Boolean;
+  ParentEnabled, OwnEnabled, WindowVisible: Boolean;
   WindowBounds: TRect;
   AbsRect: TRect;
 begin
@@ -348,7 +348,9 @@ begin
   IsEnabled := OwnEnabled;
   WindowId := Tree.Nodes[I].WindowId;
 
-  if not ViknoRamka(Windows, WindowId, WindowBounds) then Exit(False);
+  if not ViknoRamka(Windows, WindowId, WindowBounds) or
+     not ViknoVydyme(Windows, WindowId, WindowVisible) or
+     not WindowVisible then Exit(False);
   if Tree.Nodes[I].ParentId < 0 then
   begin
     if not AddCoord(WindowBounds.X1, Tree.Nodes[I].Bounds.X1, AbsRect.X1) or
@@ -487,18 +489,41 @@ begin
   end;
 end;
 
+function NodeIsActive(const Tree: TViewTree;
+  const Windows: TMenedzherVikon; Id: TViewId): Boolean;
+var
+  I, WindowId: LongInt;
+  Clip: TRect;
+  Enabled: Boolean;
+  VisibleClip: TRehion;
+begin
+  I := ViewIndex(Tree, Id);
+  if I < 0 then Exit(False);
+  if not NodeClip(Tree, Windows, Id, Clip, WindowId, Enabled) then Exit(False);
+  if not Enabled or (Clip.X1 >= Clip.X2) or (Clip.Y1 >= Clip.Y2) then
+    Exit(False);
+  VisibleClip := RehionPeretyn(VydymaOblast(Windows, WindowId),
+    RehionPriamokutnyk(Clip.X1, Clip.Y1, Clip.X2, Clip.Y2));
+  Result := not RehionPorozhniiE(VisibleClip);
+end;
+
 function IsFocusableAndActive(const Tree: TViewTree;
   const Windows: TMenedzherVikon; Id: TViewId): Boolean;
 var
   I, WindowId: LongInt;
   Clip: TRect;
   Enabled: Boolean;
+  VisibleClip: TRehion;
 begin
   I := ViewIndex(Tree, Id);
   if I < 0 then Exit(False);
   if not Tree.Nodes[I].Focusable then Exit(False);
   if not NodeClip(Tree, Windows, Id, Clip, WindowId, Enabled) then Exit(False);
-  Result := Enabled and (Clip.X1 < Clip.X2) and (Clip.Y1 < Clip.Y2);
+  if not Enabled or (Clip.X1 >= Clip.X2) or (Clip.Y1 >= Clip.Y2) then
+    Exit(False);
+  VisibleClip := RehionPeretyn(VydymaOblast(Windows, WindowId),
+    RehionPriamokutnyk(Clip.X1, Clip.Y1, Clip.X2, Clip.Y2));
+  Result := not RehionPorozhniiE(VisibleClip);
 end;
 
 function ViewSetFocus(var Tree: TViewTree; Id: TViewId): Boolean;
@@ -562,7 +587,8 @@ begin
   if (Tree.CapturedView >= 0) then
   begin
     I := ViewIndex(Tree, Tree.CapturedView);
-    if (I < 0) or (not Tree.Nodes[I].Visible) or (not Tree.Nodes[I].Enabled) then
+    if (I < 0) or
+       (not NodeIsActive(Tree, Windows, Tree.CapturedView)) then
       Tree.CapturedView := -1;
   end;
 
