@@ -45,6 +45,7 @@ permissions:
 
 jobs:
 # Agent gate inventory: keep these literal script paths visible to check-policy-enforcement.py.
+# Re-run the complete A1-A15 matrix after every task-ledger evidence update; this workflow never uses concurrency cancellation.
 # scripts/check-A1.sh
 # scripts/check-A2.sh
 # scripts/check-A3.sh
