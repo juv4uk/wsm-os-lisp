@@ -980,7 +980,7 @@ class _MainVerifyCallVisitor(ast.NodeVisitor):
 
 
 def scanner_self_test_coverage(source_text):
-    """Return top-level verify_* helpers absent from main's reachable syntax."""
+    """Return verify_* functions whose original top-level bindings are called by main()."""
     try:
         module = ast.parse(source_text)
     except SyntaxError as exc:
@@ -988,43 +988,132 @@ def scanner_self_test_coverage(source_text):
             f"cannot parse scanner source for self-test coverage: {exc}"
         ) from exc
 
-    functions = [
-        node for node in module.body
+    defined = {
+        node.name
+        for node in module.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name.startswith("verify_")
+    }
+    mains = [
+        node
+        for node in module.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == "main"
     ]
-    verify_functions = [
-        node for node in functions if node.name.startswith("verify_")
-    ]
-    if any(isinstance(node, ast.AsyncFunctionDef) for node in verify_functions):
-        raise ScanError("async verify_* self-tests are unsupported")
-    defined = {node.name for node in verify_functions}
-
-    mains = [node for node in functions if node.name == "main"]
     if len(mains) != 1:
         raise ScanError(
             f"expected exactly one top-level main(); found {len(mains)}"
         )
-    if isinstance(mains[0], ast.AsyncFunctionDef):
-        raise ScanError("async main() is unsupported by the self-test wiring checker")
-    if not defined:
-        raise ScanError("no top-level verify_* self-test functions were found")
 
-    visitor = _MainVerifyCallVisitor()
-    for statement in mains[0].body:
-        # Direct statements after a top-level return/raise are unreachable.
-        if isinstance(statement, (ast.Return, ast.Raise)):
-            break
-        visitor.visit(statement)
+    class ExecutedMainBindings(ast.NodeVisitor):
+        def __init__(self, main_node, verifier_names):
+            self.main_node = main_node
+            self.verifier_names = verifier_names
+            self.called = set()
+            self.shadowed = set()
 
-    calls = visitor.calls
-    undefined = sorted(calls - defined)
-    if undefined:
-        raise ScanError(
-            "main() invokes undefined verify_* function(s): "
-            + ", ".join(undefined)
-        )
-    return sorted(defined), sorted(defined - calls)
+        def visit_FunctionDef(self, node):
+            if node is self.main_node:
+                for argument in (
+                    list(node.args.posonlyargs)
+                    + list(node.args.args)
+                    + list(node.args.kwonlyargs)
+                ):
+                    if argument.arg in self.verifier_names:
+                        self.shadowed.add(argument.arg)
+                for statement in node.body:
+                    self.visit(statement)
+                return
 
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+            # Defaults, annotations and decorators execute when the nested
+            # definition is evaluated; the nested function body does not.
+            body_ids = {id(statement) for statement in node.body}
+            for child in ast.iter_child_nodes(node):
+                if id(child) not in body_ids:
+                    self.visit(child)
+
+        def visit_AsyncFunctionDef(self, node):
+            if node is self.main_node:
+                for argument in (
+                    list(node.args.posonlyargs)
+                    + list(node.args.args)
+                    + list(node.args.kwonlyargs)
+                ):
+                    if argument.arg in self.verifier_names:
+                        self.shadowed.add(argument.arg)
+                for statement in node.body:
+                    self.visit(statement)
+                return
+
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+            body_ids = {id(statement) for statement in node.body}
+            for child in ast.iter_child_nodes(node):
+                if id(child) not in body_ids:
+                    self.visit(child)
+
+        def visit_Lambda(self, node):
+            body_id = id(node.body)
+            for child in ast.iter_child_nodes(node):
+                if id(child) != body_id:
+                    self.visit(child)
+
+        def visit_ClassDef(self, node):
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+            # Class-body execution is a separate namespace. Do not infer
+            # module-level main() self-test calls from class members.
+            for decorator in node.decorator_list:
+                self.visit(decorator)
+            for base in node.bases:
+                self.visit(base)
+            for keyword in node.keywords:
+                self.visit(keyword)
+
+        def visit_Name(self, node):
+            if (
+                isinstance(node.ctx, (ast.Store, ast.Del))
+                and node.id in self.verifier_names
+            ):
+                self.shadowed.add(node.id)
+
+        def visit_Import(self, node):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".", 1)[0]
+                if bound in self.verifier_names:
+                    self.shadowed.add(bound)
+
+        def visit_ImportFrom(self, node):
+            for alias in node.names:
+                bound = alias.asname or alias.name
+                if bound in self.verifier_names:
+                    self.shadowed.add(bound)
+
+        def visit_ExceptHandler(self, node):
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+            if node.type is not None:
+                self.visit(node.type)
+            for statement in node.body:
+                self.visit(statement)
+
+        def visit_Global(self, node):
+            self.shadowed.update(set(node.names) & self.verifier_names)
+
+        def visit_Nonlocal(self, node):
+            self.shadowed.update(set(node.names) & self.verifier_names)
+
+        def visit_Call(self, node):
+            if isinstance(node.func, ast.Name):
+                self.called.add(node.func.id)
+            self.generic_visit(node)
+
+    visitor = ExecutedMainBindings(mains[0], defined)
+    visitor.visit(mains[0])
+    executed = visitor.called - visitor.shadowed
+    return sorted(defined), sorted(defined - executed)
 
 def check_main_self_test_coverage():
     """Fail closed if any scanner verify_* function is not run by main()."""
