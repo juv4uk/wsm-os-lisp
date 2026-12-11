@@ -1183,16 +1183,22 @@ def scanner_self_test_coverage(source_text):
         def visit_For(self, node):
             self.visit(node.iter)
             nonempty = self._known_nonempty_iterable(node.iter)
-            if nonempty is True:
-                return self._visit_block(node.body)
             if nonempty is False:
                 return self._visit_block(node.orelse)
+            # A nonempty or unknown iterable may assign the loop target.
+            # Visit the target before considering a body call as evidence.
+            self.visit(node.target)
+            if nonempty is True:
+                return self._visit_block(node.body)
             self._visit_binding_only(node.body)
             self._visit_binding_only(node.orelse)
             return False
 
         def visit_AsyncFor(self, node):
             self.visit(node.iter)
+            # Async iteration may bind its target, but cardinality is not
+            # statically proven; the body is binding-only and never evidence.
+            self.visit(node.target)
             self._visit_binding_only(node.body)
             self._visit_binding_only(node.orelse)
             return False
