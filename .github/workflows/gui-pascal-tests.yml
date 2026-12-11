@@ -11,12 +11,18 @@ on:
       - "docs/reference/*.pas"
       - "docs/reference/*_ref.py"
       - "docs/GUI-*.md"
+      - "docs/GOP-SURFACE.md"
+      - "src/wsm.gop_surface.pas"
+      - "scripts/test-gop-surface.pas"
       - ".github/workflows/gui-pascal-tests.yml"
   pull_request:
     paths:
       - "docs/reference/*.pas"
       - "docs/reference/*_ref.py"
       - "docs/GUI-*.md"
+      - "docs/GOP-SURFACE.md"
+      - "src/wsm.gop_surface.pas"
+      - "scripts/test-gop-surface.pas"
       - ".github/workflows/gui-pascal-tests.yml"
   workflow_dispatch:
 
@@ -82,6 +88,10 @@ jobs:
               "docs/reference/$test.pas"
             "$OUT/$test" | tee "$RUNNER_TEMP/$test.log"
           done
+          echo "=== gop surface ==="
+          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fu src \
+            scripts/test-gop-surface.pas
+          "$OUT/test-gop-surface" | tee "$RUNNER_TEMP/gop-surface-test.log"
 
       - name: Upload GUI test logs
         if: always()
@@ -93,4 +103,5 @@ jobs:
             ${{ runner.temp }}/menubar_test.log
             ${{ runner.temp }}/heap_test.log
             ${{ runner.temp }}/windows_test.log
+            ${{ runner.temp }}/gop-surface-test.log
           if-no-files-found: warn
