@@ -73,8 +73,9 @@ function ViknoDodaty(var M: TMenedzherVikon; Id, X1, Y1, X2, Y2: LongInt): Boole
   відкрилася. Невідомий Id — False. }
 function ViknoZniaty(var M: TMenedzherVikon; Id: LongInt): Boolean;
 
-{ Гарантує: вікно пересунуто; УСІ постраждалі вікна (і саме вікно, і ті, що
-  під ним) отримали в Brudnyi стару й нову позицію. ZOrder не змінюється.
+{ Гарантує: вікно пересунуто; постраждалі нижні вікна отримали зміну
+  видимості, а саме рухоме вікно — усю нову видиму область (бо його локальний
+  вміст тепер відображається в інших екранних координатах). ZOrder не змінюється.
   Той самий прямокутник — no-op (True). Невідомий Id — False. }
 function ViknoPerehnuty(var M: TMenedzherVikon; Id, X1, Y1, X2, Y2: LongInt): Boolean;
 
@@ -332,6 +333,11 @@ begin
   M.Vikna[I].Ramka.X2 := X2;
   M.Vikna[I].Ramka.Y2 := Y2;
   NanesityPoshkodzhennia(M, Pered);
+  { У рухомого вікна переписався mapping локальних пікселів на екран.
+    Навіть перетин старої й нової видимих областей має новий вміст, тому
+    повністю позначаємо нову видиму частину самого рухомого вікна. }
+  M.Vikna[I].Brudnyi := RehionObiednannia(
+    M.Vikna[I].Brudnyi, VydymaOblast(M, Id));
   Result := True;
 end;
 
