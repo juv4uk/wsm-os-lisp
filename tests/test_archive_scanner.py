@@ -53,7 +53,7 @@ class ArchiveScannerMarkerTests(unittest.TestCase):
             "XXX: hidden in an HTML comment\n"
             "-->\n"
         )
-        self.assertEqual(markers("docs/example.md", source), [("TODO", 1), ("FIXME", 2), ("HACK", 3)])
+        self.assertEqual(markers("docs/example.md", source), [("TODO", 1), ("FIXME", 2), ("HACK", 3), ("XXX", 7)])
 
     def test_plain_metadata_and_scanner_regex_do_not_create_findings(self):
         task_metadata = '(user-journey . ("TODO/FIXME comment markers" "ordinary prose"))\n'
