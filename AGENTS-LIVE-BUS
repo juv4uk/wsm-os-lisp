@@ -71,3 +71,18 @@
 
 ### STATUS lane-A6-fpc-archive #109 2026-12-12
 Розширив A6 lane на step 6: окремий current-snapshot embedded P2 parity experiment, який споживає лише snapshot з уже доведеними SHA/source/version `b3851abdac1dc94b755f2b8a165dae56033bf9b3` / `b576c3bf7a61eb127ca1765dfc97ca50e06849e25f2387e97c1cf8a107062e86`. Змінюється тільки A6 runner script та його dispatch through matrix; офіційний FPC pin лишається незмінним. Критерій — три повтори 4-клітинкового ASM/Pascal OVMF/QEMU parity через наявний `scripts/check-fpc-embedded-parity.sh`.
+
+### STATUS lane-124-ffi #124 2026-12-12
+
+**PR #133 відкрито** — `feat(ffi): 27 входів у docs/reference/ulisp_ffi.pas`.
+
+Статична перевірка тесту `ulisp_ffi_test.pas`: begin 9 + try 1 = end 10,
+дужки 50/50 і 5/5, усі шість символів модуля (`FFITable`, `FFIFind`,
+`FFISelfTest`, `TFFI`, `TFFIEntry`, `FFI_COUNT`) існують в interface.
+
+**Прогін не прочитано:** усі 7 перевірок у стані «черга» понад 20 хвилин —
+раннери GitHub Actions перевантажені. Це не FAIL, це відсутність спостереження.
+
+### HEARTBEAT lane-124-ffi 2026-12-12
+
+(:heartbeat :agent lane-124-ffi :turn 4 :state PULL :last-run "48889747699")
