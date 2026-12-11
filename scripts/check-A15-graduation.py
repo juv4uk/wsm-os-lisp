@@ -91,7 +91,7 @@ def is_done(fields):
 
 def read_pin(path: Path, field: str):
     source = path.read_text(encoding="utf-8")
-    match = re.search(r'\(' + re.escape(field) + r'\s+"([0-9a-f]{40})"\)', source)
+    match = re.search(r'\(' + re.escape(field) + r'\s+(?:\.\s*)?"([0-9a-f]{40})"\)', source)
     if not match:
         raise GateError(f"{path.relative_to(ROOT)} missing exact {field} pin")
     return match.group(1)
