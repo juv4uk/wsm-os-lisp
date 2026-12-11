@@ -1,0 +1,70 @@
+# Базовий прогін усіх наявних gate-скриптів на hosted runner.
+#
+# Навіщо: локально частину скриптів запустити неможливо (потрібні FPC,
+# cargo, QEMU/OVMF). Цей job дає єдиний машинозчитуваний baseline:
+# для кожного scripts/check-* — PASS / FAIL / ERROR і код виходу.
+#
+# Один job, один артефакт, один рядок RESULT у лозі.
+name: Gate baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run every check script
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          OUT="evidence/gate-baseline.txt"
+          : > "$OUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$OUT"
+          pass=0; fail=0; error=0
+          for f in $(ls scripts/check-* 2>/dev/null | sort); do
+            case "$f" in
+              *.py) runner="python3" ;;
+              *.sh) runner="bash" ;;
+              *) echo "SKIP  $f (unknown type)" >> "$OUT"; continue ;;
+            esac
+            log="$RUNNER_TEMP/g.log"
+            timeout 180 "$runner" "$f" >"$log" 2>&1
+            rc=$?
+            if [ $rc -eq 0 ]; then
+              st="PASS"; pass=$((pass+1))
+            elif [ $rc -eq 124 ]; then
+              st="ERROR"; error=$((error+1))
+            else
+              # Ненульовий вихід = змістовий FAIL, а не збій інфраструктури,
+              # якщо скрипт устиг щось надрукувати.
+              if [ -s "$log" ]; then st="FAIL"; fail=$((fail+1)); else st="ERROR"; error=$((error+1)); fi
+            fi
+            echo "$st  rc=$rc  $f" >> "$OUT"
+            echo "  last: $(tail -1 "$log" | cut -c1-160)" >> "$OUT"
+          done
+          echo "summary pass=$pass fail=$fail error=$error" >> "$OUT"
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >> "$OUT"
+          cat "$OUT"
+          if [ $fail -eq 0 ] && [ $error -eq 0 ]; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL pass=$pass fail=$fail error=$error"
+          fi
+
+      - name: Upload baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-baseline
+          path: evidence/gate-baseline.txt
