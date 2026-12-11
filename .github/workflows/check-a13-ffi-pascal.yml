@@ -1,0 +1,43 @@
+name: check-a13-ffi-pascal
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/check-a13-ffi-pascal.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FPC 3.3.1
+        run: |
+          set -euo pipefail
+          R="$RUNNER_TEMP/fpc"; mkdir -p "$R"
+          curl -sSfL --retry 3 "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-linux/fpc-3.3.1.x86_64-linux.tar.gz" -o "$RUNNER_TEMP/f.tgz"
+          tar -xzf "$RUNNER_TEMP/f.tgz" -C "$R"
+          "$R/bin/fpcmkcfg" -d "basepath=$R/lib/fpc/\$fpcversion" -d "sharepath=$R/share/fpc/\$fpcversion" -o "$HOME/.fpc.cfg"
+          echo "$R/bin" >> "$GITHUB_PATH"
+      - name: Compile and run FFI test
+        id: g
+        run: |
+          set +e
+          O="$RUNNER_TEMP/o"; mkdir -p "$O"
+          fpc -B -Mobjfpc -Sh -FE"$O" -FU"$O" -Fudocs/reference docs/reference/ulisp_ffi_test.pas > "$O/c.log" 2>&1
+          CRC=$?
+          if [ $CRC -ne 0 ]; then
+            tail -5 "$O/c.log"; echo "RESULT: FAIL compile rc=$CRC"
+            echo "result=FAIL" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          "$O/ulisp_ffi_test" > "$O/r.log" 2>&1; RRC=$?
+          tail -3 "$O/r.log"
+          DIG=$(sha256sum docs/reference/ulisp_ffi.pas | awk '{print $1}')
+          mkdir -p evidence; printf '%s\n' "$DIG  ulisp_ffi.pas" > evidence/a13-ffi-pascal.digest
+          echo "digest=$DIG" >> "$GITHUB_OUTPUT"
+          if [ $RRC -eq 0 ]; then echo "RESULT: PASS"; echo "result=PASS" >> "$GITHUB_OUTPUT"
+          else echo "RESULT: FAIL tests rc=$RRC"; echo "result=FAIL" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        with: {name: evidence-a13-pascal, path: evidence/a13-ffi-pascal.digest}
+      - run: echo "DIGEST=${{ steps.g.outputs.digest }} RESULT=${{ steps.g.outputs.result }}"
