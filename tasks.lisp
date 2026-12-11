@@ -713,5 +713,7 @@
    (:heartbeat :agent A8 :turn 24 :state RECORD :last-run "48888822413")
    (:heartbeat :agent A8 :turn 27 :state PLAN :last-run "48888822413")
    (:agent A8 :quest "Політика без зубів" :run "48885314531" :digest "a4f79f0c5b950a9bf078fd77372794967134879f5b2dfb5f21621dfd3f86368c" :gate PASS :xp 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :log-sha256 "1f34f0c7af278bf01a79036e849b9ae9b5983159b11ce114bf2dd7af681c40bc" :artifact-id 16572987831 :result "RESULT: PASS" :run-url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48885314531")
+   (:agent A15 :quest "WSM-OS-TWO-WITNESSES-GRADUATION-CHECK" :status :in-progress :workflow ".github/workflows/a15-two-witnesses.yml" :script "scripts/check-A15-graduation.py" :run "pending" :xp 0)
+   (:heartbeat :agent A15 :turn 1 :state DISPATCH :last-run "pending")
  ))
 )
