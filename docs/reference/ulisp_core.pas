@@ -1214,4 +1214,10 @@ begin
   Result := FHeap.UsedBytes;
 end;
 
+initialization
+  { Юніт сам ініціалізує себе при завантаженні. Інакше будь-який
+    виклик, що забув LispInit, отримує незв'язані примітиви й падає
+    на першому ж виразі — саме це сталося з lisp_core_test.pas. }
+  LispInit;
+
 end.
