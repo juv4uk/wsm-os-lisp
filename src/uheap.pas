@@ -17,6 +17,14 @@ interface
 uses
   SysUtils;
 
+const
+  { TCell has a 29-bit payload. Split it into stable slots and a
+    non-wrapping generation; exhausted slots are retired permanently. }
+  HEAP_HANDLE_SLOT_BITS = 18;
+  HEAP_HANDLE_SLOT_MASK = (1 shl HEAP_HANDLE_SLOT_BITS) - 1;
+  HEAP_HANDLE_MAX_SLOTS = HEAP_HANDLE_SLOT_MASK;
+  HEAP_HANDLE_MAX_GENERATION = (1 shl (29 - HEAP_HANDLE_SLOT_BITS)) - 1;
+
 type
   { Базова помилка купи. }
   EHeapError = class(Exception);
@@ -44,7 +52,9 @@ type
     Used   — False, якщо handle вільний і нікуди не вказує. }
   TMasterPointer = record
     Offset: Integer;
+    Generation: Word;
     Used: Boolean;
+    Retired: Boolean;
   end;
 
   { Одне переміщення блоку, яке зробив Compact. }
@@ -61,14 +71,18 @@ type
     FSize: Integer;
     FMem: array of Byte;
     FBlocks: array of TBlock;
-    FMaster: array of TMasterPointer;   { індекс = handle, [0] не використовується }
-    FFreeHandles: array of Integer;     { стек вільних індексів таблиці master pointers }
+    FMaster: array of TMasterPointer;   { індекс = slot; generation входить у handle }
+    FFreeHandles: array of Integer;     { стек повторно доступних slot-ів }
+
+    function SlotOf(AHandle: Integer): Integer;
+    function GenerationOf(AHandle: Integer): Word;
+    function EncodeHandle(ASlot: Integer; AGeneration: Word): Integer;
 
     { Індекс першої дірки, що вміщає ALen байтів, або -1. }
     function FirstFit(ALen: Integer): Integer;
     { Індекс блоку, що належить AHandle. Кидає EInvalidHandle. }
     function BlockOf(AHandle: Integer): Integer;
-    { Видати новий handle (перевикористати звільнений індекс, якщо є). }
+    { Видати generation-tagged handle; покоління ніколи не обертається. }
     function NewHandle: Integer;
     { Вставити блок у позицію AIndex, зсунувши решту вправо. }
     procedure InsertBlock(AIndex: Integer; const B: TBlock);
@@ -150,7 +164,9 @@ begin
   { індекс 0 зарезервований як "жодного handle" }
   SetLength(FMaster, 1);
   FMaster[0].Offset := 0;
+  FMaster[0].Generation := 0;
   FMaster[0].Used := False;
+  FMaster[0].Retired := True;
   SetLength(FFreeHandles, 0);
 end;
 
@@ -167,37 +183,73 @@ begin
     end;
 end;
 
+function THeap.SlotOf(AHandle: Integer): Integer;
+begin
+  Result := AHandle and HEAP_HANDLE_SLOT_MASK;
+end;
+
+function THeap.GenerationOf(AHandle: Integer): Word;
+begin
+  Result := Word(AHandle shr HEAP_HANDLE_SLOT_BITS);
+end;
+
+function THeap.EncodeHandle(ASlot: Integer; AGeneration: Word): Integer;
+begin
+  if (ASlot <= 0) or (ASlot > HEAP_HANDLE_MAX_SLOTS) or
+     (AGeneration = 0) or (AGeneration > HEAP_HANDLE_MAX_GENERATION) then
+    raise EHeapError.Create('пара slot/generation не кодується як Lisp handle');
+  Result := Integer((LongWord(AGeneration) shl HEAP_HANDLE_SLOT_BITS) or
+    LongWord(ASlot));
+end;
+
 function THeap.BlockOf(AHandle: Integer): Integer;
 var
-  i: Integer;
+  i, slot: Integer;
+  generation: Word;
 begin
-  if (AHandle <= 0) or (AHandle > High(FMaster)) or (not FMaster[AHandle].Used) then
+  if AHandle <= 0 then
     raise EInvalidHandle.CreateFmt('недійсний handle: %d', [AHandle]);
+  slot := SlotOf(AHandle);
+  generation := GenerationOf(AHandle);
+  if (slot <= 0) or (slot > High(FMaster)) or (generation = 0) or
+     FMaster[slot].Retired or (not FMaster[slot].Used) or
+     (FMaster[slot].Generation <> generation) then
+    raise EInvalidHandle.CreateFmt('недійсний або застарілий handle: %d', [AHandle]);
   for i := 0 to High(FBlocks) do
     if (not FBlocks[i].Free) and (FBlocks[i].Handle = AHandle) then
     begin
       Result := i;
       Exit;
     end;
-  { сюди потрапляємо лише при розсинхронізації таблиці й блоків }
   raise EInvalidHandle.CreateFmt('handle %d не має блоку (купа розсинхронізована)',
     [AHandle]);
 end;
 
 function THeap.NewHandle: Integer;
+var
+  slot: Integer;
 begin
   if Length(FFreeHandles) > 0 then
   begin
-    Result := FFreeHandles[High(FFreeHandles)];
+    slot := FFreeHandles[High(FFreeHandles)];
     SetLength(FFreeHandles, Length(FFreeHandles) - 1);
+    if (slot <= 0) or (slot > High(FMaster)) or FMaster[slot].Used or
+       FMaster[slot].Retired or (FMaster[slot].Generation = 0) or
+       (FMaster[slot].Generation > HEAP_HANDLE_MAX_GENERATION) then
+      raise EHeapError.Create('пошкоджений список вільних heap slot-ів');
   end
   else
   begin
-    Result := Length(FMaster);
-    SetLength(FMaster, Result + 1);
+    slot := Length(FMaster);
+    if slot > HEAP_HANDLE_MAX_SLOTS then
+      raise EHeapOverflow.Create('вичерпано простір унікальних Lisp handle slot-ів');
+    SetLength(FMaster, slot + 1);
+    FMaster[slot].Generation := 1;
+    FMaster[slot].Retired := False;
   end;
-  FMaster[Result].Offset := 0;
-  FMaster[Result].Used := False;
+  FMaster[slot].Offset := 0;
+  FMaster[slot].Used := False;
+  Result := EncodeHandle(slot, FMaster[slot].Generation);
 end;
 
 procedure THeap.InsertBlock(AIndex: Integer; const B: TBlock);
@@ -275,21 +327,31 @@ begin
   Result := NewHandle;
   FBlocks[idx].Free := False;
   FBlocks[idx].Handle := Result;
-  FMaster[Result].Offset := FBlocks[idx].Offset;
-  FMaster[Result].Used := True;
+  FMaster[SlotOf(Result)].Offset := FBlocks[idx].Offset;
+  FMaster[SlotOf(Result)].Used := True;
 end;
 
 procedure THeap.Release(AHandle: Integer);
 var
-  idx: Integer;
+  idx, slot: Integer;
 begin
   idx := BlockOf(AHandle);
+  slot := SlotOf(AHandle);
   FBlocks[idx].Free := True;
   FBlocks[idx].Handle := 0;
-  FMaster[AHandle].Used := False;
-  FMaster[AHandle].Offset := 0;
-  SetLength(FFreeHandles, Length(FFreeHandles) + 1);
-  FFreeHandles[High(FFreeHandles)] := AHandle;
+  FMaster[slot].Used := False;
+  FMaster[slot].Offset := 0;
+
+  { Never wrap a generation: retire a slot at its final generation so
+    no stale TCell can ever become valid again. }
+  if FMaster[slot].Generation < HEAP_HANDLE_MAX_GENERATION then
+  begin
+    Inc(FMaster[slot].Generation);
+    SetLength(FFreeHandles, Length(FFreeHandles) + 1);
+    FFreeHandles[High(FFreeHandles)] := slot;
+  end
+  else
+    FMaster[slot].Retired := True;
   Coalesce;
 end;
 
@@ -323,8 +385,8 @@ begin
         FMem[dest + j] := tmp[j];
       FBlocks[i].Offset := dest;
     end;
-    { master pointer оновлюємо завжди — навіть якщо блок уже на місці }
-    FMaster[FBlocks[i].Handle].Offset := dest;
+    { Master table is indexed by slot; keep the full opaque handle in block metadata. }
+    FMaster[SlotOf(FBlocks[i].Handle)].Offset := dest;
     Inc(dest, FBlocks[i].Len);
     Inc(n);
   end;
@@ -375,10 +437,14 @@ begin
 end;
 
 function THeap.OffsetOf(AHandle: Integer): Integer;
+var
+  idx, slot: Integer;
 begin
-  if (AHandle <= 0) or (AHandle > High(FMaster)) or (not FMaster[AHandle].Used) then
-    raise EInvalidHandle.CreateFmt('недійсний handle: %d', [AHandle]);
-  Result := FMaster[AHandle].Offset;
+  idx := BlockOf(AHandle);
+  slot := SlotOf(AHandle);
+  if FMaster[slot].Offset <> FBlocks[idx].Offset then
+    raise EHeapError.Create('master pointer не відповідає блоку');
+  Result := FMaster[slot].Offset;
 end;
 
 function THeap.FreeBytes: Integer;
@@ -418,7 +484,8 @@ end;
 
 procedure THeap.CheckInvariants;
 var
-  i, pos, bi: Integer;
+  i, pos, bi, slot: Integer;
+  handle: Integer;
 begin
   { 1. блоки йдуть підряд і покривають усю купу }
   pos := 0;
@@ -446,15 +513,35 @@ begin
     if FBlocks[i].Free and (FBlocks[i].Handle <> 0) then
       raise EHeapError.Create('інваріант: вільний блок має handle <> 0');
 
-  { 4. кожен живий master pointer вказує на свій блок }
+  { 4. generation state is valid; every live slot maps to exactly one block. }
   for i := 1 to High(FMaster) do
+  begin
+    if FMaster[i].Generation > HEAP_HANDLE_MAX_GENERATION then
+      raise EHeapError.CreateFmt('інваріант: завелике generation у slot %d', [i]);
+    if FMaster[i].Retired and FMaster[i].Used then
+      raise EHeapError.CreateFmt('інваріант: retired slot %d ще використовується', [i]);
     if FMaster[i].Used then
     begin
-      bi := BlockOf(i);   { кине EInvalidHandle, якщо блоку немає }
+      if FMaster[i].Generation = 0 then
+        raise EHeapError.CreateFmt('інваріант: slot %d має нульове generation', [i]);
+      handle := EncodeHandle(i, FMaster[i].Generation);
+      bi := BlockOf(handle);
       if FBlocks[bi].Offset <> FMaster[i].Offset then
         raise EHeapError.CreateFmt(
           'інваріант: master pointer %d = %d, а блок лежить на %d',
           [i, FMaster[i].Offset, FBlocks[bi].Offset]);
+    end;
+  end;
+
+  { 5. every occupied block must name a live matching slot/generation. }
+  for i := 0 to High(FBlocks) do
+    if not FBlocks[i].Free then
+    begin
+      slot := SlotOf(FBlocks[i].Handle);
+      if (slot <= 0) or (slot > High(FMaster)) or
+         (not FMaster[slot].Used) or FMaster[slot].Retired or
+         (FMaster[slot].Generation <> GenerationOf(FBlocks[i].Handle)) then
+        raise EHeapError.CreateFmt('інваріант: блок %d має застарілий handle', [i]);
     end;
 end;
 
