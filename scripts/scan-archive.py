@@ -185,6 +185,74 @@ def _unittest_discovery_matches(path, tokens):
     return len(relative.parts) == 1 and fnmatch.fnmatchcase(relative.name, pattern)
 
 
+def _execution_command_start(tokens, control_words):
+    """Resolve only a small, explicit set of shell prefixes; unknown options fail closed."""
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token in control_words or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", token):
+            index += 1
+            continue
+
+        if token in {"command", "exec"}:
+            if token == "command" and index + 1 < len(tokens) and tokens[index + 1] in {"-v", "-V"}:
+                return None
+            index += 1
+            continue
+
+        if token == "env":
+            index += 1
+            while index < len(tokens):
+                option = tokens[index]
+                if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", option):
+                    index += 1
+                elif option in {"-i", "--ignore-environment", "-0", "--null"}:
+                    index += 1
+                elif option in {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}:
+                    if index + 1 >= len(tokens):
+                        return None
+                    index += 2
+                elif option.startswith(("--unset=", "--chdir=", "--split-string=")):
+                    index += 1
+                elif option.startswith("-"):
+                    return None
+                else:
+                    break
+            continue
+
+        if token == "timeout":
+            index += 1
+            # Support common simple timeout forms; unknown option shapes remain unverified.
+            while index < len(tokens):
+                option = tokens[index]
+                if option == "--":
+                    index += 1
+                    break
+                if option in {"-k", "--kill-after", "-s", "--signal"}:
+                    if index + 1 >= len(tokens):
+                        return None
+                    index += 2
+                elif option in {"--foreground", "--preserve-status", "--verbose", "-v"}:
+                    index += 1
+                elif option.startswith("-"):
+                    return None
+                else:
+                    index += 1  # duration argument
+                    break
+            continue
+
+        if token == "sudo":
+            index += 1
+            # Deliberately accept only no-option sudo; authorization/user options are unverified.
+            if index < len(tokens) and tokens[index].startswith("-"):
+                return None
+            continue
+
+        break
+
+    return index if index < len(tokens) else None
+
+
 def command_executes_path(path, commands):
     """Require a real run-step invocation or a scoped unittest discovery rule."""
     path = Path(path).as_posix()
@@ -223,13 +291,8 @@ def command_executes_path(path, commands):
             continue
 
         for tokens in segments:
-            start = 0
-            while start < len(tokens) and (
-                tokens[start] in control_words
-                or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", tokens[start])
-            ):
-                start += 1
-            if start >= len(tokens):
+            start = _execution_command_start(tokens, control_words)
+            if start is None:
                 continue
 
             command_token = tokens[start]
