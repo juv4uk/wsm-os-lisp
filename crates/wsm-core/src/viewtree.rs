@@ -327,7 +327,10 @@ mod tests {
         for _ in 1..MAX_VIEWS {
             tree.add_child(Some(root), rect(0, 0, 1, 1), false).unwrap();
         }
-        assert_eq!(tree.add_child(Some(root), rect(0, 0, 1, 1)), Err(TreeError::Full));
+        assert_eq!(
+            tree.add_child(Some(root), rect(0, 0, 1, 1), false),
+            Err(TreeError::Full)
+        );
     }
 
     #[test]
