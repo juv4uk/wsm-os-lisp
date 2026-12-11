@@ -1,6 +1,9 @@
 name: check-a13-ffi-ref
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/check-a13-ffi-ref.yml'
 permissions:
   contents: read
 jobs:
