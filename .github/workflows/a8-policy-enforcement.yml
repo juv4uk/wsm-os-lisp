@@ -5,8 +5,8 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/a8-policy-enforcement.yml"
-      - "scripts/check-policy-enforcement.py"
+      - ".github/workflows/**"
+      - "scripts/check-*"
       - "policy-enforcement.lisp"
       - "scripts/check-language-policy.sh"
       - "repo.lisp"
