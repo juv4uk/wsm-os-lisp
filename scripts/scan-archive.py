@@ -63,6 +63,74 @@ def read(rel):
     return "" if b"\0" in data else data.decode("utf-8", errors="replace")
 
 
+
+def source_documentation_names(rel, source_text):
+    """Return file and declared Pascal unit identifiers for documentation lookup."""
+    path = Path(rel)
+    names = {path.name.casefold(), path.stem.casefold()}
+    if path.suffix.lower() in {".pas", ".pp"}:
+        unit = re.search(
+            r"(?im)^\s*unit\s+([a-z_][a-z0-9_.]*)\s*;",
+            source_text[:2048],
+        )
+        if unit:
+            names.add(unit.group(1).casefold())
+    return {name for name in names if name}
+
+
+def is_documented_source(rel, source_text, docs):
+    """Match a source only when its exact file/unit identifier occurs in docs."""
+    names = source_documentation_names(rel, source_text)
+    for doc in docs:
+        folded = doc.casefold()
+        for name in names:
+            pattern = r"(?<![\w.])" + re.escape(name) + r"(?![\w.])"
+            if re.search(pattern, folded):
+                return True
+    return False
+
+
+def has_legacy_inventory_row(rel, legacy_doc):
+    """Require the exact script path or basename in a legacy table's first cell."""
+    rel = Path(rel).as_posix()
+    basename = Path(rel).name
+    for line in legacy_doc.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if not cells:
+            continue
+        first_cell_refs = set(re.findall(r"\x60([^\x60]+)\x60", cells[0]))
+        if rel in first_cell_refs or basename in first_cell_refs:
+            return True
+    return False
+
+
+def classify_test_wiring(test_paths, workflows, legacy_doc):
+    """Separate statically wired, explicitly legacy, and still-unverified tests."""
+    legacy_tests = []
+    test_candidates = []
+    for path in test_paths:
+        if path in workflows:
+            continue
+        if has_legacy_inventory_row(path, legacy_doc):
+            legacy_tests.append({
+                "kind": "test-wiring-disposition",
+                "status": ":verified-legacy",
+                "path": path,
+                "source": "docs/LEGACY-PRE-ADR004-SCRIPTS.md",
+            })
+        else:
+            test_candidates.append({
+                "kind": "test-wiring",
+                "status": ":unverified",
+                "path": path,
+                "reason": "not statically named in workflow and no exact legacy inventory row; indirect invocation may exist",
+            })
+    return legacy_tests, test_candidates
+
+
 def comment_segments(rel, source):
     """Yield (line number, comment text) without treating quoted strings as comments."""
     suffix = Path(rel).suffix.lower()
@@ -226,14 +294,13 @@ def main():
     doc_candidates = []
     for rel in paths:
         if rel.startswith("src/") and Path(rel).suffix.lower() in SOURCE:
-            source_text = read(rel)
-            names = {Path(rel).name.casefold(), Path(rel).stem.casefold()}
-            if Path(rel).suffix.lower() in {".pas", ".pp"}:
-                unit = re.search(r"(?im)^\s*unit\s+([a-z_][a-z0-9_.]*)\s*;", source_text[:2048])
-                if unit:
-                    names.add(unit.group(1).casefold())
-            if not any(name and any(name in doc for doc in docs) for name in names):
-                doc_candidates.append({"kind": "documentation-reference", "status": ":unverified", "path": rel, "reason": "source basename or declared Pascal unit absent from docs/*.md; review manually"})
+            if not is_documented_source(rel, read(rel), docs):
+                doc_candidates.append({
+                    "kind": "documentation-reference",
+                    "status": ":unverified",
+                    "path": rel,
+                    "reason": "source basename or declared Pascal unit absent from docs/*.md; review manually",
+                })
 
     modules = subprocess.run(
         ["git", "-C", str(ROOT), "config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"],
@@ -275,10 +342,9 @@ def main():
         if (p.startswith("tests/") or (p.startswith("scripts/test-") and Path(p).suffix.lower() in {".sh", ".py"}))
         and Path(p).suffix.lower() in TEXT
     ]
-    test_candidates = [
-        {"kind": "test-wiring", "status": ":unverified", "path": p, "reason": "not statically named in workflow; indirect invocation may exist"}
-        for p in test_paths if p not in workflows
-    ]
+    legacy_doc_path = "docs/LEGACY-PRE-ADR004-SCRIPTS.md"
+    legacy_doc = read(legacy_doc_path) if (ROOT / legacy_doc_path).is_file() else ""
+    legacy_tests, test_candidates = classify_test_wiring(test_paths, workflows, legacy_doc)
 
     head = git("rev-parse", "HEAD").strip()
     report = {
@@ -290,11 +356,13 @@ def main():
         "pin_findings": pin_findings,
         "pin_integrity_errors": pin_errors,
         "test_wiring_candidates": test_candidates,
+        "legacy_test_dispositions": legacy_tests,
         "summary": {
             "todo_markers": len(todos),
             "documentation_candidates_unverified": len(doc_candidates),
             "pin_integrity_errors": len(pin_errors),
             "test_wiring_candidates_unverified": len(test_candidates),
+            "legacy_test_dispositions_verified": len(legacy_tests),
         },
     }
     out = ROOT / "evidence/archive-scan.json"
@@ -304,7 +372,7 @@ def main():
     print("ARCHIVE-SCAN-SUMMARY: " + " ".join(f"{key}={value}" for key, value in report["summary"].items()))
     for error in pin_errors:
         print("PIN-INTEGRITY-FAIL: " + error)
-    for item in (todos + doc_candidates + pin_findings + test_candidates)[:60]:
+    for item in (todos + doc_candidates + pin_findings + legacy_tests + test_candidates)[:60]:
         print("FINDING: " + json.dumps(item, ensure_ascii=False, sort_keys=True))
     result = "FAIL" if pin_errors else "PASS"
     print("RESULT: " + result)
