@@ -72,9 +72,10 @@ jobs:
               "raw_log_sha256": hashlib.sha256(log_path.read_bytes()).hexdigest(),
           }
           Path("evidence/A8-policy-enforcement.json").write_text(
-              json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\\n",
+              json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
               encoding="utf-8",
           )
+          json.loads(Path("evidence/A8-policy-enforcement.json").read_text(encoding="utf-8"))
           PY
           sha256sum evidence/A8-policy-enforcement.json > evidence/A8-policy-enforcement.digest
           DIGEST="$(cut -d ' ' -f1 evidence/A8-policy-enforcement.digest)"
