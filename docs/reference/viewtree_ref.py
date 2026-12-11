@@ -148,7 +148,7 @@ class ViewTree:
             if not parent:
                 return set(), False
             parent_pixels, ancestor_enabled = self._absolute(node.parent, windows)
-            parent_abs, _ = self._absolute_rect(node.parent, windows)
+            parent_abs = self._absolute_rect(node.parent, windows)
             if parent_abs is None:
                 return set(), False
             base_x, base_y = parent_abs[0], parent_abs[1]
