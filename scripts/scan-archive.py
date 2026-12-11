@@ -715,6 +715,39 @@ def verify_marker_parser():
     print(f"ARCHIVE-SCANNER-MARKER-TESTS-PASS: {len(fixtures)}/{len(fixtures)}")
 
 
+def verify_env_split_string_execution():
+    """Exercise supported env split strings and fail-closed negative cases."""
+    commands = """env -S 'CI=1 python3 tests/test-env-short.py'
+env --split-string='python3 tests/test-env-long.py'
+env -S 'bash scripts/test-env-shell.sh'
+env -S 'test -f tests/probe-env-test.py'
+env --split-string='command -v tests/probe-env-command.py'
+env -S 'python3 -c code tests/probe-env-inline.py'
+env -S 'python3 "tests/test-malformed.py'
+env -S 'ONLY_ASSIGNMENT=1'
+"""
+    paths = [
+        "tests/test-env-short.py",
+        "tests/test-env-long.py",
+        "scripts/test-env-shell.sh",
+        "tests/probe-env-test.py",
+        "tests/probe-env-command.py",
+        "tests/probe-env-inline.py",
+        "tests/test-malformed.py",
+        "tests/probe-commandless.py",
+    ]
+    wired, legacy, candidates = classify_test_wiring(paths, commands, "")
+    wired_paths = [item["path"] for item in wired]
+    candidate_paths = [item["path"] for item in candidates]
+    if wired_paths != paths[:3]:
+        raise ScanError(f"env split-string positive fixture mismatch: {wired_paths!r}")
+    if legacy:
+        raise ScanError(f"unexpected legacy env split-string findings: {legacy!r}")
+    if candidate_paths != paths[3:]:
+        raise ScanError(f"env split-string fail-closed fixture mismatch: {candidate_paths!r}")
+    print("ARCHIVE-SCANNER-ENV-SPLIT-TESTS-PASS: 8/8")
+
+
 def verify_source_dot_execution():
     """Recognize exact direct source/dot invocations without transitive inference."""
     commands = """ . scripts/test-dot.sh
@@ -789,6 +822,7 @@ def main():
     verify_test_wiring_classifier()
     verify_inline_probe_wiring()
     verify_source_dot_execution()
+    verify_env_split_string_execution()
 
     paths = [x for x in git("ls-files", "-z").split("\0") if x and not x.startswith(("external/", "artifacts/", "target/"))]
     todos = []
