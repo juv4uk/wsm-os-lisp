@@ -240,6 +240,29 @@ def command_executes_path(path, commands):
             args = tokens[start + 1:]
             if command == "command" and args and args[0] in {"-v", "-V"}:
                 continue
+
+            # A path supplied to an inline-code wrapper is data for that
+            # snippet, not proof that the file itself was executed. Be
+            # conservative with nested shell/interpreter commands.
+            shell_wrappers = {"bash", "sh", "dash"}
+            python_wrappers = {
+                "python", "python2", "python3", "python3.10", "python3.11",
+                "python3.12", "pypy", "pypy3",
+            }
+            if command in shell_wrappers and any(
+                arg == "-c" or (
+                    arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:]
+                )
+                for arg in args
+            ):
+                continue
+            if command in python_wrappers and "-c" in args:
+                continue
+            if command in {"node", "ruby", "perl"} and any(
+                arg in {"-e", "--eval"} for arg in args
+            ):
+                continue
+
             if command in wrappers and _unittest_discovery_matches(path, tokens[start:]):
                 return True
 
@@ -501,9 +524,41 @@ def verify_marker_parser():
     print(f"ARCHIVE-SCANNER-MARKER-TESTS-PASS: {len(fixtures)}/{len(fixtures)}")
 
 
+def verify_inline_probe_wiring():
+    """Do not treat paths supplied to inline shell/interpreter snippets as execution."""
+    workflow = """jobs:
+  inspect:
+    steps:
+      - name: Probe through inline wrappers
+        run: |
+          sh -c 'test -f tests/probe-shell.py' tests/probe-shell.py
+          bash -c 'command -v tests/probe-path.py' tests/probe-path.py
+          python3 -c "from pathlib import Path; Path('tests/probe-python.py').exists()" tests/probe-python.py
+          node -e "require('fs').existsSync('tests/probe-node.js')" tests/probe-node.js
+          python3 tests/test-direct.py
+          bash scripts/test-direct.sh
+"""
+    commands = workflow_run_commands(workflow)
+    probe_paths = [
+        "tests/probe-shell.py",
+        "tests/probe-path.py",
+        "tests/probe-python.py",
+        "tests/probe-node.js",
+    ]
+    direct_paths = ["tests/test-direct.py", "scripts/test-direct.sh"]
+    for path in probe_paths:
+        if command_executes_path(path, commands):
+            raise ScanError(f"inline probe was misclassified as execution: {path}")
+    for path in direct_paths:
+        if not command_executes_path(path, commands):
+            raise ScanError(f"direct test invocation was missed: {path}")
+    print("ARCHIVE-SCANNER-INLINE-PROBE-TESTS-PASS: 6/6")
+
+
 def main():
     verify_marker_parser()
     verify_test_wiring_classifier()
+    verify_inline_probe_wiring()
 
     paths = [x for x in git("ls-files", "-z").split("\0") if x and not x.startswith(("external/", "artifacts/", "target/"))]
     todos = []

@@ -312,6 +312,35 @@ jobs:
             archive_scan.command_executes_path("tests/test-live.py", commands)
         )
 
+    def test_inline_probe_arguments_are_not_direct_execution(self):
+        commands = "\n".join(
+            [
+                "sh -c 'test -f tests/probe-shell.py' tests/probe-shell.py",
+                "bash -c 'command -v tests/probe-path.py' tests/probe-path.py",
+                "python3 -c \"from pathlib import Path; Path('tests/probe-python.py').exists()\" tests/probe-python.py",
+                "node -e \"require('fs').existsSync('tests/probe-node.js')\" tests/probe-node.js",
+                "python3 tests/test-direct.py",
+                "bash scripts/test-direct.sh",
+            ]
+        )
+        for path in (
+            "tests/probe-shell.py",
+            "tests/probe-path.py",
+            "tests/probe-python.py",
+            "tests/probe-node.js",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} is only data passed to inline code",
+                )
+        self.assertTrue(
+            archive_scan.command_executes_path("tests/test-direct.py", commands)
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path("scripts/test-direct.sh", commands)
+        )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
