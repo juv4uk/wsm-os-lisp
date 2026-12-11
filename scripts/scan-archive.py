@@ -1221,23 +1221,28 @@ def scanner_self_test_coverage(source_text):
             self._visit_binding_only(node.orelse)
             return self._visit_block(node.finalbody)
 
-        def visit_With(self, node):
-            for item in node.items:
-                self.visit(item.context_expr)
+        def _visit_with_items(self, items, body):
+            for index, item in enumerate(items):
+                if index == 0:
+                    # The first context expression is evaluated before any
+                    # __enter__/__aenter__ call can fail.
+                    self.visit(item.context_expr)
+                else:
+                    # A previous manager's enter may fail before this
+                    # expression is reached. Still inspect outer-scope
+                    # bindings, but do not count calls as execution witnesses.
+                    self._visit_binding_only([ast.Expr(value=item.context_expr)])
                 if item.optional_vars is not None:
                     self.visit(item.optional_vars)
-            # __enter__ may raise before any body statement is reached.
-            self._visit_binding_only(node.body)
+            # __enter__/__aenter__ may raise before any body statement runs.
+            self._visit_binding_only(body)
             return False
 
+        def visit_With(self, node):
+            return self._visit_with_items(node.items, node.body)
+
         def visit_AsyncWith(self, node):
-            for item in node.items:
-                self.visit(item.context_expr)
-                if item.optional_vars is not None:
-                    self.visit(item.optional_vars)
-            # __aenter__ may raise; async-with bodies are not proof either.
-            self._visit_binding_only(node.body)
-            return False
+            return self._visit_with_items(node.items, node.body)
 
         def _visit_comprehension_walrus_bindings(self, node):
             class WalrusTargets(ast.NodeVisitor):
