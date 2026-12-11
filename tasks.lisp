@@ -664,6 +664,7 @@
 
    (:heartbeat :agent A8 :turn 3 :state RECORD :last-run "48886431497")
    (:agent A8 :step 2 :workflow ".github/workflows/archive-scanner.yml" :run-id 48886431497 :job-id 150341351596 :artifact-id 16573218957 :digest "f2850a62d864a6cc6febedfaa820f5d65dfdaa4f7ecccb1371804b37017b5257" :artifact-zip-sha256 "b029a4cee8735e1bdfa8af2e1824e830d21fe185d7802e40ed70ba9c15fbbcaf" :gate "PASS" :result-line "RESULT: PASS" :scope "354 tracked paths; 4 TODO hits (3 self/metadata noise), 1 unverified docs candidate, 0 pin errors, 1 unverified test wiring candidate" :run-url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48886431497")
+   (:heartbeat :agent A8 :turn 6 :state OBSERVE :last-run "48887202721")
    (:agent A8 :quest "Політика без зубів" :run "48885314531" :digest "a4f79f0c5b950a9bf078fd77372794967134879f5b2dfb5f21621dfd3f86368c" :gate PASS :xp 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :log-sha256 "1f34f0c7af278bf01a79036e849b9ae9b5983159b11ce114bf2dd7af681c40bc" :artifact-id 16572987831 :result "RESULT: PASS" :run-url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48885314531")
  ))
 )
