@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/check-a8-policy.yml"
       - "policy-enforcement.lisp"
+      - "scripts/check-policy-enforcement.py"
 permissions:
   contents: read
 jobs:
@@ -13,20 +14,45 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
       - name: Run policy gate
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           mkdir -p evidence
-          OUT=evidence/a8-policy.txt
+          OUT=evidence/a8-policy.log
+          RESULT=evidence/a8-policy.result
+          DIGEST=evidence/a8-policy.log.sha256
+
+          set +e
           python3 scripts/check-policy-enforcement.py >"$OUT" 2>&1
           rc=$?
-          echo "sha=$(git rev-parse HEAD)" >>"$OUT"
-          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
-          tail -1 "$OUT"
-          if [ $rc -eq 0 ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL rc=$rc"; fi
-      - uses: actions/upload-artifact@v4
+          set -e
+
+          sha256sum "$OUT" >"$DIGEST"
+          {
+            printf 'head_sha=%s\n' "$(git rev-parse HEAD)"
+            printf 'gate_exit_code=%s\n' "$rc"
+            if [ "$rc" -eq 0 ]; then
+              printf 'RESULT: PASS\n'
+            else
+              printf 'RESULT: FAIL rc=%s\n' "$rc"
+            fi
+          } >"$RESULT"
+
+          cat "$OUT"
+          cat "$RESULT"
+          printf 'EVIDENCE_LOG_SHA256=%s\n' "$(awk '{print $1}' "$DIGEST")"
+          exit "$rc"
+
+      - name: Upload raw policy result and digest
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: a8-policy
-          path: evidence/a8-policy.txt
+          name: a8-policy-${{ github.run_id }}
+          path: |
+            evidence/a8-policy.log
+            evidence/a8-policy.log.sha256
+            evidence/a8-policy.result
+          if-no-files-found: error
+          retention-days: 30
