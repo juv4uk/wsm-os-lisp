@@ -84,7 +84,7 @@ jobs:
           for test in region_test menubar_test heap_test windows_test framebuffer_test ulisp_core_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
-              -FE"$OUT" -FU"$OUT" -Fu docs/reference \
+              -FE"$OUT" -FU"$OUT" -Fudocs/reference \
               "docs/reference/$test.pas"
             "$OUT/$test" | tee "$RUNNER_TEMP/$test.log"
           done
