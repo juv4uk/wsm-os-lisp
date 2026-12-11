@@ -1,6 +1,6 @@
 # Області (regions) — перший шар GUI
 
-**Статус:** Python references і п'ять Pascal reference suites успішно пройшли host CI на FPC 3.3.1 (x86_64 Linux). Ці units ще не є production core і не доводять embedded/UEFI сумісність.
+**Статус:** Region/Menu/Heap/Windows/Framebuffer host suites пройшли FPC 3.3.1 CI; compositor prototype додано окремо й проходить власний CI gate. Це headless reference core, не production GUI; embedded/UEFI сумісність залишається окремою перевіркою.
 **Джерело ідеї:** загальні алгоритми регіонів/відсікання в ранніх графічних системах; див. [clean-room каталог і специфікацію](APPLE-CLASSIC-GUI-CLEANROOM-2026-12-11.md).
 **Ліцензійна межа:** Apple Lisa/MacPaint/QuickDraw джерела не є permissive open source. Тут не зберігається код Apple; цей модуль — незалежна реалізація.
 
@@ -46,10 +46,10 @@
 - docs/reference/region_test.pas — Pascal tests.
 - docs/reference/umenubar.pas, menubar_test.pas, menubar_ref.py — окремий prototype menu model (11 Python + 11 Pascal tests).
 - docs/reference/uwindows.pas, windows_test.pas, windows_ref.py — Z-order, occlusion, drag and dirty-region manager (13 Python + 13 Pascal tests).
-- docs/reference/uframebuffer.pas, framebuffer_test.pas, framebuffer_ref.py — 1-bit framebuffer and clipped drawing primitives (14 Python + 14 Pascal tests).
+- docs/reference/uframebuffer.pas, framebuffer_test.pas, framebuffer_ref.py — 1-bit framebuffer and clipped drawing primitives (17 Python + 17 Pascal tests after odd-width/padding coverage).
 - docs/reference/uheap.pas, heap_test.pas, heap_ref.py — Handle/movable heap prototype (13 Python + 13 Pascal tests).
 
-**Host CI: PASS.** У [успішному GitHub Actions run](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48866316165) FPC 3.3.1 скомпілював і виконав Region 16/16, Menu 11/11, Heap 13/13, Windows 13/13, Framebuffer 14/14 — 67 Pascal assertions. П'ять Python oracle suites також пройшли (65 assertions). Залишилися warnings про managed function-result arrays; це окрема задача hardening.
+**Host CI для базових шарів: PASS.** Нові compositor та odd-width framebuffer тести додаються до того самого незалежного hosted workflow; актуальний run треба використовувати як доказ саме для конкретного commit SHA. FPC warnings про managed function-result arrays лишаються окремою задачею hardening.
 
 **Embedded/UEFI: NOT_VERIFIED.** workflow `fpc-parity` зупиняється до compile, оскільки snapshot archive дає SHA-256 `b576c3bf…`, а контрактний pin очікує `06fade98…`. Host success не доводить embedded ABI або QEMU boot.
 
@@ -58,12 +58,24 @@
 | # | Крок | Статус / ризик |
 |---|---|---|
 | 1 | Зберегти host compile+run CI для п'яти reference suites | PASS / виконано |
-| 2 | Hardening 1-bit framebuffer: bounds, odd widths, rowBytes, bit order, additional golden tests | наступний механізм |
-| 3 | Compositor: damage tracking + visible-region clipping для перекриття вікон | середній |
+| 2 | Hardening 1-bit framebuffer: bounds, odd widths, rowBytes, bit order, additional golden tests | bounds + odd-width tail bits перевірено; повний golden/stride acceptance ще відкритий |
+| 3 | Compositor: damage tracking + visible-region clipping для перекриття вікон | host prototype; CI gate додано, acceptance очікує hosted PASS |
 | 4 | View tree та event routing: hit-test, bubbling, pointer capture, focus, drag | середній |
 | 5 | Menu context: глобальний рядок меню, власник активного документа, command IDs | середній |
 | 6 | Інтеграція Handle heap із runtime після pin/unpin та compaction tests | високий |
 
+## Compositor: поєднання damage і видимих шарів
+
+`docs/reference/ucompositor.pas` — headless compositor поверх `uwindows`, `uregion` та `uframebuffer`. Він працює знизу вгору за Z-order і для кожного шару малює лише:
+
+    paint = (window_damage ∩ visible_region)
+          ∪ (desktop_damage ∩ visible_region)
+
+Desktop damage спочатку очищається (або обробляється окремим background painter), потім видимі вікна перемальовуються поверх нього. Painter отримує WindowId і bounded row rectangle; реальний clip застосовує compositor через framebuffer. Один рядок кліпу використовується за раз, тому висота damage не обмежена `MAX_BANDS`; рядок з більш ніж `MAX_SPANS` не приймається частково.
+
+Прихована або позаекранна частина window damage зберігається до моменту, коли вона стане видимою. Якщо painter кидає виняток, повний damage поточного вікна ставиться назад у чергу, clip framebuffer відновлюється, а desktop damage не очищається. Перед видаленням останнього вікна у ділянці caller має додати його стару рамку через `CompositorInvalidateDesktop`; це очищає відкритий desktop.
+
+Незалежний `compositor_ref.py` моделює пікселі множинами, а не Pascal region bands: 550 детермінованих випадків перекриття та partial damage. Pascal `compositor_test.pas` перевіряє overlap, clip confinement, deferred occluded damage, desktop redraw, remove/clear, painter failure/retry та off-screen frames. Цей шар ще не містить View tree, event routing, focus або LCL/UEFI backend.
 ## Межа SENS
 
 SENS лишається власником семантики. GUI не вводить нових мовних законів і не обходить authority sens/cml. Lisp/SENS політика не отримує raw framebuffer address або raw heap offset — тільки явні обмежені capabilities/handles. Будь-які surface names та проєкції мають пройти канонічну перевірку SENS Contract 12.0; приклади імен у прототипах не є ратифікованим API.
