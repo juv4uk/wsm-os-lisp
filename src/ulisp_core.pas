@@ -67,6 +67,7 @@ type
     FSteps: Int64;
 
     function Intern(const AName: string): TValue;
+    procedure InstallPrimitives;
     function SymbolName(AValue: TValue): string;
     function IsSymbolNamed(AValue: TValue; const AName: string): Boolean;
 
