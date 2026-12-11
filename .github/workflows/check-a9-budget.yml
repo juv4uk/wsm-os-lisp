@@ -1,0 +1,40 @@
+name: A9 gate budget
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/check-a9-budget.yml"
+      - "scripts/check-gate-budget.sh"
+permissions:
+  contents: read
+jobs:
+  a9:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure gate suite budget
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/a9-budget.txt
+          echo "sha=$(git rev-parse HEAD)" >"$OUT"
+          START=$(date +%s%3N)
+          bash scripts/check-gate-budget.sh >"$RUNNER_TEMP/b.log" 2>&1
+          rc=$?
+          END=$(date +%s%3N)
+          echo "exit=$rc wall_ms=$((END-START))" >>"$OUT"
+          tail -3 "$RUNNER_TEMP/b.log" >>"$OUT"
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+          cat "$OUT"
+          if [ $rc -eq 0 ]; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL budget rc=$rc"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a9-budget
+          path: evidence/a9-budget.txt
