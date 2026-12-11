@@ -6,6 +6,8 @@ on:
       - "src/pascal_probe.pas"
       - "src/pascal_probe_oom.pas"
       - "scripts/check-fpc-embedded-parity.sh"
+      - "scripts/p2_rapl_energy.py"
+      - "tests/test_p2_rapl_energy.py"
       - "scripts/probe-fpc-embedded.sh"
       - "artifacts/fixture.s"
       - "artifacts/nucleus-witness-alloc-oom-fixture.s"
@@ -15,6 +17,8 @@ on:
       - "scripts/build-uefi-image.sh"
       - "scripts/run-qemu-uefi.sh"
       - "docs/FPC-PARITY-P2.md"
+      - "scripts/p2_rapl_energy.py"
+      - "tests/test_p2_rapl_energy.py"
       - "tests/fpc_embedded_kernel_probe.pas"
       - "tests/fpc_embedded_program_features.pas"
       - "tests/fpc_embedded_minimal_program.pas"
@@ -69,6 +73,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Test RAPL sampler against synthetic sysfs counters
+        run: python3 tests/test_p2_rapl_energy.py
       - name: Install UEFI/QEMU image toolchain
         run: |
           sudo apt-get update
