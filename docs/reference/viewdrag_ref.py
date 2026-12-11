@@ -73,6 +73,22 @@ def compose(windows: list[Window], width: int, height: int,
     return canvas
 
 
+def compose_incremental(canvas: dict[Pixel, int], windows: list[Window],
+                        damage: set[Pixel], width: int, height: int,
+                        paint: Callable[[int], int]) -> dict[Pixel, int]:
+    ordered = sorted(windows, key=lambda w: w.z, reverse=True)
+    for x, y in damage:
+        if not (0 <= x < width and 0 <= y < height):
+            continue
+        color = 0
+        for window in ordered:
+            if (x, y) in pixels(window.frame):
+                color = paint(window.ident)
+                break
+        canvas[(x, y)] = color
+    return canvas
+
+
 def test_drag_uses_pointer_delta_and_keeps_frame_size() -> None:
     window = Window(2, (10, 10, 30, 20), 1, set())
     drag = Drag(window, handle=11)
@@ -103,10 +119,14 @@ def test_compositor_redraw_after_drag_matches_full_scene() -> None:
     assert before[(12, 12)] == 1
     drag.pointer_down([11, 10], 12, 12)
     drag.pointer_move(17, 16)
-    after = compose(windows, 50, 30, lambda ident: 1 if ident == 2 else 0)
-    assert after[(16, 15)] == 1
-    assert after[(12, 12)] == 0
-    assert after == compose(windows, 50, 30, lambda ident: 1 if ident == 2 else 0)
+    incremental = compose_incremental(
+        dict(before), windows, set(top.dirty), 50, 30,
+        lambda ident: 1 if ident == 2 else 0,
+    )
+    expected = compose(windows, 50, 30, lambda ident: 1 if ident == 2 else 0)
+    assert incremental[(16, 15)] == 1
+    assert incremental[(12, 12)] == 0
+    assert incremental == expected
 
 
 def test_pointer_cancel_restores_original_frame_and_redraw() -> None:
@@ -116,13 +136,19 @@ def test_pointer_cancel_restores_original_frame_and_redraw() -> None:
     drag = Drag(top, handle=11)
     original = top.frame
     drag.pointer_down([11, 10], 12, 12)
+    before = compose(windows, 50, 30, lambda ident: 1 if ident == 2 else 0)
     drag.pointer_move(25, 22)
     drag.pointer_cancel()
     assert top.frame == original
     assert not drag.active
-    image = compose(windows, 50, 30, lambda ident: 1 if ident == 2 else 0)
-    assert image[(12, 12)] == 1
-    assert image[(25, 22)] == 0
+    incremental = compose_incremental(
+        dict(before), windows, set(top.dirty), 50, 30,
+        lambda ident: 1 if ident == 2 else 0,
+    )
+    expected = compose(windows, 50, 30, lambda ident: 1 if ident == 2 else 0)
+    assert incremental == expected
+    assert incremental[(12, 12)] == 1
+    assert incremental[(25, 22)] == 0
 
 
 def main() -> int:
