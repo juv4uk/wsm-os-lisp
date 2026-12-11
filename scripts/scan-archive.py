@@ -1226,14 +1226,18 @@ def scanner_self_test_coverage(source_text):
                 self.visit(item.context_expr)
                 if item.optional_vars is not None:
                     self.visit(item.optional_vars)
-            return self._visit_block(node.body)
+            # __enter__ may raise before any body statement is reached.
+            self._visit_binding_only(node.body)
+            return False
 
         def visit_AsyncWith(self, node):
             for item in node.items:
                 self.visit(item.context_expr)
                 if item.optional_vars is not None:
                     self.visit(item.optional_vars)
-            return self._visit_block(node.body)
+            # __aenter__ may raise; async-with bodies are not proof either.
+            self._visit_binding_only(node.body)
+            return False
 
         def _visit_comprehension_walrus_bindings(self, node):
             class WalrusTargets(ast.NodeVisitor):
