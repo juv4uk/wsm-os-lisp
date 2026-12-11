@@ -1115,6 +1115,22 @@ def scanner_self_test_coverage(source_text):
         def visit_Nonlocal(self, node):
             self.shadowed.update(set(node.names) & self.verifier_names)
 
+        def visit_MatchAs(self, node):
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+            if node.pattern is not None:
+                self.visit(node.pattern)
+
+        def visit_MatchStar(self, node):
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+
+        def visit_MatchMapping(self, node):
+            if node.rest in self.verifier_names:
+                self.shadowed.add(node.rest)
+            for pattern in node.patterns:
+                self.visit(pattern)
+
         def visit_Call(self, node):
             if isinstance(node.func, ast.Name):
                 self.called.add(node.func.id)
