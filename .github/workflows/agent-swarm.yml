@@ -2,7 +2,7 @@ name: WSM Lisp Machine — 15-agent evidence matrix
 
 on:
   push:
-    branches: [main]
+    branches: [main, a6/current-snapshot-parity-20261212]
     paths:
       - ".github/workflows/agent-swarm.yml"
       - "scripts/check-A*.sh"
