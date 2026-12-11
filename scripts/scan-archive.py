@@ -185,13 +185,13 @@ def _unittest_discovery_matches(path, tokens):
             continue
 
         if token in value_options:
-            if token in seen_options or index + 1 >= len(tokens):
+            kind = value_options[token]
+            if kind in seen_options or index + 1 >= len(tokens):
                 return False
             value = tokens[index + 1]
             if not value or value.startswith("-"):
                 return False
-            seen_options.add(token)
-            kind = value_options[token]
+            seen_options.add(kind)
             if kind == "start":
                 start_directory = value
             elif kind == "pattern":
