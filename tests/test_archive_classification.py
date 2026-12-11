@@ -735,6 +735,57 @@ jobs:
                     archive_scan.command_executes_path(path, commands)
                 )
 
+    def test_ast_coverage_accepts_direct_main_invocations(self):
+        source = """def verify_alpha():
+    pass
+
+def verify_beta():
+    pass
+
+def main():
+    verify_alpha()
+    verify_beta()
+"""
+        self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
+
+    def test_ast_coverage_detects_unreferenced_verify_function(self):
+        source = """def verify_called():
+    pass
+
+def verify_missing():
+    pass
+
+def main():
+    verify_called()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_missing"],
+        )
+
+    def test_ast_coverage_requires_direct_unconditional_calls(self):
+        source = """def verify_conditional():
+    pass
+
+def main():
+    if True:
+        verify_conditional()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_conditional"],
+        )
+
+    def test_ast_coverage_fails_closed_for_syntax_error_or_missing_main(self):
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.uncovered_verify_functions("def verify_bad(:\n")
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.uncovered_verify_functions("def verify_good():\n    pass\n")
+
+    def test_current_scanner_selftests_are_all_called_from_main(self):
+        source = (ROOT / "scripts" / "scan-archive.py").read_text(encoding="utf-8")
+        self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
