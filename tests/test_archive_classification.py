@@ -556,6 +556,71 @@ jobs:
                     f"{path} must remain unverified when only probed or malformed",
                 )
 
+    def test_env_split_string_executes_explicit_python_and_bash_commands(self):
+        commands = "\n".join(
+            [
+                "env -S 'CI=1 python3 tests/test-env-split.py'",
+                "env --split-string='MODE=check bash scripts/test-env-split.sh'",
+            ]
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "tests/test-env-split.py", commands
+            )
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "scripts/test-env-split.sh", commands
+            )
+        )
+
+    def test_env_split_string_does_not_execute_filesystem_probes(self):
+        commands = "\n".join(
+            [
+                "env -S 'CI=1 test -f tests/probe-env-split.py'",
+                "env --split-string='CI=1 command -v tests/probe-env-path.py'",
+            ]
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "tests/probe-env-split.py", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "tests/probe-env-path.py", commands
+            )
+        )
+
+    def test_env_split_string_does_not_promote_inline_code_arguments(self):
+        commands = (
+            "env -S 'CI=1 python3 -c \"from pathlib import Path; "
+            "Path(\\\"tests/probe-env-inline.py\\\").exists()\" "
+            "tests/probe-env-inline.py'"
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "tests/probe-env-inline.py", commands
+            )
+        )
+
+    def test_env_split_string_malformed_or_commandless_payload_fails_closed(self):
+        commands = "\n".join(
+            [
+                "env -S '\"unterminated python3 tests/probe-unclosed.py'",
+                "env -S 'ONLY_ASSIGNMENT=1'",
+                "env --split-string=''",
+            ]
+        )
+        for path in (
+            "tests/probe-unclosed.py",
+            "tests/probe-commandless.py",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands)
+                )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
