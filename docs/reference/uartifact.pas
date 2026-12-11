@@ -288,32 +288,32 @@ begin
 
   { 4. Розбіжність дайджесту об'єкта. }
   E := GoodEnvelope;
-  V := ValidateEnvelope(E, 'deadbeef', REAL_ASM_DIGEST, REAL_CML_SHA, REAL_TARGET);
+  V := ValidateEnvelope(E, 'deadbeef', REAL_ASM_DIGEST, PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('object_digest_mismatch', V, False, vcObjectDigestMismatch);
 
   { 5. Розбіжність дайджесту асемблера. }
   E := GoodEnvelope;
-  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, 'deadbeef', REAL_CML_SHA, REAL_TARGET);
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, 'deadbeef', PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('assembly_digest_mismatch', V, False, vcAssemblyDigestMismatch);
 
   { 6. Непідтримувана версія схеми. }
   E := GoodEnvelope; E.SchemaVersion := 99;
-  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, REAL_CML_SHA, REAL_TARGET);
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('unsupported_version', V, False, vcUnsupportedVersion);
 
   { 7. Чужа схема, навіть із WSM-префіксом. }
   E := GoodEnvelope; E.Schema := 'wsm-unknown-artifact-v2';
-  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, REAL_CML_SHA, REAL_TARGET);
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('unknown_schema', V, False, vcUnknownSchema);
 
   { 8. Чужий алгоритм дайджесту. }
   E := GoodEnvelope; E.DigestAlgorithm := 'md5';
-  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, REAL_CML_SHA, REAL_TARGET);
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('unsupported_digest_algorithm', V, False, vcUnsupportedDigestAlgorithm);
 
   { 9. Відсутнє обов'язкове поле. }
   E := GoodEnvelope; E.TargetContractDigest := '';
-  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, REAL_CML_SHA, REAL_TARGET);
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST, PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('missing_field', V, False, vcMissingField);
 
   { 10. Порожня таблиця експорту. }
