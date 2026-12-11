@@ -15,7 +15,7 @@ unit Desktop;
 
 interface
 
-uses
+uses, SysUtils;
   Region, Surface, ViewTree;
 
 type

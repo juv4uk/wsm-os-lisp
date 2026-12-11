@@ -14,7 +14,7 @@ unit Surface;
 
 interface
 
-uses
+uses, SysUtils;
   Region;
 
 type
