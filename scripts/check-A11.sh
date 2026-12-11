@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A11 — verify exact Rust/WASI and ecosystem pin map without moving any pin.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-bash scripts/check-wasi-pin-map.sh
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT_DIR"
+python3 scripts/lisp-machine-audit-agent.py A11

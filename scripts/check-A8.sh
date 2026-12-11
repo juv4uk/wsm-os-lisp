@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A8 — re-evaluate every registered policy against enforcement, witness and CI.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-python3 scripts/check-policy-enforcement.py
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT_DIR"
+python3 scripts/lisp-machine-audit-agent.py A8
