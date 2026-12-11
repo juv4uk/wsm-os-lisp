@@ -29,10 +29,6 @@ on:
 
 # Superseded runs on the same ref are cancelled: a queue of stale witness
 # runs on main tells you nothing that the newest run does not.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   mechanism-smoke:
     runs-on: ubuntu-latest

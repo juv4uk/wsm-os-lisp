@@ -37,10 +37,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: fpc-embedded-probe-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   embedded-probe:
     runs-on: ubuntu-latest
