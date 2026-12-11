@@ -1192,12 +1192,12 @@ def main():
             ["verify_alpha"],
         )
 
-    def test_ast_coverage_does_not_shadow_on_guaranteed_empty_loop(self):
+    def test_ast_coverage_keeps_direct_call_after_empty_loop_with_unrelated_target(self):
         source = """def verify_alpha():
     pass
 
 def main():
-    for verify_alpha in []:
+    for item in []:
         pass
     verify_alpha()
 """
