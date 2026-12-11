@@ -241,8 +241,8 @@ gin . wsm-os-lisp)
       (evidence-plan . "Treat ListComp, SetComp, DictComp and GeneratorExp bodies as non-witness scopes; do not let comprehension-local targets shadow main bindings, while preserving conservative fail-closed handling of outer-scope named expressions. Add empty-comprehension, deferred-generator, unrelated-comprehension-target and direct-call controls.")
       (fail-safely . (("verify_* call occurs only in a possibly empty or deferred comprehension" . "report the verifier missing") ("comprehension binds a same-named local target" . "do not count it as a main-scope shadow unless an outer-scope walrus binds it") ("a direct main() call exists outside the comprehension" . "count the direct call")))
       (origin . wsm-os-lisp)
-      (runner-workplan . (:agent A8 :step 17 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-      (status . :queued)
+      (runner-workplan . (:agent A8 :step 17 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+      (status . :in-progress)
       (description . "Prevent possibly empty or deferred comprehension bodies from satisfying scanner self-test execution coverage.")))
 
 ("A8-ARCHIVE-SCANNER" .
