@@ -1186,6 +1186,46 @@ def main():
             ["verify_alpha"],
         )
 
+    def test_ast_coverage_rejects_with_body_only_verifier_call(self):
+        source = """def verify_body():
+    pass
+
+def main():
+    with manager():
+        verify_body()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_body"],
+        )
+
+    def test_ast_coverage_rejects_second_context_expression_call(self):
+        source = """def verify_second():
+    pass
+
+def main():
+    with manager(), verify_second():
+        pass
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_second"],
+        )
+
+    def test_ast_coverage_keeps_bindings_from_later_with_targets(self):
+        source = """def verify_target():
+    pass
+
+def main():
+    with first_manager() as resource, second_manager() as verify_target:
+        pass
+    verify_target()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_target"],
+        )
+
     def test_ast_coverage_keeps_direct_call_after_unrelated_with_alias(self):
         source = """def verify_alpha():
     pass
