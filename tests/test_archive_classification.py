@@ -1152,6 +1152,100 @@ def main():
             ["verify_missing"],
         )
 
+    def test_ast_coverage_rejects_with_as_verifier_shadow(self):
+        source = """def verify_alpha():
+    pass
+
+def manager():
+    return object()
+
+def main():
+    with manager() as verify_alpha:
+        pass
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
+    def test_ast_coverage_rejects_multiple_with_item_verifier_shadow(self):
+        source = """def verify_alpha():
+    pass
+
+def manager():
+    return object()
+
+def main():
+    with manager() as item, manager() as verify_alpha:
+        pass
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
+    def test_ast_coverage_keeps_direct_call_after_unrelated_with_alias(self):
+        source = """def verify_alpha():
+    pass
+
+def manager():
+    return object()
+
+def main():
+    with manager() as manager_value:
+        pass
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            [],
+        )
+
+    def test_ast_coverage_rejects_except_as_verifier_shadow(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    try:
+        raise ValueError()
+    except ValueError as verify_alpha:
+        pass
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
+    def test_ast_coverage_keeps_direct_call_after_unrelated_except_alias(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    try:
+        raise ValueError()
+    except ValueError as error:
+        pass
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            [],
+        )
+
+    def test_async_main_with_async_with_fails_closed(self):
+        source = """def verify_alpha():
+    pass
+
+async def main():
+    async with manager() as verify_alpha:
+        pass
+"""
+        with self.assertRaisesRegex(archive_scan.ScanError, "async main"):
+            archive_scan.uncovered_verify_functions(source)
+
     def test_ast_coverage_accepts_calls_in_if_try_loop_and_with(self):
         source = """def verify_if():
     pass
