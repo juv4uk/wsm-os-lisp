@@ -230,6 +230,7 @@ const
   PINNED_TARGET_SHA256 = 'ca9eab483faac8a09ff05adfe547b93e03580e1c78ee896c698ea2453e375ed5';
   REAL_OBJ_DIGEST = '1b35451ee9ce4db304cc2cedc9fa0d275827625a7cb1d7dec5f2c78cf9cbbb27';
   REAL_ASM_DIGEST = '5a1d7399b0cd1f0b257fc379b332d5689745b2ef36114eba7ad541d3f3ea2105';
+  BAD_SHA256 = '0000000000000000000000000000000000000000000000000000000000000000';
   HISTORICAL_CML_SHA = '1266c83e26232d69d04ef71ce5bcf0bd8b745353';
   HISTORICAL_TARGET_SHA256 = '0752434756206092dd5e417ceb9a9dab76c47dff734f9990fbe7a454cec3bb97';
 var
@@ -288,12 +289,12 @@ begin
 
   { 4. Розбіжність дайджесту об'єкта. }
   E := GoodEnvelope;
-  V := ValidateEnvelope(E, 'deadbeef', REAL_ASM_DIGEST, PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  V := ValidateEnvelope(E, BAD_SHA256, REAL_ASM_DIGEST, PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('object_digest_mismatch', V, False, vcObjectDigestMismatch);
 
   { 5. Розбіжність дайджесту асемблера. }
   E := GoodEnvelope;
-  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, 'deadbeef', PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, BAD_SHA256, PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('assembly_digest_mismatch', V, False, vcAssemblyDigestMismatch);
 
   { 6. Непідтримувана версія схеми. }
