@@ -59,7 +59,7 @@ mkdir -p extracted
 if ! tar -xzf archive-1.tar.gz -C extracted; then
   fail "archive extraction failed"
 fi
-compiler="$(find extracted -type f \\( -name ppcrossx64 -o -name ppcx64 \\) -print -quit)"
+compiler="$(find extracted -type f \( -name ppcrossx64 -o -name ppcx64 \) -print -quit)"
 [[ -n "$compiler" ]] || fail "archive contains no x86_64 FPC compiler binary"
 chmod +x "$compiler"
 if ! "$compiler" -iVDW > compiler-version.txt 2>&1; then
