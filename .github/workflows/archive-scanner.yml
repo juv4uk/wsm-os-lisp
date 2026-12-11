@@ -9,6 +9,7 @@ on:
       - "scripts/scan-archive.py"
       - "tests/test_archive_scan.py"
       - "tests/test_archive_scanner.py"
+      - "tests/test_archive_classification.py"
 
 permissions:
   contents: read
@@ -27,6 +28,9 @@ jobs:
 
       - name: Test archive scanner marker recognition
         run: python3 -m unittest discover -s tests -p 'test_archive_scanner.py'
+
+      - name: Test archive scanner classification regressions
+        run: python3 -m unittest discover -s tests -p 'test_archive_classification.py' -v
 
       - name: Scan TODOs, documentation candidates, pins and test wiring
         shell: bash
