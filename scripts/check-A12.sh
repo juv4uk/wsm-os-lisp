@@ -8,4 +8,5 @@ if ! command -v qemu-system-x86_64 >/dev/null || ! compgen -G '/usr/share/OVMF/O
     exit 75
   fi
 fi
+bash scripts/check-A12-generation.sh
 bash scripts/check-gc-root-map-wire.sh
