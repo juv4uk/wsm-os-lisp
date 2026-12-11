@@ -12,6 +12,7 @@
     (:agent A7 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A7.sh" :expected "PASS|FAIL" :artifact "evidence/A7.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A8 :step 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :script "scripts/check-policy-enforcement.py" :expected "PASS|FAIL" :artifact "evidence/A8-policy-enforcement.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A9 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/A9.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A9 :step 2 :workflow ".github/workflows/a9-gate-measurement.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/A9-step2.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A10 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A10.sh" :expected "PASS|FAIL" :artifact "evidence/A10.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A11 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A11.sh" :expected "PASS|FAIL" :artifact "evidence/A11.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A12 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A12.sh" :expected "PASS|FAIL" :artifact "evidence/A12.digest" :run_id nil :sha256 nil :status :planned)
