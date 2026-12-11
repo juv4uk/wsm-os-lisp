@@ -1,0 +1,14 @@
+{
+  "commit": "e319ad6c2b40e9b570269ec1e09a6dc41a403aa1",
+  "fpc_version": "3.3.1",
+  "inputs": {
+    "docs/reference/ulisp_core_ref.py": "0848bb86a287aea88930cad93932e597c728abdec927a2985812c0fdd1349815",
+    "src/uheap.pas": "6c1578bee18aa533927b23741051c9371d5ead97ac8a02a0bfb0e824b51e3acc",
+    "src/ulisp_core.pas": "94a1b835e8f92a0cfb6a759f69211ee983c975a3a346f4d6b3fc1216b240f0c4",
+    "tests/fpc/test_ulisp_core.pas": "4e88773c17b3d6d1b40d6023ecaaf888594b928ab8c2fb6c3a87cd3d12779a5e"
+  },
+  "log_sha256": "cddcea98f906a30f09bb1ba7e5741944d5950c0e38fef0c447679f14fd519fa6",
+  "schema": "wsm-os-lisp/ulisp-hosted-step1/1",
+  "scope": "hosted ULisp core Step 1 only; not SENS artifact, UEFI, GUI integration or physical parity",
+  "status": "PASS"
+}
