@@ -1535,5 +1535,81 @@ def main():
         )
 
 
+    def test_selftest_coverage_rejects_list_comprehension_only_call(self):
+        source = """def verify_list():
+    return True
+
+def main():
+    [verify_list() for item in []]
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_list"])
+        self.assertEqual(missing, ["verify_list"])
+
+    def test_selftest_coverage_rejects_set_dict_and_generator_comprehension_calls(self):
+        source = """def verify_set():
+    return True
+
+def verify_dict():
+    return True
+
+def verify_generator():
+    return True
+
+def main():
+    {verify_set() for item in [1]}
+    {item: verify_dict() for item in [1]}
+    (verify_generator() for item in [1])
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(
+            defined,
+            ["verify_dict", "verify_generator", "verify_set"],
+        )
+        self.assertEqual(
+            missing,
+            ["verify_dict", "verify_generator", "verify_set"],
+        )
+
+    def test_selftest_coverage_ignores_comprehension_local_target_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    [verify_required for verify_required in []]
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, [])
+
+    def test_selftest_coverage_rejects_outer_walrus_binding_in_comprehension(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    [(verify_required := replacement) for item in []]
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_keeps_direct_call_outside_comprehension(self):
+        source = """def verify_direct():
+    return True
+
+def verify_hidden():
+    return True
+
+def main():
+    [verify_hidden() for item in [1]]
+    verify_direct()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_direct", "verify_hidden"])
+        self.assertEqual(missing, ["verify_hidden"])
+
+
 if __name__ == "__main__":
     unittest.main()
