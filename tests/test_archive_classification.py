@@ -272,6 +272,46 @@ jobs:
                     f"{path} is an actual run-step invocation",
                 )
 
+    def test_shell_existence_probes_are_not_execution(self):
+        workflow = """jobs:
+  verify:
+    steps:
+      - name: Probe files
+        run: |
+          test -f tests/test-file-probe.py
+          [[ -f tests/test-bracket-probe.py ]]
+          if test -e tests/test-if-probe.py; then echo present; fi
+          command -v tests/test-command-v.py
+"""
+        commands = archive_scan.workflow_run_commands(workflow)
+        paths = [
+            "tests/test-file-probe.py",
+            "tests/test-bracket-probe.py",
+            "tests/test-if-probe.py",
+            "tests/test-command-v.py",
+        ]
+        self.assertTrue(all(
+            not archive_scan.command_executes_path(path, commands)
+            for path in paths
+        ))
+
+    def test_only_interpreter_command_is_execution_witness(self):
+        workflow = """jobs:
+  verify:
+    steps:
+      - name: Probe then run
+        run: |
+          if test -f tests/test-probe.py; then echo present; fi
+          python3 tests/test-live.py
+"""
+        commands = archive_scan.workflow_run_commands(workflow)
+        self.assertFalse(
+            archive_scan.command_executes_path("tests/test-probe.py", commands)
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path("tests/test-live.py", commands)
+        )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
