@@ -134,12 +134,15 @@ procedure FBClear(var fb: TFramebuffer);
 
 implementation
 
+uses
+  SysUtils;
+
 function RowBytesFor(AWidth: LongInt): LongInt;
 begin
   if AWidth <= 0 then
     Result := 0
   else
-    Result := (AWidth + 7) div 8;
+    Result := LongInt((Int64(AWidth) + 7) div 8);
 end;
 
 function PixelMask(lo, hi: LongInt): Byte;
@@ -148,6 +151,10 @@ var
 begin
   if lo < 0 then
     lo := 0;
+  if lo > 8 then
+    lo := 8;
+  if hi < 0 then
+    hi := 0;
   if hi > 8 then
     hi := 8;
   if lo >= hi then
@@ -161,7 +168,22 @@ end;
 
 function BitForX(x: LongInt): LongInt;
 begin
-  Result := 7 - (x mod 8);
+  { Pascal DIV/MOD keep the sign of a negative operand. Normalize to
+    the mathematical modulo so this helper is total for every LongInt. }
+  Result := 7 - ((x mod 8 + 8) mod 8);
+end;
+
+function RegionIsValid(const r: TRegion): Boolean;
+var
+  i: LongInt;
+begin
+  Result := False;
+  if (r.count < 0) or (r.count > MAX_BANDS) then
+    Exit;
+  for i := 0 to r.count - 1 do
+    if (r.bands[i].count < 0) or (r.bands[i].count > MAX_SPANS) then
+      Exit;
+  Result := True;
 end;
 
 { ------------------------------------------------------------------ }
@@ -179,6 +201,8 @@ var
   b: LongInt;
 begin
   Result := False;
+  if (r.count < 0) or (r.count > MAX_BANDS) then
+    Exit;
   { Шукаємо наявну смугу для цього рядка. }
   b := -1;
   for i := 0 to r.count - 1 do
@@ -196,7 +220,7 @@ begin
     r.bands[b].count := 0;
     Inc(r.count);
   end;
-  if r.bands[b].count >= MAX_SPANS then
+  if (r.bands[b].count < 0) or (r.bands[b].count >= MAX_SPANS) then
     Exit;
   r.bands[b].spans[r.bands[b].count].x1 := x1;
   r.bands[b].spans[r.bands[b].count].x2 := x2;
@@ -209,6 +233,8 @@ var
   i, k: LongInt;
 begin
   Result := False;
+  if not RegionIsValid(r) then
+    Exit;
   for i := 0 to r.count - 1 do
     if r.bands[i].y = y then
       for k := 0 to r.bands[i].count - 1 do
@@ -225,7 +251,7 @@ end;
 
 procedure FBInit(var fb: TFramebuffer; AWidth, AHeight: LongInt);
 var
-  size: LongInt;
+  size: QWord;
 begin
   if AWidth < 0 then
     AWidth := 0;
@@ -235,11 +261,15 @@ begin
   fb.height := AHeight;
   fb.rowBytes := RowBytesFor(AWidth);
   fb.data := nil;
-  size := fb.rowBytes * fb.height;
+  size := QWord(fb.rowBytes) * QWord(fb.height);
+  { The public ABI uses LongInt dimensions and byte counts. Reject a
+    product that cannot be represented before asking the allocator. }
+  if size > QWord(High(LongInt)) then
+    raise ERangeError.Create('розмір framebuffer перевищує межу LongInt');
   if size > 0 then
   begin
-    GetMem(fb.data, size);
-    FillChar(fb.data^, size, 0);
+    GetMem(fb.data, PtrUInt(size));
+    FillChar(fb.data^, PtrUInt(size), 0);
   end;
   RegionInit(fb.clip);
   fb.clipWhole := True;   { за замовчуванням — весь екран }
@@ -257,6 +287,8 @@ end;
 
 procedure FBSetClip(var fb: TFramebuffer; const r: TRegion);
 begin
+  if not RegionIsValid(r) then
+    raise ERangeError.Create('пошкоджена структура регіону відсікання');
   fb.clip := r;          { копія за значенням }
   fb.clipWhole := False;
 end;
@@ -319,10 +351,57 @@ begin
 end;
 
 { Внутрішнє: інтервали відсікання для рядка y у координатах екрана. }
+procedure AddUnionSpan(var spans: TSpanArray; var cnt: LongInt;
+  x1, x2: LongInt; var overflow: Boolean);
+var
+  first, afterLast, i: LongInt;
+begin
+  if x1 >= x2 then
+    Exit;
+
+  { Keep spans sorted, disjoint and non-adjacent. Insert the new span
+    into the existing union, absorbing every overlap and touching edge. }
+  first := 0;
+  while (first < cnt) and (spans[first].x2 < x1) do
+    Inc(first);
+
+  afterLast := first;
+  while (afterLast < cnt) and (spans[afterLast].x1 <= x2) do
+  begin
+    if spans[afterLast].x1 < x1 then
+      x1 := spans[afterLast].x1;
+    if spans[afterLast].x2 > x2 then
+      x2 := spans[afterLast].x2;
+    Inc(afterLast);
+  end;
+
+  if afterLast > first then
+  begin
+    spans[first].x1 := x1;
+    spans[first].x2 := x2;
+    for i := afterLast to cnt - 1 do
+      spans[first + 1 + i - afterLast] := spans[i];
+    Dec(cnt, afterLast - first - 1);
+    Exit;
+  end;
+
+  if cnt >= MAX_SPANS then
+  begin
+    overflow := True;
+    Exit;
+  end;
+  for i := cnt downto first + 1 do
+    spans[i] := spans[i - 1];
+  spans[first].x1 := x1;
+  spans[first].x2 := x2;
+  Inc(cnt);
+end;
+
 procedure FBClippedSpans(var fb: TFramebuffer; y: LongInt;
   out spans: TSpanArray; out cnt: LongInt);
 var
-  i: LongInt;
+  i, k: LongInt;
+  overflow: Boolean;
 begin
   cnt := 0;
   if fb.clipWhole then
@@ -332,16 +411,26 @@ begin
     cnt := 1;
     Exit;
   end;
+  { fb is a public record; reject a corrupted in-place clip rather than
+    indexing beyond its fixed arrays. }
+  if not RegionIsValid(fb.clip) then
+    Exit;
+
+  overflow := False;
   for i := 0 to fb.clip.count - 1 do
     if fb.clip.bands[i].y = y then
-    begin
-      { Смуга одна на рядок, але інтервалів у ній може бути кілька. }
-      cnt := fb.clip.bands[i].count;
-      if cnt > MAX_SPANS then
-        cnt := MAX_SPANS;
-      spans := fb.clip.bands[i].spans;
-      Exit;
-    end;
+      for k := 0 to fb.clip.bands[i].count - 1 do
+      begin
+        AddUnionSpan(spans, cnt,
+          fb.clip.bands[i].spans[k].x1,
+          fb.clip.bands[i].spans[k].x2, overflow);
+        if overflow then
+        begin
+          { Fail closed if the union cannot fit in the bounded output. }
+          cnt := 0;
+          Exit;
+        end;
+      end;
 end;
 
 procedure FBPutPixel(var fb: TFramebuffer; x, y: LongInt; AOn: Boolean);
