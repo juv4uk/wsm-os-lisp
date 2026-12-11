@@ -14,6 +14,36 @@ SPEC.loader.exec_module(archive_scan)
 
 
 class ArchiveClassificationTests(unittest.TestCase):
+    def test_scanner_main_calls_every_defined_selftest(self):
+        source = (ROOT / "scripts" / "scan-archive.py").read_text(
+            encoding="utf-8"
+        )
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertGreaterEqual(len(defined), 5)
+        self.assertEqual(missing, [])
+
+    def test_selftest_coverage_detects_uninvoked_verifier(self):
+        source = """def verify_called():
+    return True
+
+def verify_omitted():
+    return False
+
+def main():
+    verify_called()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_called", "verify_omitted"])
+        self.assertEqual(missing, ["verify_omitted"])
+
+    def test_selftest_coverage_fails_closed_on_invalid_source(self):
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.scanner_self_test_coverage("def verify_broken(:")
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.scanner_self_test_coverage(
+                "def verify_orphan():\\n    pass\\n"
+            )
+
     def test_dotted_pascal_unit_name_matches_documented_identifier(self):
         source = "unit wsm.bootinfo;\ninterface\n"
         names = archive_scan.source_documentation_names("src/wsm.bootinfo.pas", source)
