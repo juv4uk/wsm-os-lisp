@@ -17,7 +17,7 @@ on:
       - "src/uheap.pas"
       - "src/ulisp_core.pas"
       - "tests/fpc/test_ulisp_core.pas"
-      - "scripts/test-ulisp-core-reference.py"
+      - "docs/LISP-CORE-STEP1.uk.md"
       - ".github/workflows/gui-pascal-tests.yml"
   pull_request:
     paths:
@@ -27,6 +27,10 @@ on:
       - "docs/GOP-SURFACE.md"
       - "src/wsm.gop_surface.pas"
       - "scripts/test-gop-surface.pas"
+      - "src/uheap.pas"
+      - "src/ulisp_core.pas"
+      - "tests/fpc/test_ulisp_core.pas"
+      - "docs/LISP-CORE-STEP1.uk.md"
       - ".github/workflows/gui-pascal-tests.yml"
   workflow_dispatch:
 
@@ -78,7 +82,6 @@ jobs:
           python3 docs/reference/heap_ref.py
           python3 docs/reference/windows_ref.py
           python3 docs/reference/framebuffer_ref.py
-          python3 scripts/test-ulisp-core-reference.py | tee "$RUNNER_TEMP/ulisp-core-reference.log"
           python3 docs/reference/ulisp_core_ref.py | tee "$RUNNER_TEMP/ulisp_core_ref.log"
 
       - name: Compile and run all Pascal GUI reference tests
@@ -87,7 +90,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test windows_test framebuffer_test lisp_core_test ulisp_core_test; do
+          for test in region_test menubar_test heap_test windows_test framebuffer_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
               -FE"$OUT" -FU"$OUT" -Fudocs/reference \
@@ -98,6 +101,11 @@ jobs:
           fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
             scripts/test-gop-surface.pas
           "$OUT/test-gop-surface" | tee "$RUNNER_TEMP/gop-surface-test.log"
+
+          echo "=== ulisp core in src ==="
+          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
+            tests/fpc/test_ulisp_core.pas
+          "$OUT/test_ulisp_core" | tee "$RUNNER_TEMP/ulisp-core-test.log"
 
       - name: Upload GUI test logs
         if: always()
@@ -111,6 +119,5 @@ jobs:
             ${{ runner.temp }}/windows_test.log
             ${{ runner.temp }}/gop-surface-test.log
             ${{ runner.temp }}/ulisp-core-test.log
-            ${{ runner.temp }}/ulisp-core-reference.log
             ${{ runner.temp }}/ulisp_core_ref.log
           if-no-files-found: warn
