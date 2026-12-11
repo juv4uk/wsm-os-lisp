@@ -9,6 +9,7 @@
     (:agent A4 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A4.sh" :expected "PASS|FAIL" :artifact "evidence/A4.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A5 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A5.sh" :expected "PASS|FAIL" :artifact "evidence/A5.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A6 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A6.sh" :expected "PASS|FAIL" :artifact "evidence/A6.digest" :run_id nil :sha256 nil :status :planned)
+   (:agent A6 :step 2 :workflow ".github/workflows/fpc-archive-identity.yml" :script "scripts/probe-fpc-archive-identity.sh" :expected "PASS|FAIL" :artifact "evidence/A6-archive-identity.digest" :run-id "pending" :digest "pending" :gate "PENDING" :status "PLANNED")
     (:agent A7 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A7.sh" :expected "PASS|FAIL" :artifact "evidence/A7.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A8 :step 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :script "scripts/check-policy-enforcement.py" :expected "PASS|FAIL" :artifact "evidence/A8-policy-enforcement.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A9 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/A9.digest" :run_id nil :sha256 nil :status :planned)
