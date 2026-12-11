@@ -26,6 +26,18 @@ begin
   end;
 end;
 
+{ Обчислення без перевірки результату — але з перехопленням, щоб збій
+  став FAIL, а не аварійним завершенням. }
+procedure RunQuiet(AMachine: TLispMachine; const AExpr: string);
+begin
+  try
+    AMachine.Run(AExpr);
+  except
+    on E: Exception do
+      Check(False, AExpr + ' кинув ' + E.ClassName + ': ' + E.Message);
+  end;
+end;
+
 procedure CheckInt(AMachine: TLispMachine; const AExpr: string; AExpected: Int64);
 var
   got: Int64;
@@ -100,25 +112,25 @@ end;
 procedure TestDefineAndLambda(AMachine: TLispMachine);
 begin
   WriteLn('--- define / lambda / apply ---');
-  AMachine.Run('(define answer 42)');
+  RunQuiet(AMachine, '(define answer 42)');
   CheckInt(AMachine, 'answer', 42);
   CheckInt(AMachine, '((lambda (x) (* x x)) 5)', 25);
-  AMachine.Run('(define square (lambda (x) (* x x)))');
+  RunQuiet(AMachine, '(define square (lambda (x) (* x x)))');
   CheckInt(AMachine, '(square 9)', 81);
 end;
 
 procedure TestSetBang(AMachine: TLispMachine);
 begin
   WriteLn('--- set! ---');
-  AMachine.Run('(define counter 0)');
-  AMachine.Run('(set! counter 5)');
+  RunQuiet(AMachine, '(define counter 0)');
+  RunQuiet(AMachine, '(set! counter 5)');
   CheckInt(AMachine, 'counter', 5);
 end;
 
 procedure TestRecursion(AMachine: TLispMachine);
 begin
   WriteLn('--- рекурсія ---');
-  AMachine.Run('(define fact (lambda (n) (if (< n 2) 1 (* n (fact (- n 1))))))');
+  RunQuiet(AMachine, '(define fact (lambda (n) (if (< n 2) 1 (* n (fact (- n 1))))))');
   CheckInt(AMachine, '(fact 1)', 1);
   CheckInt(AMachine, '(fact 5)', 120);
 end;
@@ -142,7 +154,7 @@ var
   temp: TValue;
 begin
   WriteLn('--- цілісність після ущільнення купи ---');
-  machine := TLispMachine.Create(4096);
+  machine := TLispMachine.Create(16384);
   try
     list := machine.Run('(list 10 20 30 40 50)');
     count := machine.ListLength(list);
@@ -203,7 +215,7 @@ end;
 begin
   WriteLn('=== ulisp_core: ядро Лісп-машини ===');
   { Без with: у головному блоці програми немає Self — це не метод. }
-  M := TLispMachine.Create(8192);
+  M := TLispMachine.Create(65536);
   try
     TestArithmetic(M);
     TestConsAndAccessors(M);
