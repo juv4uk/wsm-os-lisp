@@ -56,11 +56,23 @@ def test_hardening_not_rt():
     
     subj = {'evidence_kind': 'HARDENING', 'scope': 'GP107', 'features': ['IBT', 'SLS', 'kCFI']}
     ref = {'evidence_kind': 'HARDENING', 'scope': 'GP107', 'features': ['IBT', 'SLS', 'kCFI']}
+    result_missing, detail_missing = compare_evidence(subj, ref)
+    assert result_missing == 'N/A', f"Expected N/A without binary identity, got {result_missing}"
+    assert "missing sha-256 provenance" in detail_missing["reason"].lower(), (
+        f"Expected fail-closed missing-identity reason, got: {detail_missing['reason']}"
+    )
+
+    # With explicit artifact identity present, HARDENING can match at its own
+    # feature level; this still does not prove PREEMPT_RT real-time behavior.
+    subj["module_sha256"] = "a" * 64
+    ref["module_sha256"] = "b" * 64
     result, detail = compare_evidence(subj, ref)
-    assert result == 'MATCH', f"Expected MATCH for HARDENING, got {result}"
-    # The key: verification_status must remain NOT_VERIFIED for RT
-    # (This is enforced by the caller, not the comparator alone)
-    print("✓ Test 6 PASSED: HARDENING MATCH noted, but verification_status stays NOT_VERIFIED for RT")
+    assert result == 'MATCH', f"Expected feature-level MATCH for identified HARDENING, got {result}"
+    assert "NOT PREEMPT_RT" in detail["reason"], (
+        f"Expected explicit RT boundary, got: {detail['reason']}"
+    )
+    # The key: verification_status must remain NOT_VERIFIED for RT.
+    print("✓ Test 6 PASSED: missing identity fails closed; identified HARDENING matches only at feature level, not RT")
 
 
 def test_uvm_crc_separation():
