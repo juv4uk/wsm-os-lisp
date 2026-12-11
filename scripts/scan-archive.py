@@ -131,15 +131,18 @@ def scan_markers(rel, source):
     suffix = Path(rel).suffix.lower()
     findings = []
 
+    comment_markers = set()
     for line_number, comment in comment_segments(rel, source):
         match = MARKER.match(comment)
         if match:
+            marker = match.group(1).upper()
+            comment_markers.add((line_number, marker))
             findings.append({
                 "kind": "todo-marker",
                 "status": ":unverified",
                 "path": rel,
                 "line": line_number,
-                "marker": match.group(1).upper(),
+                "marker": marker,
                 "excerpt": comment.strip()[:160],
             })
 
@@ -147,12 +150,15 @@ def scan_markers(rel, source):
         for line_number, line in enumerate(source.splitlines(), 1):
             match = DOC_LABEL.match(line)
             if match:
+                marker = match.group(1).upper()
+                if (line_number, marker) in comment_markers:
+                    continue
                 findings.append({
                     "kind": "todo-marker",
                     "status": ":unverified",
                     "path": rel,
                     "line": line_number,
-                    "marker": match.group(1).upper(),
+                    "marker": marker,
                     "excerpt": line.strip()[:160],
                 })
 
