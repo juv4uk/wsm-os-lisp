@@ -1,0 +1,46 @@
+# A8-2 «Політика без зубів», частина 2 — один workflow, один gate.
+# Гейт A8 (48883981682) показав: 5 check scripts without an automated gate.
+# Цей workflow закриває першу з п'яти — check-cml-provenance.sh.
+name: GATE cml provenance
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/gate-cml-provenance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Прогнати check-cml-provenance.sh
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          bash scripts/check-cml-provenance.sh > prov.log 2>&1
+          code=$?
+          tail -5 prov.log
+          sha=$(sha256sum scripts/check-cml-provenance.sh | awk '{print $1}')
+          echo "DIGEST: $sha"
+          if [ $code -eq 0 ]; then
+            echo "RESULT: PASS check-cml-provenance.sh exit=0"
+            echo "RESULT: PASS check-cml-provenance.sh exit=0" > evidence/result.txt
+          else
+            why=$(grep -vE '^\s*$' prov.log | tail -1)
+            echo "RESULT: FAIL exit=$code :: $why"
+            echo "RESULT: FAIL exit=$code :: $why" > evidence/result.txt
+          fi
+          { echo "sha256  scripts/check-cml-provenance.sh"; echo "$sha  scripts/check-cml-provenance.sh"; } > evidence/digests.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-cml-provenance
+          path: evidence/
