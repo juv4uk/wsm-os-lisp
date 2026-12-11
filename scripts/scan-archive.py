@@ -1182,12 +1182,12 @@ def scanner_self_test_coverage(source_text):
 
         def visit_For(self, node):
             self.visit(node.iter)
+            # A for-target is a function-local binding even if the iterable
+            # is empty and the target is never assigned at runtime.
+            self.visit(node.target)
             nonempty = self._known_nonempty_iterable(node.iter)
             if nonempty is False:
                 return self._visit_block(node.orelse)
-            # A nonempty or unknown iterable may assign the loop target.
-            # Visit the target before considering a body call as evidence.
-            self.visit(node.target)
             if nonempty is True:
                 return self._visit_block(node.body)
             self._visit_binding_only(node.body)
