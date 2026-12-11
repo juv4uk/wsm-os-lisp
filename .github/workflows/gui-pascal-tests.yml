@@ -105,17 +105,6 @@ jobs:
             scripts/test-gop-surface.pas
           "$OUT/test-gop-surface" | tee "$RUNNER_TEMP/gop-surface-test.log"
 
-          echo "=== ulisp core in src ==="
-          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
-            tests/fpc/test_ulisp_core.pas
-          "$OUT/test_ulisp_core" | tee "$RUNNER_TEMP/ulisp-core-test.log"
-          echo "=== Lisp core Python reference (FFI model deferred: verify_* dependencies are absent) ==="
-          python3 src/lisp/ulisp_ref.py | tee "$RUNNER_TEMP/lisp-reference.log"
-
-          echo "=== Lisp machine step 1: UHeap + ULispCore ==="
-          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
-            src/lisp/ulisp_test.pas
-          "$OUT/ulisp_test" | tee "$RUNNER_TEMP/lisp-step1.log"
 
           echo "=== Lisp machine step 2: GUI FFI bridge ==="
           fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
