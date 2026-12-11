@@ -1,0 +1,35 @@
+name: check-a8-policy
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/check-a8-policy.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run policy enforcement gate
+        id: g
+        run: |
+          set +e
+          if [ -f scripts/check-policy-enforcement.py ]; then
+            OUT=$(python3 scripts/check-policy-enforcement.py 2>&1); RC=$?
+          else
+            OUT="script absent"; RC=2
+          fi
+          echo "$OUT" | tail -5
+          DIG=$(sha256sum policy-enforcement.lisp 2>/dev/null | awk '{print $1}')
+          mkdir -p evidence
+          printf '%s\n' "${DIG:-none}  policy-enforcement.lisp" > evidence/a8-policy.digest
+          echo "digest=${DIG:-none}" >> "$GITHUB_OUTPUT"
+          if [ $RC -eq 0 ]; then echo "RESULT: PASS"; echo "result=PASS" >> "$GITHUB_OUTPUT"
+          else echo "RESULT: FAIL rc=$RC"; echo "result=FAIL" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-a8
+          path: evidence/a8-policy.digest
+      - run: echo "DIGEST=${{ steps.g.outputs.digest }} RESULT=${{ steps.g.outputs.result }}"
