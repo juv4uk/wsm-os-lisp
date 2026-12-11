@@ -1611,5 +1611,75 @@ def main():
         self.assertEqual(missing, ["verify_hidden"])
 
 
+    def test_selftest_coverage_rejects_with_as_verifier_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    with manager as verify_required:
+        verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_second_target_in_multiple_with_items(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    with first_manager as resource, second_manager as verify_required:
+        verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_except_as_verifier_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    try:
+        raise RuntimeError("trigger handler")
+    except RuntimeError as verify_required:
+        pass
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_keeps_unrelated_with_and_except_aliases(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    try:
+        with manager as resource:
+            pass
+    except RuntimeError as error:
+        pass
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, [])
+
+    def test_selftest_coverage_keeps_nested_async_with_target_in_nested_scope(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    async def nested():
+        async with manager as verify_required:
+            verify_required()
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, [])
+
+
 if __name__ == "__main__":
     unittest.main()
