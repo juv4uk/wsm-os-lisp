@@ -1244,6 +1244,55 @@ def main():
 """
         self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
 
+    def test_ast_coverage_rejects_match_as_star_and_mapping_rest_shadowing(self):
+        fixtures = {
+            "match-as": """def verify_as():
+    pass
+
+def main():
+    match {"kind": "value"}:
+        case {"kind": "value"} as verify_as:
+            pass
+    verify_as()
+""",
+            "match-star": """def verify_star():
+    pass
+
+def main():
+    match [1, 2]:
+        case [*verify_star]:
+            pass
+    verify_star()
+""",
+            "match-mapping-rest": """def verify_rest():
+    pass
+
+def main():
+    match {"kind": "value", "other": 1}:
+        case {"kind": "value", **verify_rest}:
+            pass
+    verify_rest()
+""",
+        }
+        for label, source in fixtures.items():
+            with self.subTest(pattern_capture=label):
+                self.assertEqual(
+                    archive_scan.uncovered_verify_functions(source),
+                    ["verify_as" if label == "match-as" else "verify_star" if label == "match-star" else "verify_rest"],
+                )
+
+    def test_ast_coverage_preserves_direct_call_with_unrelated_match_capture(self):
+        source = """def verify_live():
+    pass
+
+def main():
+    match [1, 2]:
+        case [captured, *tail]:
+            pass
+    verify_live()
+"""
+        self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
+
     def test_ast_coverage_fails_closed_for_syntax_error_or_missing_main(self):
         with self.assertRaises(archive_scan.ScanError):
             archive_scan.uncovered_verify_functions("def verify_bad(:\n")
