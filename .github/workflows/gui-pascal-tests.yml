@@ -16,6 +16,7 @@ on:
       - "scripts/test-gop-surface.pas"
       - "src/uheap.pas"
       - "src/ulisp_core.pas"
+      - "src/lisp/**"
       - "tests/fpc/test_ulisp_core.pas"
       - "docs/LISP-CORE-STEP1.uk.md"
       - ".github/workflows/gui-pascal-tests.yml"
@@ -29,6 +30,7 @@ on:
       - "scripts/test-gop-surface.pas"
       - "src/uheap.pas"
       - "src/ulisp_core.pas"
+      - "src/lisp/**"
       - "tests/fpc/test_ulisp_core.pas"
       - "docs/LISP-CORE-STEP1.uk.md"
       - ".github/workflows/gui-pascal-tests.yml"
@@ -106,6 +108,20 @@ jobs:
           fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
             tests/fpc/test_ulisp_core.pas
           "$OUT/test_ulisp_core" | tee "$RUNNER_TEMP/ulisp-core-test.log"
+          echo "=== Lisp clean-room Python reference ==="
+          python3 src/lisp/ulisp_ref.py | tee "$RUNNER_TEMP/lisp-reference.log"
+          python3 src/lisp/ulisp_ffi_ref.py | tee "$RUNNER_TEMP/lisp-ffi-reference.log"
+
+          echo "=== Lisp machine step 1: UHeap + ULispCore ==="
+          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
+            src/lisp/ulisp_test.pas
+          "$OUT/ulisp_test" | tee "$RUNNER_TEMP/lisp-step1.log"
+
+          echo "=== Lisp machine step 2: GUI FFI bridge ==="
+          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
+            src/lisp/ulisp_ffi_test.pas
+          "$OUT/ulisp_ffi_test" | tee "$RUNNER_TEMP/lisp-step2.log"
+
 
       - name: Upload GUI test logs
         if: always()
@@ -119,5 +135,9 @@ jobs:
             ${{ runner.temp }}/windows_test.log
             ${{ runner.temp }}/gop-surface-test.log
             ${{ runner.temp }}/ulisp-core-test.log
+            ${{ runner.temp }}/lisp-reference.log
+            ${{ runner.temp }}/lisp-ffi-reference.log
+            ${{ runner.temp }}/lisp-step1.log
+            ${{ runner.temp }}/lisp-step2.log
             ${{ runner.temp }}/ulisp_core_ref.log
           if-no-files-found: warn

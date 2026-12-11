@@ -137,4 +137,13 @@ git -C "$repo" add src/squashed.pas docs/squashed.md
 git -C "$repo" commit -q -m "squashed code and docs"
 expect_pass "squash commit contains code and docs" "$BASE" "$(git -C "$repo" rev-parse HEAD)"
 
+# 12. A module-local README is documentation for code in that module.
+new_repo
+mkdir -p "$repo/src/lisp"
+printf 'unit lisp_part;\n' > "$repo/src/lisp/lisp_part.pas"
+printf '# Lisp module docs\n' > "$repo/src/lisp/README.md"
+git -C "$repo" add src/lisp/lisp_part.pas src/lisp/README.md
+git -C "$repo" commit -q -m "module code and local README"
+expect_pass "module-local README documents module code" "$BASE" "$(git -C "$repo" rev-parse HEAD)"
+
 printf 'DOCS-IN-CHANGE-TESTS-PASS: %s scenarios\n' "$test_count"
