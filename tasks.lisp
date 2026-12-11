@@ -45,8 +45,8 @@
      (evidence-plan . "Run scripts/scan-archive.py in the isolated Archive Scanner workflow; retain the JSON inventory, raw log and SHA-256 digest in a run artifact.")
      (fail-safely . (("git inventory command fails" . "emit RESULT: FAIL and retain the raw error") ("gitlink and .gitmodules disagree" . "emit PIN-INTEGRITY-FAIL; never rewrite a pin") ("documentation or test wiring heuristic has no proof" . "label the candidate :unverified; do not promote it to a fact")))
      (origin . wsm-os-lisp)
-     (runner-workplan . (:agent A8 :step 2 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-     (status . :queued)
+     (runner-workplan . (:agent A8 :step 2 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+     (status . :in-progress)
      (description . "Repair the missing Archive Scanner with one read-only workflow gate and record the first reproducible archive inventory.")))
    ("LISP-MACHINE-HOSTED-STEP1-RUNNER-GATE" .
     ((priority . 10.0)
