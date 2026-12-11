@@ -209,6 +209,71 @@ jobs:
             )
         )
 
+    def test_unittest_discovery_honors_positional_start_and_pattern(self):
+        commands = "\\n".join(
+            [
+                "python3 -m unittest discover tests/unit 'test-selected.py'",
+                "python3 -m unittest discover tests/integration 'check_*.py'",
+            ]
+        )
+        for path in (
+            "tests/unit/test-selected.py",
+            "tests/integration/check_contract.py",
+        ):
+            with self.subTest(selected=path):
+                self.assertTrue(
+                    archive_scan.command_executes_path(path, commands)
+                )
+        for path in (
+            "test-selected.py",
+            "tests/test-selected.py",
+            "tests/unit/check_contract.py",
+            "tests/integration/test_contract.py",
+        ):
+            with self.subTest(not_selected=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} is outside the positional discovery selectors",
+                )
+
+    def test_unittest_discovery_honors_positional_top_level_directory(self):
+        commands = (
+            "python3 -m unittest discover tests/unit 'test_*.py' ."
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "tests/unit/test_contract.py", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "test_contract.py", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "tests/unit/check_contract.py", commands
+            )
+        )
+
+    def test_unittest_discovery_missing_selector_values_fail_closed(self):
+        commands = "\\n".join(
+            [
+                "python3 -m unittest discover -s",
+                "python3 -m unittest discover --pattern",
+                "python3 -m unittest discover -t",
+            ]
+        )
+        for path in (
+            "test_root.py",
+            "tests/test_root.py",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    "an incomplete discovery selector must not inherit defaults",
+                )
+
     def test_unittest_discovery_does_not_infer_from_echo_or_comments(self):
         workflow = """jobs:
   verify:
