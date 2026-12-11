@@ -119,7 +119,8 @@ begin
       (Frame.X1 = 15) and (Frame.Y1 = 14) and
       (Frame.X2 = 35) and (Frame.Y2 = 24));
     Check('pointercancel-finishes-drag',
-      (not ViewDragIsActive(Drag)) and (ViknoStan(Windows, 2) = svNormalnyi));
+      (not ViewDragIsActive(Drag)) and
+      (ViknoStan(Windows, 2, WindowState) and (WindowState = svNormalnyi)));
     Stats := CompositorCompose(Compositor, Windows, FB, @PaintWindow, nil);
     Check('cancel-compose-succeeds', Stats.Code = ceNone);
     Check('cancel-restores-original-pixels', FBGetPixel(FB, 16, 15) = 1);
