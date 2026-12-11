@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
+# A15 — verify the implementation ledger remains a valid acyclic task graph.
 set -euo pipefail
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT_DIR"
-python3 scripts/lisp-machine-audit-agent.py A15
+cd "$(dirname "$0")/.."
+bash scripts/check-task-dag.sh

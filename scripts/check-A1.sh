@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
+# A1 — verify the active SENS authority boundary at the WSM mechanism seam.
 set -euo pipefail
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT_DIR"
-python3 scripts/lisp-machine-audit-agent.py A1
+cd "$(dirname "$0")/.."
+bash scripts/check-semantic-authority.sh

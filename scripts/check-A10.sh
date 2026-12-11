@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
+# A10 — verify definition-capsule identity and explicitly historical provenance.
 set -euo pipefail
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT_DIR"
-python3 scripts/lisp-machine-audit-agent.py A10
+cd "$(dirname "$0")/.."
+bash scripts/check-definition-capsule.sh

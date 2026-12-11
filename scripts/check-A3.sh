@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
+# A3 — verify the pinned target ABI projection against its exact upstream commit.
 set -euo pipefail
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT_DIR"
-python3 scripts/lisp-machine-audit-agent.py A3
+cd "$(dirname "$0")/.."
+bash scripts/check-target-abi-authority.sh
