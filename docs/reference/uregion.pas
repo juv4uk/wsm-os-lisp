@@ -36,6 +36,7 @@ type
   end;
 
   TIntervalArray = array of TInterval;
+  TLongIntArray = array of LongInt;
 
 { Побудова }
 function RehionPorozhnii: TRehion;
@@ -148,7 +149,7 @@ begin
 end;
 
 { Усі рядки, які згадує хоч одна з двох областей, за зростанням. }
-function ZibratyRiadky(const A, B: TRehion): array of LongInt;
+function ZibratyRiadky(const A, B: TRehion): TLongIntArray;
 var
   I, J, N, Y: LongInt;
   Temp: array of LongInt;
