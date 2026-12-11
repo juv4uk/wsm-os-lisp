@@ -620,5 +620,6 @@
    (:agent A15 :step 1 :workflow ".github/workflows/agent-swarm.yml" :expected "PASS|FAIL" :artifact "evidence/A15.digest" :run-id 48883393298 :job-id 150330600001 :digest "3cd5555a207659f7862593173543fd4bdeab66955c7a0637d1b2f56b526ce9b0" :artifact-zip-sha256 "b0e7289d5789e961048442000035693c392c3c1d486a0615eb96415bcf45afcc" :gate "PASS" :result-line "RESULT: PASS" :scope "task-dag-only-not-graduation" :run-url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48883393298")
    (:agent A8 :quest "Політика без зубів" :run "48884118129" :digest "af8bdf25373458eb9f809ccaea50ba34244c10f4f453e6d6cbb3e6f19116f8e7" :gate PASS :xp 1)
 
+   (:agent A8 :quest "Політика без зубів" :run "48885314531" :digest "a4f79f0c5b950a9bf078fd77372794967134879f5b2dfb5f21621dfd3f86368c" :gate PASS :xp 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :log-sha256 "1f34f0c7af278bf01a79036e849b9ae9b5983159b11ce114bf2dd7af681c40bc" :artifact-id 16572987831 :result "RESULT: PASS" :run-url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48885314531")
  ))
 )
