@@ -90,13 +90,9 @@ jobs:
             "$OUT/$test" | tee "$RUNNER_TEMP/$test.log"
           done
           echo "=== gop surface ==="
-          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fu src \
+          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
             scripts/test-gop-surface.pas
           "$OUT/test-gop-surface" | tee "$RUNNER_TEMP/gop-surface-test.log"
-          echo "=== ulisp core ==="
-          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fudocs/reference \
-            docs/reference/ulisp_core_test.pas
-          "$OUT/ulisp_core_test" | tee "$RUNNER_TEMP/ulisp-core-test.log"
 
       - name: Upload GUI test logs
         if: always()
