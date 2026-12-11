@@ -176,14 +176,20 @@ class ViewTree:
         return base_x + x1, base_y + y1, base_x + x2, base_y + y2
 
     def hit(self, windows: list[Window], x: int, y: int) -> int | None:
-        for window in sorted((w for w in windows if w.visible), key=lambda w: w.z, reverse=True):
+        ordered = sorted((w for w in windows if w.visible), key=lambda w: w.z, reverse=True)
+        for index, window in enumerate(ordered):
             if not contains(window.rect, x, y):
+                continue
+            # A higher visible window blocks all lower windows at this point,
+            # even when its own view tree has no child at that coordinate.
+            if any(contains(higher.rect, x, y) for higher in ordered[:index]):
                 continue
             roots = [n for n in self.nodes if n.parent is None and n.window == window.ident]
             for root in reversed(roots):
                 hit = self._hit_node(root.ident, windows, x, y)
                 if hit is not None:
                     return hit
+            return None
         return None
 
     def _hit_node(self, ident: int, windows: list[Window], x: int, y: int) -> int | None:
