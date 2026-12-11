@@ -1,35 +1,28 @@
 unit ulisp_core;
 
-{ Ядро Лісп-машини: теговані комірки, атоми, cons, eval/apply.
-
-  ЧИСТА КІМНАТА: жодного рядка з чужого коду. Структура й семантика —
-  власні, описані в docs/GUI-CLEANROOM-SPEC.uk.md.
-
-  КЛЮЧОВЕ РІШЕННЯ. Комірки cons живуть НЕ в звичайному масиві, а в блоці
-  купи (uheap.pas), доступ до якого йде через handle. Саме тому ущільнення
-  купи не ламає посилань: handle лишається тим самим, змінюється лише
-  зсув у мастер-вказівнику.
-
-  Тег зберігається в трьох молодших бітах 32-бітного слова:
-    0 Nil, 1 Int, 2 Symbol, 3 Cons, 4 PrimFn, 5 Closure, 6 HandleBuf }
-
 {$mode objfpc}{$H+}
+
+{
+  ULisp core — clean-room tagged-word Lisp execution kernel.
+
+  TCell is a 32-bit value. The three low bits are the tag; the remaining
+  29 bits are an immediate signed integer, interned symbol id, primitive
+  id, or opaque THeap handle. Cons cells, closures, lexical environments,
+  and byte buffers live in uheap. No FFI-facing address or Pascal pointer
+  is exposed.
+
+  Heap compaction updates THeap master entries. Lisp words retain the same
+  handle payload, including links stored inside cons/closure/environment
+  blocks. This is the core identity invariant.
+
+  Deliberate Step 1 boundary: no parser, collector, scheduler, FFI, or GUI.
+  Values are created as S-expressions through the constructors below.
+}
 
 interface
 
 uses
   SysUtils, uheap;
-
-type
-  TCell = UInt32;
-
-  ELispError = class(Exception);
-
-  { Комірка cons: два 32-бітні слова. }
-  TConsRec = record
-    Car: TCell;
-    Cdr: TCell;
-  end;
 
 const
   TAG_MASK = 7;
@@ -41,599 +34,1182 @@ const
   TAG_CLOSURE = 5;
   TAG_HANDLE = 6;
 
-  { Int зберігається зі зсувом на 3 біти, тому діапазон 29-бітний знаковий. }
-  INT_MAX = 268435455;
-  INT_MIN = -268435456;
+  LISP_INT_MAX = 268435455;
+  LISP_INT_MIN = -268435456;
+  LISP_MAX_SYMBOLS = 512;
+  LISP_MAX_SYMBOL_NAME = 255;
+  LISP_MAX_ENV_BINDINGS = 48;
+  LISP_MAX_EVAL_DEPTH = 256;
+  LISP_DEFAULT_HEAP_BYTES = 1024 * 1024;
 
-  NIL_CELL: TCell = TAG_NIL;
+  PR_CONS = 0;
+  PR_CAR = 1;
+  PR_CDR = 2;
+  PR_EQ = 3;
+  PR_ATOM = 4;
+  PR_ADD = 5;
+  PR_SUB = 6;
+  PR_MUL = 7;
+  PR_DIV = 8;
+  PR_LT = 9;
+  PR_NUMEQ = 10;
+  PR_NULL = 11;
+  PR_COUNT = 12;
+
+  NIL_CELL: UInt32 = 0;
 
 type
-  { Closure: список параметрів, тіло, середовище. }
-  TClosureRec = record
+  TCell = UInt32;
+
+  ELispError = class(Exception);
+
+  { On-heap record layouts; these contain tagged words, never addresses. }
+  TConsRec = packed record
+    Car: TCell;
+    Cdr: TCell;
+  end;
+
+  TClosureRec = packed record
     Params: TCell;
     Body: TCell;
     Env: TCell;
   end;
 
+  TEnvEntry = packed record
+    Name: TCell;
+    Value: TCell;
+  end;
+
+  TEnvRec = packed record
+    Magic: LongWord;
+    Parent: TCell;
+    Count: LongInt;
+    Entries: array[0..LISP_MAX_ENV_BINDINGS - 1] of TEnvEntry;
+  end;
+
+  TBufferHeader = packed record
+    Magic: LongWord;
+    Size: LongInt;
+  end;
+
   TLisp = class
   private
     FHeap: THeap;
-    FConsHandle: Integer;      { блок купи, у якому лежить арена cons }
-    FConsCount: Integer;
-    FConsCap: Integer;
-    FAtoms: array of string;   { індекс = номер символу }
-    FClosures: array of TClosureRec;
-    FPrims: array of string;   { імена примітивів }
-    FGlobal: TCell;            { alist глобальних зв'язувань }
+    FAtoms: array of string;
+    FGlobal: TCell;
+    FEvalDepth: LongInt;
 
-    function ReadCons(AIndex: Integer): TConsRec;
-    procedure WriteCons(AIndex: Integer; const R: TConsRec);
-    function GrowConsArena: Boolean;
-    procedure AddPrim(const AName: string);
+    function AllocateBlock(const AData; ASize: LongInt): LongInt;
+    function AllocateBytes(const AData: TBytes): LongInt;
+    procedure ReadBlock(AHandle: LongInt; var ADestination; ASize: LongInt);
+    procedure WriteBlock(AHandle: LongInt; const ASource; ASize: LongInt);
+
+    function NewEnvironment(AParent: TCell): TCell;
+    function ReadEnvironment(AEnvironment: TCell): TEnvRec;
+    procedure WriteEnvironment(AEnvironment: TCell; const AData: TEnvRec);
+    function ReadCons(AValue: TCell): TConsRec;
+    function ReadClosure(AValue: TCell): TClosureRec;
+    function ReadBufferHeader(ABuffer: TCell): TBufferHeader;
+
+    function NewClosure(AParams, ABody, AEnvironment: TCell): TCell;
+    procedure ValidateParameters(AParams: TCell);
+    function ListLength(AList: TCell): LongInt;
+    function ListItem(AList: TCell; AIndex: LongInt): TCell;
+    function ListTail(AList: TCell; ACount: LongInt): TCell;
+    procedure RequireExact(AList: TCell; ACount: LongInt; const AName: string);
+    procedure RequireAtLeast(AList: TCell; ACount: LongInt; const AName: string);
+
+    function EvalInternal(AExpression, AEnvironment: TCell): TCell;
+    function EvalBody(ABody, AEnvironment: TCell): TCell;
+    function EvalCond(AClauses, AEnvironment: TCell): TCell;
+    function EvalArguments(AArguments, AEnvironment: TCell): TCell;
+    function ApplyList(AFunction, AArguments, AEnvironment: TCell): TCell;
+    function ApplyPrimitive(AId: LongInt; AArguments: TCell): TCell;
+
+    procedure SetExisting(AEnvironment, ASymbol, AValue: TCell);
+    function LookupInternal(ASymbol, AEnvironment: TCell): TCell;
+    function HandlePayload(AValue: TCell; AExpectedTag: LongInt): LongInt;
   public
-    constructor Create(AHeapBytes: Integer);
+    constructor Create(AHeapBytes: LongInt = LISP_DEFAULT_HEAP_BYTES);
     destructor Destroy; override;
 
-    { ── побудова значень ── }
+    { Tagged words and interned atoms. }
     function MakeInt(AValue: Int64): TCell;
+    function MakeNil: TCell;
     function MakeSym(const AName: string): TCell;
-    function Cons(const A, B: TCell): TCell;
-    function Car(const A: TCell): TCell;
-    function Cdr(const A: TCell): TCell;
+    function MakePrim(AId: LongInt): TCell;
+    function TagOf(AValue: TCell): LongInt;
+    function IsNil(AValue: TCell): Boolean;
+    function IsInt(AValue: TCell): Boolean;
+    function IsSym(AValue: TCell): Boolean;
+    function IsCons(AValue: TCell): Boolean;
+    function IsPrim(AValue: TCell): Boolean;
+    function IsClosure(AValue: TCell): Boolean;
+    function IsHandleBuf(AValue: TCell): Boolean;
+    function IntValue(AValue: TCell): LongInt;
+    function SymName(AValue: TCell): string;
 
-    { ── предикати ── }
-    function IsNil(const A: TCell): Boolean;
-    function IsInt(const A: TCell): Boolean;
-    function IsSym(const A: TCell): Boolean;
-    function IsCons(const A: TCell): Boolean;
-    function TagOf(const A: TCell): Integer;
-    function IntValue(const A: TCell): Int64;
-    function SymName(const A: TCell): string;
+    { Cons and list constructors. }
+    function Cons(const ACar, ACdr: TCell): TCell;
+    function Car(AValue: TCell): TCell;
+    function Cdr(AValue: TCell): TCell;
+    function ListOf(const AItems: array of TCell): TCell;
 
-    { ── обчислення ── }
-    function Eval(const A: TCell; Env: TCell): TCell;
-    function Apply(const Fn: TCell; const Args: array of TCell; Env: TCell): TCell;
+    { Lexical environment operations. }
+    function NewFrame(AParent: TCell): TCell;
+    function Bind(AEnvironment, ASymbol, AValue: TCell): TCell;
+    function Lookup(ASymbol, AEnvironment: TCell): TCell;
 
-    { ── службове ── }
-    function ConsCount: Integer;
-    procedure Compact;
-    function HeapHandle: Integer;
-    function HeapUsed: Integer;
-
-    { Розбір і друк — мінімальні, для тестів і REPL. }
-    function Parse(const AText: string): TCell;
-    function Print(const A: TCell): string;
-
-    { Вбудовані примітиви реєструються тут. }
+    { Function objects and evaluator. }
+    function MakeClosure(AParams, ABody, AEnvironment: TCell): TCell;
+    function Eval(AExpression, AEnvironment: TCell): TCell;
+    function Apply(AFunction: TCell; const AArguments: array of TCell;
+      AEnvironment: TCell): TCell;
     procedure InstallPrimitives;
+
+    { Opaque byte buffers. Release requires exclusive ownership: all copies
+      of the buffer word must be discarded by the caller before release. }
+    function MakeHandleBuf(ASize: LongInt): TCell;
+    function HandleBufSize(ABuffer: TCell): LongInt;
+    procedure HandleBufWrite(ABuffer: TCell; AOffset: LongInt;
+      const AData: array of Byte);
+    function HandleBufRead(ABuffer: TCell; AOffset, ACount: LongInt): TBytes;
+    procedure ReleaseHandleBuf(var ABuffer: TCell);
+
+    { Heap evidence and compaction. }
+    function Compact: LongInt;
+    procedure CheckHeap;
+    function HeapUsed: LongInt;
 
     property Global: TCell read FGlobal;
   end;
 
 implementation
 
-{ ── допоміжне ──────────────────────────────────────────────────────────── }
+const
+  MAX_TAG_PAYLOAD = 536870911;
+  ENV_MAGIC = $4C454E56;       { "LENV" }
+  BUFFER_MAGIC = $4C425546;    { "LBUF" }
 
-function EncodeInt(AValue: Int64): TCell;
+function MakeTagged(ATag, APayload: LongInt): TCell;
+var
+  PayloadBits: LongWord;
 begin
-  if (AValue > INT_MAX) or (AValue < INT_MIN) then
-    raise ELispError.CreateFmt('ціле %d поза 29-бітним діапазоном', [AValue]);
-  Result := TCell((AValue shl 3) or TAG_INT);
+  if (ATag < TAG_NIL) or (ATag > TAG_HANDLE) then
+    raise ELispError.Create('невідомий тег Lisp-слова');
+  if (APayload < 0) or (APayload > MAX_TAG_PAYLOAD) then
+    raise ELispError.Create('payload не вміщується у 29-бітне поле');
+  PayloadBits := LongWord(APayload);
+  Result := TCell((PayloadBits shl 3) or LongWord(ATag));
 end;
 
-function DecodeInt(AValue: TCell): Int64;
+function TaggedPayload(AValue: TCell): LongInt;
 begin
-  Result := Int64(Int32(AValue)) shr 3;
+  Result := LongInt(AValue shr 3);
 end;
 
-function MakeTagged(ATag: Integer; APayload: Integer): TCell;
+function DecodeSmallInt(AValue: TCell): LongInt;
+var
+  Raw: LongWord;
 begin
-  Result := TCell((APayload shl 3) or TCell(ATag));
+  Raw := AValue shr 3;
+  if (Raw and $10000000) <> 0 then
+    Raw := Raw or $E0000000;
+  Result := LongInt(Raw);
 end;
 
-function PayloadOf(AValue: TCell): Integer;
+function CheckedSmallInt(AValue: Int64): LongInt;
 begin
-  Result := Integer(AValue shr 3);
+  if (AValue < LISP_INT_MIN) or (AValue > LISP_INT_MAX) then
+    raise ELispError.Create('переповнення 29-бітного цілого');
+  Result := LongInt(AValue);
 end;
 
-{ ── TLisp ──────────────────────────────────────────────────────────────── }
-
-constructor TLisp.Create(AHeapBytes: Integer);
+constructor TLisp.Create(AHeapBytes: LongInt);
 begin
   inherited Create;
+  if AHeapBytes < 4096 then
+    raise ELispError.Create('розмір купи Lisp має бути не меншим за 4096 байтів');
   FHeap := THeap.Create(AHeapBytes);
-  FConsCap := 64;
-  FConsHandle := FHeap.Alloc(FConsCap * SizeOf(TConsRec));
-  FConsCount := 0;
   SetLength(FAtoms, 0);
-  SetLength(FClosures, 0);
-  SetLength(FPrims, 0);
-  FGlobal := NIL_CELL;
+  FEvalDepth := 0;
+  FGlobal := NewEnvironment(NIL_CELL);
 end;
 
 destructor TLisp.Destroy;
 begin
-  FHeap.Free;
+  FreeAndNil(FHeap);
+  SetLength(FAtoms, 0);
   inherited Destroy;
 end;
 
-function TLisp.ReadCons(AIndex: Integer): TConsRec;
-var
-  Raw: TBytes;
-  I: Integer;
+function TLisp.AllocateBlock(const AData; ASize: LongInt): LongInt;
 begin
-  if (AIndex < 0) or (AIndex >= FConsCount) then
-    raise ELispError.CreateFmt('cons %d поза ареною', [AIndex]);
-  Raw := FHeap.ReadBytes(FConsHandle, (AIndex + 1) * SizeOf(TConsRec));
-  I := AIndex * SizeOf(TConsRec);
-  Move(Raw[I], Result, SizeOf(TConsRec));
+  Result := 0;
+  if ASize <= 0 then
+    raise ELispError.Create('розмір блоку Lisp має бути додатним');
+  try
+    Result := FHeap.Alloc(ASize);
+    try
+      WriteBlock(Result, AData, ASize);
+    except
+      try
+        FHeap.Release(Result);
+      except
+        { Preserve the original allocation/write failure. }
+      end;
+      Result := 0;
+      raise;
+    end;
+  except
+    on E: EHeapError do
+      raise ELispError.Create('купа Lisp: ' + E.Message);
+  end;
 end;
 
-procedure TLisp.WriteCons(AIndex: Integer; const R: TConsRec);
-var
-  Raw: TBytes;
-  I: Integer;
+function TLisp.AllocateBytes(const AData: TBytes): LongInt;
 begin
-  if (AIndex < 0) or (AIndex >= FConsCap) then
-    raise ELispError.CreateFmt('cons %d поза місткістю', [AIndex]);
-  { Читаємо весь блок, правимо свої 8 байтів, пишемо назад: у купі немає
-    часткового запису за зсувом. }
-  Raw := FHeap.ReadBytes(FConsHandle, FConsCap * SizeOf(TConsRec));
-  I := AIndex * SizeOf(TConsRec);
-  Move(R, Raw[I], SizeOf(TConsRec));
-  FHeap.WriteBytes(FConsHandle, Raw);
+  Result := 0;
+  if Length(AData) = 0 then
+    raise ELispError.Create('порожній блок байтів не допускається');
+  try
+    Result := FHeap.Alloc(Length(AData));
+    try
+      FHeap.WriteBytes(Result, AData);
+    except
+      try
+        FHeap.Release(Result);
+      except
+      end;
+      Result := 0;
+      raise;
+    end;
+  except
+    on E: EHeapError do
+      raise ELispError.Create('купа Lisp: ' + E.Message);
+  end;
 end;
 
-function TLisp.GrowConsArena: Boolean;
+procedure TLisp.ReadBlock(AHandle: LongInt; var ADestination; ASize: LongInt);
 var
-  OldRaw, NewRaw: TBytes;
-  NewHandle: Integer;
+  Raw: TBytes;
 begin
-  { Нова арена більшого розміру; старі комірки переносимо. }
-  NewHandle := FHeap.Alloc(FConsCap * 2 * SizeOf(TConsRec));
-  OldRaw := FHeap.ReadBytes(FConsHandle, FConsCap * SizeOf(TConsRec));
-  NewRaw := FHeap.ReadBytes(NewHandle, FConsCap * 2 * SizeOf(TConsRec));
-  Move(OldRaw[0], NewRaw[0], Length(OldRaw));
-  FHeap.WriteBytes(NewHandle, NewRaw);
-  FHeap.Release(FConsHandle);
-  FConsHandle := NewHandle;
-  FConsCap := FConsCap * 2;
-  Result := True;
+  if ASize <= 0 then
+    raise ELispError.Create('неприпустимий розмір читання з купи');
+  try
+    Raw := FHeap.ReadBytes(AHandle, ASize);
+  except
+    on E: EHeapError do
+      raise ELispError.Create('читання купи Lisp: ' + E.Message);
+  end;
+  if Length(Raw) <> ASize then
+    raise ELispError.Create('неповний запис у купі Lisp');
+  Move(Raw[0], ADestination, ASize);
+end;
+
+procedure TLisp.WriteBlock(AHandle: LongInt; const ASource; ASize: LongInt);
+var
+  Raw: TBytes;
+begin
+  if ASize <= 0 then
+    raise ELispError.Create('неприпустимий розмір запису в купу');
+  SetLength(Raw, ASize);
+  Move(ASource, Raw[0], ASize);
+  try
+    FHeap.WriteBytes(AHandle, Raw);
+  except
+    on E: EHeapError do
+      raise ELispError.Create('запис купи Lisp: ' + E.Message);
+  end;
+end;
+
+function TLisp.TagOf(AValue: TCell): LongInt;
+begin
+  Result := LongInt(AValue and TCell(TAG_MASK));
+  if Result > TAG_HANDLE then
+    raise ELispError.Create('зарезервований або пошкоджений тег Lisp-слова');
+end;
+
+function TLisp.HandlePayload(AValue: TCell; AExpectedTag: LongInt): LongInt;
+begin
+  if TagOf(AValue) <> AExpectedTag then
+    raise ELispError.Create('неправильний тег handle-значення');
+  Result := TaggedPayload(AValue);
+  if Result <= 0 then
+    raise ELispError.Create('порожній або недійсний handle');
 end;
 
 function TLisp.MakeInt(AValue: Int64): TCell;
+var
+  Bits: LongWord;
 begin
-  Result := EncodeInt(AValue);
+  CheckedSmallInt(AValue);
+  Bits := LongWord(QWord(AValue) and QWord($FFFFFFFF));
+  Result := TCell((Bits shl 3) or LongWord(TAG_INT));
+end;
+
+function TLisp.MakeNil: TCell;
+begin
+  Result := NIL_CELL;
 end;
 
 function TLisp.MakeSym(const AName: string): TCell;
 var
-  I: Integer;
+  I, NewId: LongInt;
 begin
+  if (Length(AName) = 0) or (Length(AName) > LISP_MAX_SYMBOL_NAME) then
+    raise ELispError.Create('ім''я символу має містити 1..255 байтів');
   for I := 0 to High(FAtoms) do
     if FAtoms[I] = AName then
       Exit(MakeTagged(TAG_SYMBOL, I));
-  SetLength(FAtoms, Length(FAtoms) + 1);
-  FAtoms[High(FAtoms)] := AName;
-  Result := MakeTagged(TAG_SYMBOL, High(FAtoms));
+  if Length(FAtoms) >= LISP_MAX_SYMBOLS then
+    raise ELispError.Create('вичерпано таблицю інтернованих символів');
+  NewId := Length(FAtoms);
+  SetLength(FAtoms, NewId + 1);
+  FAtoms[NewId] := AName;
+  Result := MakeTagged(TAG_SYMBOL, NewId);
 end;
 
-function TLisp.Cons(const A, B: TCell): TCell;
+function TLisp.MakePrim(AId: LongInt): TCell;
+begin
+  if (AId < 0) or (AId >= PR_COUNT) then
+    raise ELispError.Create('неприпустимий ID примітиву');
+  Result := MakeTagged(TAG_PRIM, AId);
+end;
+
+function TLisp.IsNil(AValue: TCell): Boolean;
+begin
+  Result := TagOf(AValue) = TAG_NIL;
+end;
+
+function TLisp.IsInt(AValue: TCell): Boolean;
+begin
+  Result := TagOf(AValue) = TAG_INT;
+end;
+
+function TLisp.IsSym(AValue: TCell): Boolean;
+begin
+  Result := TagOf(AValue) = TAG_SYMBOL;
+end;
+
+function TLisp.IsCons(AValue: TCell): Boolean;
+begin
+  Result := TagOf(AValue) = TAG_CONS;
+end;
+
+function TLisp.IsPrim(AValue: TCell): Boolean;
+begin
+  Result := TagOf(AValue) = TAG_PRIM;
+end;
+
+function TLisp.IsClosure(AValue: TCell): Boolean;
+begin
+  Result := TagOf(AValue) = TAG_CLOSURE;
+end;
+
+function TLisp.IsHandleBuf(AValue: TCell): Boolean;
 var
-  R: TConsRec;
+  Header: TBufferHeader;
 begin
-  if FConsCount >= FConsCap then
-    GrowConsArena;
-  R.Car := A;
-  R.Cdr := B;
-  WriteCons(FConsCount, R);
-  Result := MakeTagged(TAG_CONS, FConsCount);
-  Inc(FConsCount);
+  Result := False;
+  if TagOf(AValue) <> TAG_HANDLE then
+    Exit;
+  try
+    Header := ReadBufferHeader(AValue);
+    Result := Header.Magic = BUFFER_MAGIC;
+  except
+    on E: Exception do
+      Result := False;
+  end;
 end;
 
-function TLisp.Car(const A: TCell): TCell;
+function TLisp.IntValue(AValue: TCell): LongInt;
 begin
-  if TagOf(A) <> TAG_CONS then
-    raise ELispError.Create('car: не cons');
-  Result := ReadCons(PayloadOf(A)).Car;
+  if TagOf(AValue) <> TAG_INT then
+    raise ELispError.Create('очікувалося ціле Lisp-значення');
+  Result := DecodeSmallInt(AValue);
 end;
 
-function TLisp.Cdr(const A: TCell): TCell;
-begin
-  if TagOf(A) <> TAG_CONS then
-    raise ELispError.Create('cdr: не cons');
-  Result := ReadCons(PayloadOf(A)).Cdr;
-end;
-
-function TLisp.TagOf(const A: TCell): Integer;
-begin
-  Result := Integer(A and TAG_MASK);
-end;
-
-function TLisp.IsNil(const A: TCell): Boolean;
-begin
-  Result := TagOf(A) = TAG_NIL;
-end;
-
-function TLisp.IsInt(const A: TCell): Boolean;
-begin
-  Result := TagOf(A) = TAG_INT;
-end;
-
-function TLisp.IsSym(const A: TCell): Boolean;
-begin
-  Result := TagOf(A) = TAG_SYMBOL;
-end;
-
-function TLisp.IsCons(const A: TCell): Boolean;
-begin
-  Result := TagOf(A) = TAG_CONS;
-end;
-
-function TLisp.IntValue(const A: TCell): Int64;
-begin
-  if TagOf(A) <> TAG_INT then
-    raise ELispError.Create('не ціле');
-  Result := DecodeInt(A);
-end;
-
-function TLisp.SymName(const A: TCell): string;
-begin
-  if TagOf(A) <> TAG_SYMBOL then
-    raise ELispError.Create('не символ');
-  Result := FAtoms[PayloadOf(A)];
-end;
-
-function TLisp.ConsCount: Integer;
-begin
-  Result := FConsCount;
-end;
-
-procedure TLisp.Compact;
-begin
-  FHeap.Compact;
-end;
-
-function TLisp.HeapHandle: Integer;
-begin
-  Result := FConsHandle;
-end;
-
-function TLisp.HeapUsed: Integer;
-begin
-  Result := FHeap.UsedBytes;
-end;
-
-{ ── середовище: alist пар (символ . значення) ──────────────────────────── }
-
-function EnvLookup(M: TLisp; Env: TCell; const Name: TCell): TCell;
+function TLisp.SymName(AValue: TCell): string;
 var
-  Cur, Pair: TCell;
+  Id: LongInt;
 begin
-  Cur := Env;
-  while not M.IsNil(Cur) do
+  if TagOf(AValue) <> TAG_SYMBOL then
+    raise ELispError.Create('очікувався символ');
+  Id := TaggedPayload(AValue);
+  if (Id < 0) or (Id >= Length(FAtoms)) then
+    raise ELispError.Create('пошкоджений ID інтернованого символу');
+  Result := FAtoms[Id];
+end;
+
+function TLisp.ReadCons(AValue: TCell): TConsRec;
+var
+  Handle: LongInt;
+begin
+  Handle := HandlePayload(AValue, TAG_CONS);
+  ReadBlock(Handle, Result, SizeOf(TConsRec));
+end;
+
+function TLisp.ReadClosure(AValue: TCell): TClosureRec;
+var
+  Handle: LongInt;
+begin
+  Handle := HandlePayload(AValue, TAG_CLOSURE);
+  ReadBlock(Handle, Result, SizeOf(TClosureRec));
+  if (TagOf(Result.Params) <> TAG_NIL) and
+     (TagOf(Result.Params) <> TAG_CONS) then
+    raise ELispError.Create('пошкоджений список параметрів замикання');
+end;
+
+function TLisp.ReadEnvironment(AEnvironment: TCell): TEnvRec;
+var
+  Handle: LongInt;
+begin
+  Handle := HandlePayload(AEnvironment, TAG_HANDLE);
+  ReadBlock(Handle, Result, SizeOf(TEnvRec));
+  if Result.Magic <> ENV_MAGIC then
+    raise ELispError.Create('handle не є кадром середовища');
+  if (Result.Count < 0) or (Result.Count > LISP_MAX_ENV_BINDINGS) then
+    raise ELispError.Create('пошкоджений лічильник прив''язок середовища');
+end;
+
+procedure TLisp.WriteEnvironment(AEnvironment: TCell; const AData: TEnvRec);
+var
+  Handle: LongInt;
+begin
+  Handle := HandlePayload(AEnvironment, TAG_HANDLE);
+  WriteBlock(Handle, AData, SizeOf(TEnvRec));
+end;
+
+function TLisp.ReadBufferHeader(ABuffer: TCell): TBufferHeader;
+var
+  Handle: LongInt;
+begin
+  Handle := HandlePayload(ABuffer, TAG_HANDLE);
+  ReadBlock(Handle, Result, SizeOf(TBufferHeader));
+  if Result.Magic <> BUFFER_MAGIC then
+    raise ELispError.Create('handle не є HandleBuf');
+  if Result.Size <= 0 then
+    raise ELispError.Create('пошкоджений розмір HandleBuf');
+end;
+
+function TLisp.NewEnvironment(AParent: TCell): TCell;
+var
+  Data: TEnvRec;
+  ParentData: TEnvRec;
+  Handle: LongInt;
+begin
+  if not IsNil(AParent) then
+    ParentData := ReadEnvironment(AParent);
+  FillChar(Data, SizeOf(Data), 0);
+  Data.Magic := ENV_MAGIC;
+  Data.Parent := AParent;
+  Data.Count := 0;
+  Handle := AllocateBlock(Data, SizeOf(Data));
+  Result := MakeTagged(TAG_HANDLE, Handle);
+end;
+
+function TLisp.NewFrame(AParent: TCell): TCell;
+begin
+  Result := NewEnvironment(AParent);
+end;
+
+function TLisp.Bind(AEnvironment, ASymbol, AValue: TCell): TCell;
+var
+  Data: TEnvRec;
+  I: LongInt;
+begin
+  if TagOf(ASymbol) <> TAG_SYMBOL then
+    raise ELispError.Create('ключ середовища має бути символом');
+  TagOf(AValue);
+  Data := ReadEnvironment(AEnvironment);
+  for I := Data.Count - 1 downto 0 do
+    if Data.Entries[I].Name = ASymbol then
+    begin
+      Data.Entries[I].Value := AValue;
+      WriteEnvironment(AEnvironment, Data);
+      Exit(AEnvironment);
+    end;
+  if Data.Count >= LISP_MAX_ENV_BINDINGS then
+    raise ELispError.Create('вичерпано прив''язки кадру середовища');
+  Data.Entries[Data.Count].Name := ASymbol;
+  Data.Entries[Data.Count].Value := AValue;
+  Inc(Data.Count);
+  WriteEnvironment(AEnvironment, Data);
+  Result := AEnvironment;
+end;
+
+function TLisp.LookupInternal(ASymbol, AEnvironment: TCell): TCell;
+var
+  Frame: TCell;
+  Data: TEnvRec;
+  I: LongInt;
+begin
+  if TagOf(ASymbol) <> TAG_SYMBOL then
+    raise ELispError.Create('пошук у середовищі очікує символ');
+  Frame := AEnvironment;
+  while not IsNil(Frame) do
   begin
-    Pair := M.Car(Cur);
-    if M.Car(Pair) = Name then
-      Exit(M.Cdr(Pair));
-    Cur := M.Cdr(Cur);
+    Data := ReadEnvironment(Frame);
+    for I := Data.Count - 1 downto 0 do
+      if Data.Entries[I].Name = ASymbol then
+        Exit(Data.Entries[I].Value);
+    Frame := Data.Parent;
+  end;
+  raise ELispError.Create('незв''язаний символ: ' + SymName(ASymbol));
+end;
+
+function TLisp.Lookup(ASymbol, AEnvironment: TCell): TCell;
+begin
+  Result := LookupInternal(ASymbol, AEnvironment);
+end;
+
+procedure TLisp.SetExisting(AEnvironment, ASymbol, AValue: TCell);
+var
+  Frame: TCell;
+  Data: TEnvRec;
+  I: LongInt;
+begin
+  if TagOf(ASymbol) <> TAG_SYMBOL then
+    raise ELispError.Create('set!: ціль має бути символом');
+  TagOf(AValue);
+  Frame := AEnvironment;
+  while not IsNil(Frame) do
+  begin
+    Data := ReadEnvironment(Frame);
+    for I := Data.Count - 1 downto 0 do
+      if Data.Entries[I].Name = ASymbol then
+      begin
+        Data.Entries[I].Value := AValue;
+        WriteEnvironment(Frame, Data);
+        Exit;
+      end;
+    Frame := Data.Parent;
+  end;
+  raise ELispError.Create('set! незв''язаного символу: ' + SymName(ASymbol));
+end;
+
+function TLisp.ListLength(AList: TCell): LongInt;
+var
+  Current: TCell;
+  Cell: TConsRec;
+begin
+  Result := 0;
+  Current := AList;
+  while not IsNil(Current) do
+  begin
+    Cell := ReadCons(Current);
+    Inc(Result);
+    if Result > FHeap.HandleCount + 1 then
+      raise ELispError.Create('циклічний або пошкоджений список');
+    Current := Cell.Cdr;
+  end;
+end;
+
+function TLisp.ListItem(AList: TCell; AIndex: LongInt): TCell;
+var
+  Current: TCell;
+  Cell: TConsRec;
+  I: LongInt;
+begin
+  if AIndex < 0 then
+    raise ELispError.Create('від''ємний індекс списку');
+  Current := AList;
+  for I := 0 to AIndex do
+  begin
+    Cell := ReadCons(Current);
+    if I = AIndex then
+      Exit(Cell.Car);
+    Current := Cell.Cdr;
+  end;
+  raise ELispError.Create('індекс списку поза межами');
+end;
+
+function TLisp.ListTail(AList: TCell; ACount: LongInt): TCell;
+var
+  Current: TCell;
+  Cell: TConsRec;
+  I: LongInt;
+begin
+  if ACount < 0 then
+    raise ELispError.Create('від''ємна довжина хвоста списку');
+  Current := AList;
+  for I := 1 to ACount do
+  begin
+    Cell := ReadCons(Current);
+    Current := Cell.Cdr;
+  end;
+  Result := Current;
+end;
+
+procedure TLisp.RequireExact(AList: TCell; ACount: LongInt; const AName: string);
+var
+  Actual: LongInt;
+begin
+  Actual := ListLength(AList);
+  if Actual <> ACount then
+    raise ELispError.CreateFmt('%s: очікувалося %d аргумент(ів), отримано %d',
+      [AName, ACount, Actual]);
+end;
+
+procedure TLisp.RequireAtLeast(AList: TCell; ACount: LongInt; const AName: string);
+var
+  Actual: LongInt;
+begin
+  Actual := ListLength(AList);
+  if Actual < ACount then
+    raise ELispError.CreateFmt('%s: потрібно щонайменше %d аргумент(ів), отримано %d',
+      [AName, ACount, Actual]);
+end;
+
+function TLisp.MakeClosure(AParams, ABody, AEnvironment: TCell): TCell;
+var
+  Data: TClosureRec;
+  EnvData: TEnvRec;
+  Handle: LongInt;
+begin
+  ValidateParameters(AParams);
+  if IsNil(ABody) then
+    raise ELispError.Create('lambda: тіло не може бути порожнім');
+  ListLength(ABody);
+  EnvData := ReadEnvironment(AEnvironment);
+  Data.Params := AParams;
+  Data.Body := ABody;
+  Data.Env := AEnvironment;
+  Handle := AllocateBlock(Data, SizeOf(Data));
+  Result := MakeTagged(TAG_CLOSURE, Handle);
+end;
+
+function TLisp.NewClosure(AParams, ABody, AEnvironment: TCell): TCell;
+begin
+  Result := MakeClosure(AParams, ABody, AEnvironment);
+end;
+
+procedure TLisp.ValidateParameters(AParams: TCell);
+var
+  Current: TCell;
+  Cell: TConsRec;
+  Seen: array of TCell;
+  Candidate: TCell;
+  I, J, Count: LongInt;
+begin
+  Count := ListLength(AParams);
+  if Count > LISP_MAX_ENV_BINDINGS then
+    raise ELispError.Create('lambda: забагато параметрів');
+  SetLength(Seen, 0);
+  Current := AParams;
+  for I := 0 to Count - 1 do
+  begin
+    Cell := ReadCons(Current);
+    Candidate := Cell.Car;
+    if TagOf(Candidate) <> TAG_SYMBOL then
+      raise ELispError.Create('lambda: кожен параметр має бути символом');
+    for J := 0 to High(Seen) do
+      if Seen[J] = Candidate then
+        raise ELispError.Create('lambda: повторний параметр');
+    SetLength(Seen, Length(Seen) + 1);
+    Seen[High(Seen)] := Candidate;
+    Current := Cell.Cdr;
+  end;
+end;
+
+function TLisp.Cons(const ACar, ACdr: TCell): TCell;
+var
+  Data: TConsRec;
+  Handle: LongInt;
+begin
+  TagOf(ACar);
+  TagOf(ACdr);
+  Data.Car := ACar;
+  Data.Cdr := ACdr;
+  Handle := AllocateBlock(Data, SizeOf(Data));
+  Result := MakeTagged(TAG_CONS, Handle);
+end;
+
+function TLisp.Car(AValue: TCell): TCell;
+var
+  Data: TConsRec;
+begin
+  if IsNil(AValue) then
+    Exit(NIL_CELL);
+  Data := ReadCons(AValue);
+  Result := Data.Car;
+end;
+
+function TLisp.Cdr(AValue: TCell): TCell;
+var
+  Data: TConsRec;
+begin
+  if IsNil(AValue) then
+    Exit(NIL_CELL);
+  Data := ReadCons(AValue);
+  Result := Data.Cdr;
+end;
+
+function TLisp.ListOf(const AItems: array of TCell): TCell;
+var
+  I: LongInt;
+begin
+  Result := NIL_CELL;
+  for I := High(AItems) downto Low(AItems) do
+    Result := Cons(AItems[I], Result);
+end;
+
+function TLisp.EvalBody(ABody, AEnvironment: TCell): TCell;
+var
+  Current: TCell;
+  Cell: TConsRec;
+begin
+  Result := NIL_CELL;
+  Current := ABody;
+  while not IsNil(Current) do
+  begin
+    Cell := ReadCons(Current);
+    Result := Eval(Cell.Car, AEnvironment);
+    Current := Cell.Cdr;
+  end;
+end;
+
+function TLisp.EvalCond(AClauses, AEnvironment: TCell): TCell;
+var
+  CurrentClause: TCell;
+  ClauseCell, TestCell: TConsRec;
+  TestValue: TCell;
+  IsElse: Boolean;
+begin
+  CurrentClause := AClauses;
+  while not IsNil(CurrentClause) do
+  begin
+    ClauseCell := ReadCons(CurrentClause);
+    if IsNil(ClauseCell.Car) then
+      raise ELispError.Create('cond: порожня гілка');
+    TestCell := ReadCons(ClauseCell.Car);
+    IsElse := IsSym(TestCell.Car) and (SymName(TestCell.Car) = 'else');
+    if IsElse then
+      TestValue := MakeSym('t')
+    else
+      TestValue := Eval(TestCell.Car, AEnvironment);
+    if not IsNil(TestValue) then
+    begin
+      if IsNil(TestCell.Cdr) then
+        Exit(TestValue);
+      Exit(EvalBody(TestCell.Cdr, AEnvironment));
+    end;
+    CurrentClause := ClauseCell.Cdr;
   end;
   Result := NIL_CELL;
 end;
 
-function EnvBind(M: TLisp; Env: TCell; const Name, Value: TCell): TCell;
-begin
-  Result := M.Cons(M.Cons(Name, Value), Env);
-end;
-
-{ ── Eval ───────────────────────────────────────────────────────────────── }
-
-function TLisp.Eval(const A: TCell; Env: TCell): TCell;
+function TLisp.EvalArguments(AArguments, AEnvironment: TCell): TCell;
 var
-  Head, Args, Rest, Fn: TCell;
-  Name, Params, Body: string;
-  ClosureIdx: Integer;
-  Values: array of TCell;
-  N, I: Integer;
-  NewEnv: TCell;
+  Current, Reversed: TCell;
+  Cell: TConsRec;
 begin
-  if TagOf(A) = TAG_SYMBOL then
-    Exit(EnvLookup(Self, Env, A));
-  if TagOf(A) <> TAG_CONS then
-    Exit(A);
-
-  Head := Car(A);
-  Args := Cdr(A);
-
-  { Спеціальні форми — не обчислюють аргументів. }
-  if TagOf(Head) = TAG_SYMBOL then
+  Current := AArguments;
+  Reversed := NIL_CELL;
+  while not IsNil(Current) do
   begin
-    Name := SymName(Head);
-
-    if Name = 'quote' then
-      Exit(Car(Args));
-
-    if Name = 'define' then
-    begin
-      if TagOf(Car(Args)) <> TAG_SYMBOL then
-        raise ELispError.Create('define: перший аргумент має бути символом');
-      Values := [Eval(Car(Cdr(Args)), Env)];
-      FGlobal := EnvBind(Self, FGlobal, Car(Args), Values[0]);
-      Exit(Values[0]);
-    end;
-
-    if Name = 'set!' then
-    begin
-      Rest := EnvLookup(Self, Env, Car(Args));
-      if IsNil(Rest) then
-        raise ELispError.Create('set!: незв''язаний символ');
-      FGlobal := EnvBind(Self, FGlobal, Car(Args), Eval(Car(Cdr(Args)), Env));
-      Exit(Eval(Car(Cdr(Args)), Env));
-    end;
-
-    if Name = 'if' then
-    begin
-      if not IsNil(Eval(Car(Args), Env)) then
-        Exit(Eval(Car(Cdr(Args)), Env));
-      Exit(Eval(Car(Cdr(Cdr(Args))), Env));
-    end;
-
-    if Name = 'lambda' then
-    begin
-      SetLength(FClosures, Length(FClosures) + 1);
-      ClosureIdx := High(FClosures);
-      FClosures[ClosureIdx].Params := Car(Args);
-      FClosures[ClosureIdx].Body := Car(Cdr(Args));
-      FClosures[ClosureIdx].Env := Env;
-      Exit(MakeTagged(TAG_CLOSURE, ClosureIdx));
-    end;
+    Cell := ReadCons(Current);
+    Reversed := Cons(Eval(Cell.Car, AEnvironment), Reversed);
+    Current := Cell.Cdr;
   end;
 
-  { Звичайний виклик: обчислити голову й аргументи. }
-  Fn := Eval(Head, Env);
-  SetLength(Values, 0);
-  N := 0;
-  Rest := Args;
-  while not IsNil(Rest) do
+  Result := NIL_CELL;
+  Current := Reversed;
+  while not IsNil(Current) do
   begin
-    SetLength(Values, N + 1);
-    Values[N] := Eval(Car(Rest), Env);
-    Inc(N);
-    Rest := Cdr(Rest);
+    Cell := ReadCons(Current);
+    Result := Cons(Cell.Car, Result);
+    Current := Cell.Cdr;
   end;
-  Result := Apply(Fn, Values, Env);
 end;
 
-function TLisp.Apply(const Fn: TCell; const Args: array of TCell; Env: TCell): TCell;
+function TLisp.EvalInternal(AExpression, AEnvironment: TCell): TCell;
 var
-  PrimName: string;
-  I: Integer;
-  Sum: Int64;
-  Params, Rest, Val: TCell;
-  NewEnv: TCell;
+  ExpressionCell, HeadCell: TConsRec;
+  Head, Arguments, Name, Value: TCell;
+  SpecialName: string;
 begin
-  { Примітив — символ, який є в таблиці примітивів. }
-  if TagOf(Fn) = TAG_PRIM then
-  begin
-    PrimName := FPrims[PayloadOf(Fn)];
+  { Validate the lexical frame even for self-evaluating expressions. }
+  ReadEnvironment(AEnvironment);
 
-    if PrimName = 'cons' then
-      Exit(Cons(Args[0], Args[1]));
-    if PrimName = 'car' then
-      Exit(Car(Args[0]));
-    if PrimName = 'cdr' then
-      Exit(Cdr(Args[0]));
-    if PrimName = 'eq' then
+  if IsSym(AExpression) then
+    Exit(LookupInternal(AExpression, AEnvironment));
+  if not IsCons(AExpression) then
+    Exit(AExpression);
+
+  ExpressionCell := ReadCons(AExpression);
+  Head := ExpressionCell.Car;
+  Arguments := ExpressionCell.Cdr;
+
+  if IsSym(Head) then
+  begin
+    SpecialName := SymName(Head);
+
+    if SpecialName = 'quote' then
     begin
-      if Args[0] = Args[1] then
-        Exit(MakeSym('t'));
-      Exit(NIL_CELL);
+      RequireExact(Arguments, 1, 'quote');
+      Exit(ListItem(Arguments, 0));
     end;
-    if PrimName = 'atom' then
+
+    if SpecialName = 'cond' then
+      Exit(EvalCond(Arguments, AEnvironment));
+
+    if SpecialName = 'lambda' then
     begin
-      if TagOf(Args[0]) <> TAG_CONS then
-        Exit(MakeSym('t'));
-      Exit(NIL_CELL);
+      RequireAtLeast(Arguments, 2, 'lambda');
+      Name := ListItem(Arguments, 0);
+      Exit(NewClosure(Name, ListTail(Arguments, 1), AEnvironment));
     end;
-    if PrimName = 'list' then
+
+    if SpecialName = 'define' then
     begin
-      Result := NIL_CELL;
-      for I := High(Args) downto 0 do
-        Result := Cons(Args[I], Result);
-      Exit;
+      RequireExact(Arguments, 2, 'define');
+      Name := ListItem(Arguments, 0);
+      if not IsSym(Name) then
+        raise ELispError.Create('define: ім''я має бути символом');
+      Value := Eval(ListItem(Arguments, 1), AEnvironment);
+      Bind(AEnvironment, Name, Value);
+      Exit(Value);
     end;
-    if PrimName = 'null' then
+
+    if SpecialName = 'set!' then
     begin
-      if IsNil(Args[0]) then
-        Exit(MakeSym('t'));
-      Exit(NIL_CELL);
+      RequireExact(Arguments, 2, 'set!');
+      Name := ListItem(Arguments, 0);
+      if not IsSym(Name) then
+        raise ELispError.Create('set!: ціль має бути символом');
+      Value := Eval(ListItem(Arguments, 1), AEnvironment);
+      SetExisting(AEnvironment, Name, Value);
+      Exit(Value);
     end;
-    if PrimName = '+' then
+
+    if SpecialName = 'if' then
     begin
-      Sum := 0;
-      for I := 0 to High(Args) do
-        Sum := Sum + IntValue(Args[I]);
-      Exit(MakeInt(Sum));
+      RequireExact(Arguments, 3, 'if');
+      if not IsNil(Eval(ListItem(Arguments, 0), AEnvironment)) then
+        Exit(Eval(ListItem(Arguments, 1), AEnvironment));
+      Exit(Eval(ListItem(Arguments, 2), AEnvironment));
     end;
-    if PrimName = '-' then
-    begin
-      if Length(Args) = 1 then
-        Exit(MakeInt(-IntValue(Args[0])));
-      Sum := IntValue(Args[0]);
-      for I := 1 to High(Args) do
-        Sum := Sum - IntValue(Args[I]);
-      Exit(MakeInt(Sum));
-    end;
-    if PrimName = '*' then
-    begin
-      Sum := 1;
-      for I := 0 to High(Args) do
-        Sum := Sum * IntValue(Args[I]);
-      Exit(MakeInt(Sum));
-    end;
-    raise ELispError.CreateFmt('невідомий примітив %s', [PrimName]);
+
+    if SpecialName = 'begin' then
+      Exit(EvalBody(Arguments, AEnvironment));
   end;
 
-  if TagOf(Fn) = TAG_CLOSURE then
-  begin
-    NewEnv := FClosures[PayloadOf(Fn)].Env;
-    Params := FClosures[PayloadOf(Fn)].Params;
-    I := 0;
-    Rest := Params;
-    while not IsNil(Rest) do
-    begin
-      Val := Args[I];
-      NewEnv := EnvBind(Self, NewEnv, Car(Rest), Val);
-      Inc(I);
-      Rest := Cdr(Rest);
-    end;
-    Exit(Eval(FClosures[PayloadOf(Fn)].Body, NewEnv));
-  end;
-
-  raise ELispError.Create('виклик не функції');
+  Value := Eval(Head, AEnvironment);
+  Arguments := EvalArguments(Arguments, AEnvironment);
+  Result := ApplyList(Value, Arguments, AEnvironment);
 end;
 
-procedure TLisp.AddPrim(const AName: string);
+function TLisp.Eval(AExpression, AEnvironment: TCell): TCell;
 begin
-  SetLength(FPrims, Length(FPrims) + 1);
-  FPrims[High(FPrims)] := AName;
-  FGlobal := EnvBind(Self, FGlobal, MakeSym(AName),
-    MakeTagged(TAG_PRIM, High(FPrims)));
+  if FEvalDepth >= LISP_MAX_EVAL_DEPTH then
+    raise ELispError.Create('перевищено максимальну глибину Eval');
+  Inc(FEvalDepth);
+  try
+    Result := EvalInternal(AExpression, AEnvironment);
+  finally
+    Dec(FEvalDepth);
+  end;
+end;
+
+function TLisp.Apply(AFunction: TCell; const AArguments: array of TCell;
+  AEnvironment: TCell): TCell;
+var
+  ArgumentList: TCell;
+begin
+  ReadEnvironment(AEnvironment);
+  ArgumentList := ListOf(AArguments);
+  Result := ApplyList(AFunction, ArgumentList, AEnvironment);
+end;
+
+function TLisp.ApplyList(AFunction, AArguments, AEnvironment: TCell): TCell;
+var
+  FunctionTag: LongInt;
+  ClosureData: TClosureRec;
+  NewEnvironmentRef, CurrentParams, CurrentArgs: TCell;
+  ParamCell, ArgCell: TConsRec;
+  ParamCount, ArgCount, I: LongInt;
+begin
+  FunctionTag := TagOf(AFunction);
+  if FunctionTag = TAG_PRIM then
+    Exit(ApplyPrimitive(TaggedPayload(AFunction), AArguments));
+
+  if FunctionTag = TAG_CLOSURE then
+  begin
+    ClosureData := ReadClosure(AFunction);
+    ParamCount := ListLength(ClosureData.Params);
+    ArgCount := ListLength(AArguments);
+    if ParamCount <> ArgCount then
+      raise ELispError.CreateFmt('lambda: очікувалося %d аргумент(ів), отримано %d',
+        [ParamCount, ArgCount]);
+
+    NewEnvironmentRef := NewEnvironment(ClosureData.Env);
+    CurrentParams := ClosureData.Params;
+    CurrentArgs := AArguments;
+    for I := 0 to ParamCount - 1 do
+    begin
+      ParamCell := ReadCons(CurrentParams);
+      ArgCell := ReadCons(CurrentArgs);
+      Bind(NewEnvironmentRef, ParamCell.Car, ArgCell.Car);
+      CurrentParams := ParamCell.Cdr;
+      CurrentArgs := ArgCell.Cdr;
+    end;
+    Exit(EvalBody(ClosureData.Body, NewEnvironmentRef));
+  end;
+
+  raise ELispError.Create('спроба викликати значення, яке не є функцією');
+end;
+
+function TLisp.ApplyPrimitive(AId: LongInt; AArguments: TCell): TCell;
+var
+  Count, I: LongInt;
+  Accumulator, Operand: Int64;
+  LeftValue, RightValue: LongInt;
+begin
+  Count := ListLength(AArguments);
+  case AId of
+    PR_CONS:
+      begin
+        RequireExact(AArguments, 2, 'cons');
+        Exit(Cons(ListItem(AArguments, 0), ListItem(AArguments, 1)));
+      end;
+    PR_CAR:
+      begin
+        RequireExact(AArguments, 1, 'car');
+        Exit(Car(ListItem(AArguments, 0)));
+      end;
+    PR_CDR:
+      begin
+        RequireExact(AArguments, 1, 'cdr');
+        Exit(Cdr(ListItem(AArguments, 0)));
+      end;
+    PR_EQ:
+      begin
+        RequireExact(AArguments, 2, 'eq');
+        Exit(MakeInt(0) and TCell(0) + TCell(Ord(ListItem(AArguments, 0) =
+          ListItem(AArguments, 1)) shl 3) + TCell(TAG_NIL));
+      end;
+    PR_ATOM:
+      begin
+        RequireExact(AArguments, 1, 'atom');
+        if IsCons(ListItem(AArguments, 0)) then
+          Exit(NIL_CELL)
+        else
+          Exit(MakeSym('t'));
+      end;
+    PR_NULL:
+      begin
+        RequireExact(AArguments, 1, 'null');
+        if IsNil(ListItem(AArguments, 0)) then
+          Exit(MakeSym('t'))
+        else
+          Exit(NIL_CELL);
+      end;
+    PR_ADD:
+      begin
+        Accumulator := 0;
+        for I := 0 to Count - 1 do
+        begin
+          Accumulator := Accumulator + IntValue(ListItem(AArguments, I));
+          CheckedSmallInt(Accumulator);
+        end;
+        Exit(MakeInt(Accumulator));
+      end;
+    PR_SUB:
+      begin
+        RequireAtLeast(AArguments, 1, '-');
+        Accumulator := IntValue(ListItem(AArguments, 0));
+        if Count = 1 then
+          Accumulator := -Accumulator
+        else
+          for I := 1 to Count - 1 do
+          begin
+            Accumulator := Accumulator - IntValue(ListItem(AArguments, I));
+            CheckedSmallInt(Accumulator);
+          end;
+        Exit(MakeInt(Accumulator));
+      end;
+    PR_MUL:
+      begin
+        Accumulator := 1;
+        for I := 0 to Count - 1 do
+        begin
+          Accumulator := Accumulator * IntValue(ListItem(AArguments, I));
+          CheckedSmallInt(Accumulator);
+        end;
+        Exit(MakeInt(Accumulator));
+      end;
+    PR_DIV:
+      begin
+        RequireAtLeast(AArguments, 2, '/');
+        Accumulator := IntValue(ListItem(AArguments, 0));
+        for I := 1 to Count - 1 do
+        begin
+          Operand := IntValue(ListItem(AArguments, I));
+          if Operand = 0 then
+            raise ELispError.Create('ділення на нуль');
+          Accumulator := Accumulator div Operand;
+          CheckedSmallInt(Accumulator);
+        end;
+        Exit(MakeInt(Accumulator));
+      end;
+    PR_LT:
+      begin
+        RequireExact(AArguments, 2, '<');
+        LeftValue := IntValue(ListItem(AArguments, 0));
+        RightValue := IntValue(ListItem(AArguments, 1));
+        if LeftValue < RightValue then
+          Exit(MakeSym('t'))
+        else
+          Exit(NIL_CELL);
+      end;
+    PR_NUMEQ:
+      begin
+        RequireExact(AArguments, 2, '=');
+        LeftValue := IntValue(ListItem(AArguments, 0));
+        RightValue := IntValue(ListItem(AArguments, 1));
+        if LeftValue = RightValue then
+          Exit(MakeSym('t'))
+        else
+          Exit(NIL_CELL);
+      end;
+  end;
+  raise ELispError.CreateFmt('невідомий примітив %d', [AId]);
 end;
 
 procedure TLisp.InstallPrimitives;
 begin
-  AddPrim('cons');
-  AddPrim('car');
-  AddPrim('cdr');
-  AddPrim('eq');
-  AddPrim('atom');
-  AddPrim('list');
-  AddPrim('null');
-  AddPrim('+');
-  AddPrim('-');
-  AddPrim('*');
-  MakeSym('t');
+  Bind(FGlobal, MakeSym('nil'), NIL_CELL);
+  Bind(FGlobal, MakeSym('t'), MakeSym('t'));
+  Bind(FGlobal, MakeSym('cons'), MakePrim(PR_CONS));
+  Bind(FGlobal, MakeSym('car'), MakePrim(PR_CAR));
+  Bind(FGlobal, MakeSym('cdr'), MakePrim(PR_CDR));
+  Bind(FGlobal, MakeSym('eq'), MakePrim(PR_EQ));
+  Bind(FGlobal, MakeSym('atom'), MakePrim(PR_ATOM));
+  Bind(FGlobal, MakeSym('null'), MakePrim(PR_NULL));
+  Bind(FGlobal, MakeSym('+'), MakePrim(PR_ADD));
+  Bind(FGlobal, MakeSym('-'), MakePrim(PR_SUB));
+  Bind(FGlobal, MakeSym('*'), MakePrim(PR_MUL));
+  Bind(FGlobal, MakeSym('/'), MakePrim(PR_DIV));
+  Bind(FGlobal, MakeSym('<'), MakePrim(PR_LT));
+  Bind(FGlobal, MakeSym('='), MakePrim(PR_NUMEQ));
 end;
 
-{ ── друк ───────────────────────────────────────────────────────────────── }
-
-function TLisp.Print(const A: TCell): string;
+function TLisp.MakeHandleBuf(ASize: LongInt): TCell;
+var
+  Header: TBufferHeader;
+  Raw: TBytes;
+  TotalSize, Handle: LongInt;
 begin
-  case TagOf(A) of
-    TAG_NIL: Result := 'nil';
-    TAG_INT: Result := IntToStr(DecodeInt(A));
-    TAG_SYMBOL: Result := FAtoms[PayloadOf(A)];
-    TAG_PRIM: Result := '#<prim ' + FPrims[PayloadOf(A)] + '>';
-    TAG_CLOSURE: Result := '#<closure>';
-    TAG_CONS: Result := '(' + Print(Car(A)) + ' . ' + Print(Cdr(A)) + ')';
-  else
-    Result := '#<unknown>';
+  if (ASize <= 0) or (ASize > High(LongInt) - SizeOf(TBufferHeader)) then
+    raise ELispError.Create('неприпустимий розмір HandleBuf');
+  TotalSize := SizeOf(TBufferHeader) + ASize;
+  SetLength(Raw, TotalSize);
+  FillChar(Raw[0], TotalSize, 0);
+  Header.Magic := BUFFER_MAGIC;
+  Header.Size := ASize;
+  Move(Header, Raw[0], SizeOf(Header));
+  Handle := AllocateBytes(Raw);
+  Result := MakeTagged(TAG_HANDLE, Handle);
+end;
+
+function TLisp.HandleBufSize(ABuffer: TCell): LongInt;
+begin
+  Result := ReadBufferHeader(ABuffer).Size;
+end;
+
+procedure TLisp.HandleBufWrite(ABuffer: TCell; AOffset: LongInt;
+  const AData: array of Byte);
+var
+  Header: TBufferHeader;
+  Handle, TotalSize, I: LongInt;
+  Raw: TBytes;
+begin
+  Header := ReadBufferHeader(ABuffer);
+  if (AOffset < 0) or (AOffset > Header.Size) or
+     (Length(AData) > Header.Size - AOffset) then
+    raise ELispError.Create('запис HandleBuf поза межами');
+  Handle := HandlePayload(ABuffer, TAG_HANDLE);
+  TotalSize := SizeOf(TBufferHeader) + Header.Size;
+  try
+    Raw := FHeap.ReadBytes(Handle, TotalSize);
+  except
+    on E: EHeapError do
+      raise ELispError.Create('читання HandleBuf: ' + E.Message);
+  end;
+  if Length(Raw) <> TotalSize then
+    raise ELispError.Create('пошкоджений розмір блока HandleBuf');
+  for I := 0 to High(AData) do
+    Raw[SizeOf(TBufferHeader) + AOffset + I] := AData[I];
+  try
+    FHeap.WriteBytes(Handle, Raw);
+  except
+    on E: EHeapError do
+      raise ELispError.Create('запис HandleBuf: ' + E.Message);
   end;
 end;
 
-{ ── розбір ─────────────────────────────────────────────────────────────── }
-
-procedure SkipSpace(const AText: string; var APos: Integer);
-begin
-  while (APos <= Length(AText)) and (AText[APos] = ' ') do
-    Inc(APos);
-end;
-
-function ReadToken(const AText: string; var APos: Integer): string;
+function TLisp.HandleBufRead(ABuffer: TCell; AOffset, ACount: LongInt): TBytes;
 var
-  Start: Integer;
+  Header: TBufferHeader;
+  Handle, TotalSize, I: LongInt;
+  Raw: TBytes;
 begin
-  SkipSpace(AText, APos);
-  Start := APos;
-  while (APos <= Length(AText)) and (AText[APos] <> ' ')
-    and (AText[APos] <> '(') and (AText[APos] <> ')') do
-    Inc(APos);
-  Result := Copy(AText, Start, APos - Start);
-end;
-
-function IsNumberToken(const AToken: string): Boolean;
-var
-  I, Start: Integer;
-begin
-  Result := False;
-  if AToken = '' then
-    Exit;
-  Start := 1;
-  if AToken[1] = '-' then
-    Start := 2;
-  if Start > Length(AToken) then
-    Exit;
-  for I := Start to Length(AToken) do
-    if not (AToken[I] in ['0'..'9']) then
-      Exit;
-  Result := True;
-end;
-
-function ParseExpr(M: TLisp; const AText: string; var APos: Integer): TCell;
-var
-  Token: string;
-  Items: array of TCell;
-  N, I: Integer;
-  Tail: TCell;
-begin
-  SkipSpace(AText, APos);
-  if APos > Length(AText) then
-    raise ELispError.Create('Parse: neochikuvanyi kinets');
-
-  if AText[APos] = ')' then
-    raise ELispError.Create('Parse: zayva duzhka');
-
-  if AText[APos] = #39 then
-  begin
-    Inc(APos);
-    Exit(M.Cons(M.MakeSym('quote'), M.Cons(ParseExpr(M, AText, APos), NIL_CELL)));
+  Header := ReadBufferHeader(ABuffer);
+  if (AOffset < 0) or (ACount < 0) or (AOffset > Header.Size) or
+     (ACount > Header.Size - AOffset) then
+    raise ELispError.Create('читання HandleBuf поза межами');
+  Handle := HandlePayload(ABuffer, TAG_HANDLE);
+  TotalSize := SizeOf(TBufferHeader) + Header.Size;
+  try
+    Raw := FHeap.ReadBytes(Handle, TotalSize);
+  except
+    on E: EHeapError do
+      raise ELispError.Create('читання HandleBuf: ' + E.Message);
   end;
-
-  if AText[APos] = '(' then
-  begin
-    Inc(APos);
-    SetLength(Items, 0);
-    N := 0;
-    while True do
-    begin
-      SkipSpace(AText, APos);
-      if APos > Length(AText) then
-        raise ELispError.Create('Parse: nezakryta duzhka');
-      if AText[APos] = ')' then
-      begin
-        Inc(APos);
-        Break;
-      end;
-      SetLength(Items, N + 1);
-      Items[N] := ParseExpr(M, AText, APos);
-      Inc(N);
-    end;
-    Tail := NIL_CELL;
-    for I := N - 1 downto 0 do
-      Tail := M.Cons(Items[I], Tail);
-    Exit(Tail);
-  end;
-
-  Token := ReadToken(AText, APos);
-  if Token = '' then
-    raise ELispError.Create('Parse: porozhniy token');
-  if IsNumberToken(Token) then
-    Exit(M.MakeInt(StrToInt64(Token)));
-  if Token = 'nil' then
-    Exit(NIL_CELL);
-  Result := M.MakeSym(Token);
+  if Length(Raw) <> TotalSize then
+    raise ELispError.Create('пошкоджений розмір блока HandleBuf');
+  SetLength(Result, ACount);
+  for I := 0 to ACount - 1 do
+    Result[I] := Raw[SizeOf(TBufferHeader) + AOffset + I];
 end;
 
-function TLisp.Parse(const AText: string): TCell;
+procedure TLisp.ReleaseHandleBuf(var ABuffer: TCell);
 var
-  Pos: Integer;
+  Handle: LongInt;
+  Header: TBufferHeader;
 begin
-  Pos := 1;
-  Result := ParseExpr(Self, AText, Pos);
-  SkipSpace(AText, Pos);
-  if Pos <= Length(AText) then
-    raise ELispError.Create('Parse: zayvi symvoly pislya vyrazu');
+  Header := ReadBufferHeader(ABuffer);
+  if Header.Magic <> BUFFER_MAGIC then
+    raise ELispError.Create('звільнити можна лише HandleBuf');
+  Handle := HandlePayload(ABuffer, TAG_HANDLE);
+  try
+    FHeap.Release(Handle);
+  except
+    on E: EHeapError do
+      raise ELispError.Create('звільнення HandleBuf: ' + E.Message);
+  end;
+  ABuffer := NIL_CELL;
+end;
+
+function TLisp.Compact: LongInt;
+var
+  Moves: TMoves;
+begin
+  Moves := FHeap.Compact;
+  FHeap.CheckInvariants;
+  Result := Length(Moves);
+end;
+
+procedure TLisp.CheckHeap;
+begin
+  FHeap.CheckInvariants;
+end;
+
+function TLisp.HeapUsed: LongInt;
+begin
+  Result := FHeap.UsedBytes;
 end;
 
 end.
