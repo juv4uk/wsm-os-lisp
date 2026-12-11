@@ -1,0 +1,60 @@
+name: A15 two-witness graduation gate
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/a15-two-witnesses.yml"
+      - "scripts/check-A15-graduation.py"
+      - "tasks.lisp"
+      - "contracts/cml.lock"
+      - "target-abi-pin.lisp"
+
+permissions:
+  contents: read
+
+jobs:
+  graduation:
+    name: A15 / self-host plus machine witness on the same pins
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify both QEMU witnesses and exact shared source pins
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          log="evidence/A15-graduation.raw.log"
+          digest_file="evidence/A15-graduation.digest"
+          python3 scripts/check-A15-graduation.py 2>&1 | tee "$log"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            printf 'RESULT: PASS\n' | tee -a "$log"
+          else
+            reason="$(tail -n 1 "$log" | tr '\r\n' ' ' | cut -c1-180)"
+            [ -n "$reason" ] || reason="exit=$rc"
+            printf 'RESULT: FAIL %s\n' "$reason" | tee -a "$log"
+          fi
+          sha256sum "$log" | awk '{print $1}' > "$digest_file"
+          echo "EVIDENCE_SHA256=$(cat "$digest_file")"
+          exit "$rc"
+
+      - name: Upload raw decision and digest
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: "wsm-A15-graduation-${{ github.run_id }}"
+          path: |
+            evidence/A15-graduation.raw.log
+            evidence/A15-graduation.digest
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Emit uploaded artifact archive digest
+        if: always()
+        shell: bash
+        run: echo "ARTIFACT_ARCHIVE_SHA256=${{ steps.upload.outputs.artifact-digest }}"

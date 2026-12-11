@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEXT = {".md", ".lisp", ".py", ".sh", ".s", ".pas", ".pp", ".rs", ".c", ".h", ".toml", ".yml", ".yaml", ".json", ".scm", ".txt"}
 SOURCE = {".s", ".pas", ".pp", ".lisp", ".rs", ".c", ".h"}
-MARKER = re.compile(r"\b(TODO|FIXME|HACK|XXX)\b", re.I)
+MARKER = re.compile(r"^\s*(?:\*+\s*)?(TODO|FIXME|HACK|XXX)\b", re.I)
 DOC_LABEL = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:(?:[-*+]\s+)|(?:>\s*))?"
     r"(?:\[[ xX]\]\s*)?(?:\*\*)?(TODO|FIXME|HACK|XXX)\b(?:\*\*)?\s*:",
@@ -68,6 +68,7 @@ def comment_segments(rel, source):
     suffix = Path(rel).suffix.lower()
     line_tokens = LINE_COMMENTS.get(suffix, ())
     block_tokens = BLOCK_COMMENTS.get(suffix, ())
+    quote_chars = ('"',) if suffix in {".lisp", ".scm"} else ("'", '"')
     block_end = None
     quote = None
     triple_quote = False
@@ -114,7 +115,7 @@ def comment_segments(rel, source):
                 triple_quote = True
                 i += 3
                 continue
-            if line[i] in ("'", '"'):
+            if line[i] in quote_chars:
                 quote = line[i]
                 i += 1
                 continue
@@ -125,17 +126,24 @@ def comment_segments(rel, source):
 
 def scan_markers(rel, source):
     """Find explicit issue markers in comments and standalone documentation labels."""
+    if Path(rel).as_posix() == "scripts/scan-archive.py":
+        return []
+
     suffix = Path(rel).suffix.lower()
     findings = []
 
+    comment_markers = set()
     for line_number, comment in comment_segments(rel, source):
-        for match in MARKER.finditer(comment):
+        match = MARKER.match(comment)
+        if match:
+            marker = match.group(1).upper()
+            comment_markers.add((line_number, marker))
             findings.append({
                 "kind": "todo-marker",
                 "status": ":unverified",
                 "path": rel,
                 "line": line_number,
-                "marker": match.group(1).upper(),
+                "marker": marker,
                 "excerpt": comment.strip()[:160],
             })
 
@@ -143,21 +151,53 @@ def scan_markers(rel, source):
         for line_number, line in enumerate(source.splitlines(), 1):
             match = DOC_LABEL.match(line)
             if match:
+                marker = match.group(1).upper()
+                if (line_number, marker) in comment_markers:
+                    continue
                 findings.append({
                     "kind": "todo-marker",
                     "status": ":unverified",
                     "path": rel,
                     "line": line_number,
-                    "marker": match.group(1).upper(),
+                    "marker": marker,
                     "excerpt": line.strip()[:160],
                 })
 
+    findings.sort(key=lambda item: item["line"])
     return findings
+
+
+def verify_marker_parser():
+    """Run regression fixtures before every archive inventory."""
+    fixtures = [
+        ("sample.py", "# TODO: issue marker\n", ["TODO"]),
+        ("sample.rs", "// FIXME: bounds check\n", ["FIXME"]),
+        ("sample.c", "/* HACK: temporary\n * XXX: still inside the comment\n */\n", ["HACK", "XXX"]),
+        ("sample.pas", "{ TODO: Pascal comment }\n(* FIXME: second comment *)\n", ["TODO", "FIXME"]),
+        ("sample.lisp", "; HACK: Lisp comment\n#| XXX: Lisp block comment |#\n", ["HACK", "XXX"]),
+        ("sample.lisp", "'(car foo) ; TODO: after Lisp reader quote\n", ["TODO"]),
+        ("sample.lisp", '(print "; TODO: inside Lisp string")\n', []),
+        ("sample.md", "<!-- FIXME: HTML comment -->\n", ["FIXME"]),
+        ("sample.md", "- TODO: explicit documentation label\n", ["TODO"]),
+        ("sample.md", "TODO: standalone documentation label\n", ["TODO"]),
+        ("sample.md", "This paragraph merely mentions TODO and FIXME.\n", []),
+        ("sample.md", "A sentence mentions TODO: mid-line, not a label.\n", []),
+        ("sample.py", 'value = "# TODO inside a string literal"\n', []),
+        ("sample.py", 'doc = """\n# TODO inside a docstring\n"""\n', []),
+        ("sample.yml", "title: TODO: this is a plain value\n", []),
+    ]
+    for rel, source, expected in fixtures:
+        actual = [item["marker"] for item in scan_markers(rel, source)]
+        if actual != expected:
+            raise ScanError(
+                f"marker parser regression for {rel}: expected {expected!r}, got {actual!r}"
+            )
+    print(f"ARCHIVE-SCANNER-MARKER-TESTS-PASS: {len(fixtures)}/{len(fixtures)}")
 
 
 
 def documentation_mentions_identifier(identifier, docs):
-    """Match a complete filename/module token, not an incidental substring."""
+    """Match complete filename/module tokens, not incidental substrings."""
     token = re.compile(
         r"(?<![\\w.-])" + re.escape(identifier.casefold()) + r"(?![\\w.-])"
     )
@@ -165,7 +205,7 @@ def documentation_mentions_identifier(identifier, docs):
 
 
 def is_legacy_inventory_entry(rel, legacy_doc):
-    """Require the exact script basename and a historical marker on the same table row."""
+    """Require the exact script basename and historical marker on the same table row."""
     basename = f"`{Path(rel).name.casefold()}`"
     historical = re.compile(r"(?:legacy|historical|history|історія|застарілий)", re.I)
     return any(
@@ -175,6 +215,8 @@ def is_legacy_inventory_entry(rel, legacy_doc):
 
 
 def main():
+    verify_marker_parser()
+
     paths = [x for x in git("ls-files", "-z").split("\0") if x and not x.startswith(("external/", "artifacts/", "target/"))]
     todos = []
     for rel in paths:
@@ -193,7 +235,7 @@ def main():
                 if unit:
                     names.add(unit.group(1).casefold())
             if not any(name and documentation_mentions_identifier(name, docs) for name in names):
-                doc_candidates.append({"kind": "documentation-reference", "status": ":unverified", "path": rel, "reason": "source filename or declared module identifier absent from docs/*.md; review manually"})
+                doc_candidates.append({"kind": "documentation-reference", "status": ":unverified", "path": rel, "reason": "source basename or declared Pascal unit absent from docs/*.md; review manually"})
 
     modules = subprocess.run(
         ["git", "-C", str(ROOT), "config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"],
