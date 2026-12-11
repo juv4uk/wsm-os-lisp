@@ -12,6 +12,8 @@ var
   StopAtView: LongInt = -1;
   CaptureAtView: LongInt = -1;
   PreventFocusAt: LongInt = -1;
+  FocusAtView: LongInt = -1;
+  RecordFocusEvents: Boolean = False;
 
 procedure Check(const Name: string; Value: Boolean);
 begin
@@ -30,17 +32,30 @@ var
   N: LongInt;
 begin
   FillChar(Response, SizeOf(Response), 0);
-  N := Length(Seen);
-  SetLength(Seen, N + 1);
-  case Event.Kind of
-    veFocusIn: Seen[N] := 'in:' + IntToStr(ViewId);
-    veFocusOut: Seen[N] := 'out:' + IntToStr(ViewId);
+  if Event.Kind in [veFocusIn, veFocusOut] then
+  begin
+    if not RecordFocusEvents then Exit;
+    N := Length(Seen);
+    SetLength(Seen, N + 1);
+    if Event.Kind = veFocusIn then
+      Seen[N] := 'in:' + IntToStr(ViewId)
+    else
+      Seen[N] := 'out:' + IntToStr(ViewId);
+  end
   else
+  begin
+    N := Length(Seen);
+    SetLength(Seen, N + 1);
     Seen[N] := IntToStr(ViewId);
   end;
-  Response.StopPropagation := ViewId = StopAtView;
-  Response.CapturePointer := ViewId = CaptureAtView;
-  Response.PreventFocus := ViewId = PreventFocusAt;
+  Response.StopPropagation :=
+    (Event.Kind = vePointerDown) and (ViewId = StopAtView);
+  Response.CapturePointer :=
+    (Event.Kind = vePointerDown) and (ViewId = CaptureAtView);
+  Response.RequestFocus :=
+    (Event.Kind = vePointerDown) and (ViewId = FocusAtView);
+  Response.PreventFocus :=
+    (Event.Kind = vePointerDown) and (ViewId = PreventFocusAt);
 end;
 
 function Rect(X1, Y1, X2, Y2: LongInt): TRect;
@@ -176,6 +191,7 @@ begin
   ViewAddRoot(T, W, 1, 1, Rect(0, 0, 20, 10), True, True, False);
   ViewAddChild(T, 1, 2, Rect(0, 0, 8, 10), True, True, True);
   ViewAddChild(T, 1, 3, Rect(10, 0, 18, 10), True, True, True);
+  RecordFocusEvents := True;
   ClearSeen;
   ViewDispatch(T, W, Event(vePointerDown, 2, 2), @Handler);
   ViewDispatch(T, W, Event(vePointerDown, 12, 2), @Handler);
@@ -184,6 +200,31 @@ begin
     '2','1','in:2','in:1',
     '3','1','out:2','out:1','in:3','in:1'
   ]));
+end;
+
+procedure TestDisabledAncestorAndHiddenWindow;
+var
+  W: TMenedzherVikon;
+  T: TViewTree;
+  R: TViewRoute;
+begin
+  W := MenedzherNovyi;
+  ViknoDodaty(W, 1, 0, 0, 20, 20);
+  T := ViewTreeNew;
+  ViewAddRoot(T, W, 1, 1, Rect(0, 0, 20, 20), True, True, False);
+  ViewAddChild(T, 1, 2, Rect(1, 1, 19, 19), True, True, True);
+  Check('direct-focus-requires-active-window', ViewSetFocus(T, W, 2));
+  Check('focus-set-to-child', T.FocusedView = 2);
+  ViewSetEnabled(T, 1, False);
+  Check('disabled-ancestor-blocks-child-hit', ViewHitTest(T, W, 5, 5) = -1);
+  R := ViewDispatch(T, W, Event(veKeyDown, 0, 0), @Handler);
+  Check('disabled-ancestor-clears-key-focus', (R.TargetView = -1) and (T.FocusedView = -1));
+  ViewSetEnabled(T, 1, True);
+  Check('focus-restored', ViewSetFocus(T, W, 2));
+  ViknoVstanovytyVydymist(W, 1, False);
+  R := ViewDispatch(T, W, Event(veKeyDown, 0, 0), @Handler);
+  Check('hidden-window-clears-key-focus', (R.TargetView = -1) and (T.FocusedView = -1));
+  Check('hidden-window-is-not-hit', ViewHitTest(T, W, 5, 5) = -1);
 end;
 
 procedure TestHiddenAndRemovedSubtree;
@@ -214,6 +255,7 @@ begin
   TestBubblingStopAndFocus;
   TestCaptureAndCancel;
   TestFocusNotifications;
+  TestDisabledAncestorAndHiddenWindow;
   TestHiddenAndRemovedSubtree;
   WriteLn;
   WriteLn(TotalTests - FailedTests, '/', TotalTests, ' passed');
