@@ -48,6 +48,21 @@ def main():
         self.assertEqual(defined, ["verify_conditional"])
         self.assertEqual(missing, ["verify_conditional"])
 
+    def test_selftest_coverage_counts_boolean_rhs_when_literal_guarantees_it(self):
+        source = """def verify_and_rhs():
+    pass
+
+def verify_or_rhs():
+    pass
+
+def main():
+    True and verify_and_rhs()
+    False or verify_or_rhs()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_and_rhs", "verify_or_rhs"])
+        self.assertEqual(missing, [])
+
     def test_selftest_coverage_rejects_nested_helper_invocation(self):
         source = """def verify_nested():
     pass
