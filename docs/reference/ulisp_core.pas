@@ -435,6 +435,13 @@ begin
         Exit(MakeSym('t'));
       Exit(NIL_CELL);
     end;
+    if PrimName = 'list' then
+    begin
+      Result := NIL_CELL;
+      for I := High(Args) downto 0 do
+        Result := Cons(Args[I], Result);
+      Exit;
+    end;
     if PrimName = 'null' then
     begin
       if IsNil(Args[0]) then
@@ -501,6 +508,7 @@ begin
   AddPrim('cdr');
   AddPrim('eq');
   AddPrim('atom');
+  AddPrim('list');
   AddPrim('null');
   AddPrim('+');
   AddPrim('-');
@@ -526,9 +534,106 @@ end;
 
 { ── розбір ─────────────────────────────────────────────────────────────── }
 
-function TLisp.Parse(const AText: string): TCell;
+procedure SkipSpace(const AText: string; var APos: Integer);
 begin
-  raise ELispError.Create('Parse: ще не реалізовано');
+  while (APos <= Length(AText)) and (AText[APos] = ' ') do
+    Inc(APos);
+end;
+
+function ReadToken(const AText: string; var APos: Integer): string;
+var
+  Start: Integer;
+begin
+  SkipSpace(AText, APos);
+  Start := APos;
+  while (APos <= Length(AText)) and (AText[APos] <> ' ')
+    and (AText[APos] <> '(') and (AText[APos] <> ')') do
+    Inc(APos);
+  Result := Copy(AText, Start, APos - Start);
+end;
+
+function IsNumberToken(const AToken: string): Boolean;
+var
+  I, Start: Integer;
+begin
+  Result := False;
+  if AToken = '' then
+    Exit;
+  Start := 1;
+  if AToken[1] = '-' then
+    Start := 2;
+  if Start > Length(AToken) then
+    Exit;
+  for I := Start to Length(AToken) do
+    if not (AToken[I] in ['0'..'9']) then
+      Exit;
+  Result := True;
+end;
+
+function ParseExpr(M: TLisp; const AText: string; var APos: Integer): TCell;
+var
+  Token: string;
+  Items: array of TCell;
+  N, I: Integer;
+  Tail: TCell;
+begin
+  SkipSpace(AText, APos);
+  if APos > Length(AText) then
+    raise ELispError.Create('Parse: neochikuvanyi kinets');
+
+  if AText[APos] = ')' then
+    raise ELispError.Create('Parse: zayva duzhka');
+
+  if AText[APos] = #39 then
+  begin
+    Inc(APos);
+    Exit(M.Cons(M.MakeSym('quote'), M.Cons(ParseExpr(M, AText, APos), NIL_CELL)));
+  end;
+
+  if AText[APos] = '(' then
+  begin
+    Inc(APos);
+    SetLength(Items, 0);
+    N := 0;
+    while True do
+    begin
+      SkipSpace(AText, APos);
+      if APos > Length(AText) then
+        raise ELispError.Create('Parse: nezakryta duzhka');
+      if AText[APos] = ')' then
+      begin
+        Inc(APos);
+        Break;
+      end;
+      SetLength(Items, N + 1);
+      Items[N] := ParseExpr(M, AText, APos);
+      Inc(N);
+    end;
+    Tail := NIL_CELL;
+    for I := N - 1 downto 0 do
+      Tail := M.Cons(Items[I], Tail);
+    Exit(Tail);
+  end;
+
+  Token := ReadToken(AText, APos);
+  if Token = '' then
+    raise ELispError.Create('Parse: porozhniy token');
+  if IsNumberToken(Token) then
+    Exit(M.MakeInt(StrToInt64(Token)));
+  if Token = 'nil' then
+    Exit(NIL_CELL);
+  Result := M.MakeSym(Token);
+end;
+
+function TLisp.Parse(const AText: string): TCell;
+var
+  Pos: Integer;
+begin
+  Pos := 1;
+  Result := ParseExpr(Self, AText, Pos);
+  SkipSpace(AText, Pos);
+  if Pos <= Length(AText) then
+    raise ELispError.Create('Parse: zayvi symvoly pislya vyrazu');
 end;
 
 end.
