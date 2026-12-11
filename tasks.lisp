@@ -654,8 +654,8 @@
     (done . (t . "Completed 2026-09-14: Implemented semantic ID 1153 in my-lisp, Ir::MachinePrim in CML, direct x86 lowering to `rdtsc` + fixnum tag. Built and executed artifacts/rdtsc-fixture.lisp through scripts/rebuild-and-run-rdtsc-qemu.sh. QEMU witness PASS: schema=1 value=27782023910 status=ok. Zero Rust or C runtime in production path."))))
   ("ARCHIVE-SCANNER-CLASSIFICATION-REGRESSION" . (
     (priority . 9.0)
-    (done . nil)
-    (status . :in-progress)
+    (done . t)
+    (status . :superseded)
     (capabilities . (archive scanner documentation ci test-regression))
     (origin . wsm-os-lisp)
     (level . lisp)
@@ -663,7 +663,7 @@
     (evidence-plan . "Add executable regression fixtures for dotted Pascal unit documentation references and scripts explicitly classified as historical in docs/LEGACY-PRE-ADR004-SCRIPTS.md. Wire the fixtures into archive-scanner.yml, run the fixtures and the scanner on the hosted runner, and retain the raw log, JSON report and SHA-256 artifact digest. Keep all unverified findings non-authoritative; only suppress a candidate when the exact documented reference or exact legacy inventory row proves the disposition.")
     (fail-safely . (("the docs do not contain the dotted module identifier" . "retain the documentation candidate as unverified") ("a script is not explicitly marked historical in the legacy inventory" . "retain its test-wiring candidate") ("the fixture suite fails" . "do not change scanner classifications; keep the raw failure") ("the scanner finds a gitlink integrity error" . "fail closed and preserve every mismatch")))
     (depends-on . ())
-    (context . "Created from Archive Scanner run 48886431497 on commit 70df04daede47b1b7e312153441ac7ccdbe20042. Its two unverified candidates were checked against existing sources: docs/FPC-BOOTINFO-PACKAGE.md documents unit wsm.bootinfo (without the .pas filename), and docs/LEGACY-PRE-ADR004-SCRIPTS.md explicitly lists test-repl-serial.py as historical. Treat both as scanner heuristic false positives, not missing project work. Scanner inventory itself passed with 0 gitlink pin errors.")
+    (context . "Superseded by A8 implementation on main: scripts/scan-archive.py now matches full dotted Pascal unit identifiers with token boundaries and verifies legacy scripts only from an exact first-cell inventory row. tests/test_archive_classification.py covers positive and negative cases; A8 locally reports 8/8 classification assertions PASS. Hosted full-scan/report evidence remains assigned to A8 step 4 (run 48888277628), not this duplicate quest.")
     (runner-workplan . (:agent A8 :step 4 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id 48888277628 :run_url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48888277628" :head_sha "9aa1b2cb19850f40e022f523d7450b7181b61ba0" :local-classification-assertions "8/8 PASS" :sha256 nil :status :in-progress))
 
   ))
