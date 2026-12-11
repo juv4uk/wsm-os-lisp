@@ -66,7 +66,8 @@ begin
     S := CompositorCompose(C, W, FB, @PaintWindow, nil);
     Run('overlap_compose_status', S.Code = ceNone, CompositorErrorName(S.Code));
     Run('overlap_row_0', RowPattern(FB, 0) = '########', RowPattern(FB, 0));
-    Run('overlap_row_1', RowPattern(FB, 1) = '###..###', RowPattern(FB, 1));
+    { X2 is exclusive, so [3,6) covers exactly three pixels. }
+    Run('overlap_row_1', RowPattern(FB, 1) = '###...##', RowPattern(FB, 1));
     Run('overlap_row_2', RowPattern(FB, 2) = '########', RowPattern(FB, 2));
     Run('overlap_clip_restored', FB.clipWhole, 'framebuffer clip was not restored');
   finally
