@@ -73,10 +73,15 @@ function Dispatch(var D: TDesktop; const E: TEvent): Integer;
   Draw із регіоном «видиме ∩ пошкоджене». Наприкінці очищає пошкодження. }
 procedure Repaint(var D: TDesktop; var Surf: TSurface; Draw: TDrawProc);
 
-{ Самоперевірка. Порожній рядок означає успіх. }
 function SelfTest: string;
 
 implementation
+
+{ Не вкладена: FPC не дозволяє передавати вкладену процедуру як значення
+  типу TDrawProc — їй потрібен прихований кадр. }
+procedure NullDraw(S: TSurface; ViewIdx: Integer; const Clip: TWsmRegion);
+begin
+end;
 
 function MakeCommandEvent(CmdID: LongWord): TEvent;
 begin
@@ -252,9 +257,6 @@ var
       Result := Name + ': отримано ' + IntToStr(Got) + ', очікувалось ' + IntToStr(Want);
   end;
 
-  procedure NullDraw(S: TSurface; ViewIdx: Integer; const Clip: TWsmRegion);
-  begin
-  end;
 
   function MakeEvent(Kind: TEventKind; AX, AY: Integer): TEvent;
   begin
