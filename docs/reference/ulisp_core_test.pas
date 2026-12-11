@@ -39,6 +39,20 @@ begin
   end;
 end;
 
+{ Хибність у Ліспі — це nil, а не число 0. Тому окрема перевірка. }
+procedure CheckFalse(AMachine: TLispMachine; const AExpr: string);
+var
+  got: TValue;
+begin
+  try
+    got := AMachine.Run(AExpr);
+    Check(got.Tag = vtNil, AExpr + ' = nil');
+  except
+    on E: Exception do
+      Check(False, AExpr + ' кинув ' + E.ClassName + ': ' + E.Message);
+  end;
+end;
+
 procedure TestArithmetic(AMachine: TLispMachine);
 begin
   WriteLn('--- арифметика ---');
@@ -67,11 +81,11 @@ begin
   WriteLn('--- предикати ---');
   CheckInt(AMachine, '(eq 3 3)', 1);
   CheckInt(AMachine, '(atom 3)', 1);
-  CheckInt(AMachine, '(atom (cons 1 2))', 0);
+  CheckFalse(AMachine, '(atom (cons 1 2))');
   CheckInt(AMachine, '(null nil)', 1);
-  CheckInt(AMachine, '(null 5)', 0);
+  CheckFalse(AMachine, '(null 5)');
   CheckInt(AMachine, '(< 1 2)', 1);
-  CheckInt(AMachine, '(< 2 1)', 0);
+  CheckFalse(AMachine, '(< 2 1)');
 end;
 
 procedure TestQuoteAndCond(AMachine: TLispMachine);
