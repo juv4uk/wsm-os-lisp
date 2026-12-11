@@ -93,7 +93,7 @@ type
 
     function ArgInt(AArgs: TCell; AIndex: Integer; out AValue: Integer): Boolean;
     function ArgCount(AArgs: TCell): Integer;
-    function Nil: TCell;
+    function NilValue: TCell;
     function TrueSym: TCell;
 
     function WinArea(const W: TWindow): Integer;
@@ -189,7 +189,7 @@ begin
     FBuffers[i].Used := False;
 end;
 
-function TFFI.Nil: TCell;
+function TFFI.NilValue: TCell;
 begin
   Result := FL.MakeNil;
 end;
@@ -356,7 +356,7 @@ var
   items: array of TCell;
   n: Integer;
 begin
-  Result := Nil;
+  Result := NilValue;
   if ArgCount(AArgs) <> ARITIES[AId] then
     Exit;
 
@@ -448,7 +448,7 @@ begin
           end;
         SetLength(items, n);
         if n = 0 then
-          Result := Nil
+          Result := NilValue
         else
           Result := FL.ListOf(items);
       end;
@@ -481,7 +481,7 @@ function TFFI.CallMenu(AId: Integer; AArgs: TCell): TCell;
 var
   id, menu: Integer;
 begin
-  Result := Nil;
+  Result := NilValue;
   if ArgCount(AArgs) <> ARITIES[AId] then
     Exit;
   case AId of
@@ -511,7 +511,7 @@ var
   i, x, y, w, h, a, b: Integer;
   r: TRegionRec;
 begin
-  Result := Nil;
+  Result := NilValue;
   if ArgCount(AArgs) <> ARITIES[AId] then
     Exit;
   case AId of
@@ -567,7 +567,7 @@ begin
           and (y >= FRegions[a].Y) and (y < FRegions[a].Y + FRegions[a].H) then
           Result := TrueSym
         else
-          Result := Nil;
+          Result := NilValue;
       end;
   end;
 end;
@@ -580,7 +580,7 @@ var
   px, py: Integer;
   idx: Integer;
 begin
-  Result := Nil;
+  Result := NilValue;
   if ArgCount(AArgs) <> ARITIES[AId] then
     Exit;
   case AId of
@@ -666,7 +666,7 @@ end;
 function TFFI.Call(AId: Integer; AArgs: TCell): TCell;
 begin
   if (AId < 0) or (AId >= FFI_COUNT) then
-    Exit(Nil);
+    Exit(NilValue);
   if AId <= ffWVisibleRegion then
     Result := CallWindow(AId, AArgs)
   else if AId <= ffCmdDispatch then
