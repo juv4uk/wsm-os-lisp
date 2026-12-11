@@ -14,7 +14,7 @@
     (:agent A8 :step 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :script "scripts/check-policy-enforcement.py" :expected "PASS|FAIL" :artifact "A8-policy-enforcement-ce4c31a0dce30fcabb95885333eaa43735ac0e42" :run_id 48885752878 :sha256 "16bbb987225db0f065d910db9afa14d53ffbae755bbcc1d73df0164fa373f3b2" :status :pass)
     (:agent A9 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/A9.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A9 :step 2 :workflow ".github/workflows/a9-gate-measurement.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/A9-step2.digest" :run_id nil :sha256 nil :status :planned)
-    (:agent A9 :step 3 :workflow ".github/workflows/a9-gate-measurement.yml" :script "scripts/check-task-format.py" :expected "PASS|FAIL" :artifact "evidence/A9-step3.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A9 :step 3 :workflow ".github/workflows/a9-task-format.yml" :script "scripts/check-task-format.py" :expected "PASS|FAIL" :artifact "evidence/A9-step3.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A9 :step 4 :workflow ".github/workflows/a9-gate-measurement.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/A9-step4.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A10 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A10.sh" :expected "PASS|FAIL" :artifact "evidence/A10.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A11 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A11.sh" :expected "PASS|FAIL" :artifact "evidence/A11.digest" :run_id nil :sha256 nil :status :planned)
