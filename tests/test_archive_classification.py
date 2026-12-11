@@ -1235,6 +1235,76 @@ def main():
             ["verify_alpha"],
         )
 
+    def test_ast_coverage_does_not_count_calls_in_empty_list_comprehension(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    [verify_alpha() for item in []]
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
+    def test_ast_coverage_does_not_count_unconsumed_generator_expression(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    deferred = (verify_alpha() for item in [1])
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
+    def test_ast_coverage_ignores_comprehension_local_target_shadow(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    [item for verify_alpha in []]
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            [],
+        )
+
+    def test_ast_coverage_detects_walrus_binding_inside_comprehension(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    [(verify_alpha := item) for item in []]
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
+    def test_ast_coverage_ignores_calls_inside_set_and_dict_comprehensions(self):
+        sources = {
+            "set": """def verify_set():
+    pass
+
+def main():
+    {verify_set() for item in []}
+""",
+            "dict": """def verify_dict():
+    pass
+
+def main():
+    {verify_dict(): item for item in []}
+""",
+        }
+        for label, source in sources.items():
+            with self.subTest(comprehension=label):
+                names = archive_scan.uncovered_verify_functions(source)
+                self.assertEqual(names, [f"verify_{label}"])
+
     def test_ast_coverage_ignores_nested_defs_async_defs_and_lambdas(self):
         source = """def verify_nested():
     pass
