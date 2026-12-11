@@ -151,6 +151,18 @@ def main():
         self.assertEqual(defined, ["verify_required"])
         self.assertEqual(missing, ["verify_required"])
 
+    def test_selftest_coverage_ignores_uninvoked_async_function(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    async def deferred_helper():
+        verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
     def test_selftest_coverage_ignores_uninvoked_lambda_body(self):
         source = """def verify_required():
     return True
