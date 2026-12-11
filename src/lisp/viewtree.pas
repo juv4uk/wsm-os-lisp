@@ -14,8 +14,8 @@ unit ViewTree;
 
 interface
 
-uses, SysUtils;
-  Region;
+uses
+  SysUtils, Region;
 
 const
   MAX_VIEWS = 64;

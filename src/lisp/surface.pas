@@ -14,8 +14,8 @@ unit Surface;
 
 interface
 
-uses, SysUtils;
-  Region;
+uses
+  SysUtils, Region;
 
 type
   TSurface = record
