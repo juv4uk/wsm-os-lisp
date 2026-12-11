@@ -932,42 +932,78 @@ def main():
             ["verify_missing"],
         )
 
-    def test_ast_coverage_requires_direct_unconditional_calls(self):
-        source = """def verify_conditional():
+    def test_ast_coverage_accepts_calls_in_if_try_loop_and_with(self):
+        source = """def verify_if():
+    pass
+
+def verify_try():
+    pass
+
+def verify_loop():
+    pass
+
+def verify_with():
     pass
 
 def main():
     if True:
-        verify_conditional()
+        verify_if()
+    try:
+        verify_try()
+    except RuntimeError:
+        pass
+    for _ in range(1):
+        verify_loop()
+    with open(__file__, "r", encoding="utf-8"):
+        verify_with()
 """
-        self.assertEqual(
-            archive_scan.uncovered_verify_functions(source),
-            ["verify_conditional"],
-        )
+        self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
 
-    def test_ast_coverage_ignores_calls_inside_dormant_nested_helpers(self):
+    def test_ast_coverage_ignores_nested_defs_async_defs_and_lambdas(self):
         source = """def verify_nested():
+    pass
+
+def verify_async():
+    pass
+
+def verify_lambda():
     pass
 
 def main():
     def dormant_helper():
         verify_nested()
+
+    async def dormant_async_helper():
+        verify_async()
+
+    callback = lambda: verify_lambda()
 """
         self.assertEqual(
             archive_scan.uncovered_verify_functions(source),
-            ["verify_nested"],
+            ["verify_async", "verify_lambda", "verify_nested"],
         )
 
-    def test_ast_coverage_accepts_unconditional_main_call_with_nested_decoy(self):
+    def test_ast_coverage_ignores_undefined_calls_in_dormant_helpers(self):
         source = """def verify_live():
     pass
 
 def main():
     verify_live()
+
     def dormant_helper():
         verify_missing()
 """
-        with self.assertRaises(archive_scan.ScanError):
+        self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
+
+    def test_ast_coverage_rejects_undefined_calls_in_main_control_flow(self):
+        source = """def verify_live():
+    pass
+
+def main():
+    if True:
+        verify_missing()
+"""
+        with self.assertRaisesRegex(archive_scan.ScanError, "verify_missing"):
             archive_scan.uncovered_verify_functions(source)
 
     def test_ast_coverage_fails_closed_for_syntax_error_or_missing_main(self):
