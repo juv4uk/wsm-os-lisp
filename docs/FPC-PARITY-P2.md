@@ -174,10 +174,30 @@ rollover, multiple-wrap ambiguity, disappearing domains, and TSV output:
 python3 tests/test_p2_rapl_energy.py
 ```
 
-For a human edit-time sample, keep it separate from machine cycle timings. Record
-the task ID, UTC start/end, active editing time, interruption time, and the
-acceptance witness reached in `target/fpc-embedded-parity/human-cycle.tsv`.
-Do not infer developer time from CI duration.
+For a human edit-time sample, use the local recorder. Start it when active
+work begins, pause it for interruptions, resume when work resumes, and stop
+after the acceptance witness is reached:
+
+```sh
+python3 scripts/p2_human_cycle.py start --task W3
+# edit / inspect / run the local acceptance sequence
+python3 scripts/p2_human_cycle.py pause
+python3 scripts/p2_human_cycle.py resume
+python3 scripts/p2_human_cycle.py stop --acceptance-run 48890838914 --note "W3 local witness"
+```
+
+The recorder appends `target/fpc-embedded-parity/human-cycle.tsv` with task ID,
+UTC start/end, wall seconds, active seconds, paused seconds, acceptance run and
+note. The timer uses the monotonic clock and refuses to infer active time after
+a detected system reboot. It is a manual work-time observation: forgetting to
+pause during an interruption will overstate active time. Do not infer developer
+time from CI duration.
+
+The fixture suite runs with:
+
+```sh
+python3 tests/test_p2_human_cycle.py
+```
 
 Для вимірювання циклу на власному CPU виконай у WSL/Linux з каталогу репозиторію:
 
