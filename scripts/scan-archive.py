@@ -606,11 +606,46 @@ def scanner_self_test_coverage(source_text):
             f"expected exactly one top-level main(); found {len(mains)}"
         )
 
-    called = {
-        node.func.id
-        for node in ast.walk(mains[0])
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-    }
+    class ExecutedMainCalls(ast.NodeVisitor):
+        def __init__(self, main_node):
+            self.main_node = main_node
+            self.called = set()
+
+        def visit_FunctionDef(self, node):
+            if node is self.main_node:
+                for statement in node.body:
+                    self.visit(statement)
+                return
+            body_ids = {id(statement) for statement in node.body}
+            for child in ast.iter_child_nodes(node):
+                if id(child) not in body_ids:
+                    self.visit(child)
+
+        def visit_AsyncFunctionDef(self, node):
+            if node is self.main_node:
+                for statement in node.body:
+                    self.visit(statement)
+                return
+            body_ids = {id(statement) for statement in node.body}
+            for child in ast.iter_child_nodes(node):
+                if id(child) not in body_ids:
+                    self.visit(child)
+
+        def visit_Lambda(self, node):
+            # Defaults execute when the lambda is created; its body does not.
+            body_id = id(node.body)
+            for child in ast.iter_child_nodes(node):
+                if id(child) != body_id:
+                    self.visit(child)
+
+        def visit_Call(self, node):
+            if isinstance(node.func, ast.Name):
+                self.called.add(node.func.id)
+            self.generic_visit(node)
+
+    visitor = ExecutedMainCalls(mains[0])
+    visitor.visit(mains[0])
+    called = visitor.called
     return sorted(defined), sorted(defined - called)
 
 
