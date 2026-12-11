@@ -91,7 +91,7 @@ def is_documented_source(rel, source_text, docs):
 
 
 def has_legacy_inventory_row(rel, legacy_doc):
-    """Require the exact script path or basename in a legacy table's first cell."""
+    """Require an exact first-cell reference and a non-empty legacy reason."""
     rel = Path(rel).as_posix()
     basename = Path(rel).name
     for line in legacy_doc.splitlines():
@@ -99,10 +99,15 @@ def has_legacy_inventory_row(rel, legacy_doc):
         if not stripped.startswith("|"):
             continue
         cells = [cell.strip() for cell in stripped.strip("|").split("|")]
-        if not cells:
+        if len(cells) < 2:
             continue
         first_cell_refs = set(re.findall(r"\x60([^\x60]+)\x60", cells[0]))
-        if rel in first_cell_refs or basename in first_cell_refs:
+        reason = cells[1].strip()
+        if (
+            (rel in first_cell_refs or basename in first_cell_refs)
+            and reason
+            and reason not in {"-", "—", "N/A", "n/a"}
+        ):
             return True
     return False
 
@@ -112,9 +117,15 @@ def classify_test_wiring(test_paths, workflows, legacy_doc):
     legacy_tests = []
     test_candidates = []
     for path in test_paths:
-        if path in workflows:
+        wired = path in workflows
+        legacy = has_legacy_inventory_row(path, legacy_doc)
+        if wired and legacy:
+            raise ScanError(
+                f"{path} is both statically wired in a workflow and marked legacy"
+            )
+        if wired:
             continue
-        if has_legacy_inventory_row(path, legacy_doc):
+        if legacy:
             legacy_tests.append({
                 "kind": "test-wiring-disposition",
                 "status": ":verified-legacy",
