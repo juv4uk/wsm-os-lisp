@@ -7,7 +7,7 @@
 - src/uheap.pas — купа рухомих блоків. Клієнт зберігає цілий handle; Compact змінює фізичний зсув блока в master table, а не значення handle.
 - src/ulisp_core.pas — TLisp, теговане TCell, інтернування символів, cons, lexical frames, closure, Eval/Apply, арифметичні примітиви та непрозорі HandleBuf.
 - tests/fpc/test_ulisp_core.pas — Free Pascal тести, зокрема збереження cons, closure, середовища та буфера після ущільнення.
-- scripts/test-ulisp-core-reference.py — незалежна Python поведінкова модель для основного обчислювального зрізу.
+- docs/reference/ulisp_core_ref.py — незалежна Python поведінкова модель для основного обчислювального зрізу.
 
 ## Представлення слова
 
@@ -22,7 +22,7 @@ HandleBufRead повертає копію байтів, HandleBufWrite прий�
 ## Запуск
 
 ```sh
-python3 scripts/test-ulisp-core-reference.py
-fpc -B -Mobjfpc -Sh -Fusrc tests/fpc/test_ulisp_core.pas
+python3 docs/reference/ulisp_core_ref.py
+fpc -B -Mobjfpc -Sh -FE. -FU. -Fusrc tests/fpc/test_ulisp_core.pas
 ./test_ulisp_core
 ```
