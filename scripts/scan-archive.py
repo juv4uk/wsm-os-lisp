@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only inventory of archive debt. Heuristic findings stay :unverified."""
 from __future__ import annotations
+import ast
 
 import json
 import re
@@ -580,6 +581,52 @@ def classify_test_wiring(test_paths, run_commands, legacy_doc):
     return wired_tests, legacy_tests, test_candidates
 
 
+def scanner_self_test_coverage(source_text):
+    """Return defined verify_* functions and those not called by the top-level main()."""
+    try:
+        module = ast.parse(source_text)
+    except SyntaxError as exc:
+        raise ScanError(
+            f"cannot parse scanner source for self-test coverage: {exc}"
+        ) from exc
+
+    defined = {
+        node.name
+        for node in module.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name.startswith("verify_")
+    }
+    mains = [
+        node
+        for node in module.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == "main"
+    ]
+    if len(mains) != 1:
+        raise ScanError(
+            f"expected exactly one top-level main(); found {len(mains)}"
+        )
+
+    called = {
+        node.func.id
+        for node in ast.walk(mains[0])
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
+    return sorted(defined), sorted(defined - called)
+
+
+def check_main_self_test_coverage():
+    """Fail closed if any scanner verify_* function is not run by main()."""
+    source_text = Path(__file__).read_text(encoding="utf-8")
+    defined, missing = scanner_self_test_coverage(source_text)
+    if missing:
+        raise ScanError(
+            "scanner self-tests not called from main(): " + ", ".join(missing)
+        )
+    count = len(defined)
+    print(f"ARCHIVE-SCANNER-SELFTEST-COVERAGE-PASS: {count}/{count}")
+
+
 def verify_test_wiring_classifier():
     """Prove trigger paths, comments and prose are not execution witnesses."""
     workflow = """on:
@@ -887,6 +934,7 @@ def verify_inline_probe_wiring():
 
 
 def main():
+    check_main_self_test_coverage()
     verify_marker_parser()
     verify_test_wiring_classifier()
     verify_inline_probe_wiring()
