@@ -37,23 +37,31 @@ committed entries.
 
 ## Verification
 
-`scripts/check-definition-capsule.sh`:
+The active `scripts/check-definition-capsule.sh` is a **historical-fixture
+integrity check**, not a current CML rebuild. The committed M4 fixture predates
+Contract 12.0, and the current CML pin deliberately rejects its historical
+flat-SID call. The script therefore does not regenerate this fixture.
 
-1. regenerates the complete bundle twice from pinned CML;
-2. requires byte-identical source, assembly, object, manifest and capsule;
-3. compares all regenerated files with the committed bundle;
-4. independently recomputes capsule sections and artifact digests;
-5. proves that a deliberately altered capsule is rejected.
+It verifies:
+
+1. the current CML pin and the historical fixture CML pin are distinct, and
+   the fixture lock explicitly labels the fixture `historical-pre-contract-12`;
+2. the fixture source, assembly and object SHA-256 values match the historical
+   manifest;
+3. the capsule's source, assembly, object and target-ABI digests/paths match
+   that manifest;
+4. the old object exports only `wsm_entry` and imports only `wsm_cons`.
+
+A passing result proves exact provenance and byte integrity of the **committed
+historical fixture**. It does not prove that current CML can reproduce it, that
+the fixture is a Contract 12.0 artifact, or that a deliberately mutated capsule
+is rejected by a negative test. The current CML/Contract 12 target path has
+separate bounded CI witnesses; the new canonical source-to-object artifact and
+its provenance manifest remain an upstream CML handoff requirement (#667).
 
 The hosted harness copies the committed assembly while the kernel links the
-committed object. The regeneration gate proves both belong to the same
-definition bundle.
-
-GNU assembler versions may add different non-semantic
-`.note.gnu.property` metadata. The generator removes that section with GNU
-`objcopy` before hashing or linking, so the committed ELF object remains
-byte-identical across the pinned Guix and GitHub environments rather than
-weakening comparison to instruction-only equivalence.
+committed object. Their hashes are checked against the same historical
+manifest; this is not a clean rebuild or an independently regenerated bundle.
 
 ---
 
@@ -100,21 +108,27 @@ schema + schema_version
 
 ## Верифікація
 
-Скрипт `scripts/check-definition-capsule.sh`:
+Активний `scripts/check-definition-capsule.sh` є **перевіркою цілісності
+історичного fixture**, а не повторною компіляцією поточним CML. Закомічений
+M4 fixture передує Contract 12.0, а поточний CML pin навмисно відхиляє його
+історичний flat-SID виклик. Тому скрипт не регенерує цей fixture.
 
-1. двічі регенерує повний бандл (bundle) за допомогою зафіксованої версії CML;
-2. вимагає байтової ідентичності між вихідним кодом, асемблером, об'єктом, маніфестом і капсулою;
-3. порівнює всі регенеровані файли із закоміченим бандлом;
-4. незалежно переобчислює секції капсули та дайджести артефактів;
-5. доводить, що навмисно змінена капсула відхиляється.
+Він перевіряє:
 
-Hosted-оболонка копіює закомічений асемблерний код, тоді як ядро лінкує 
-закомічений об'єктний файл. Перевірка регенерації доводить, що обидва
-належать до того самого бандла визначення.
+1. поточний CML pin відрізняється від історичного fixture pin, а lock явно
+   позначає fixture як `historical-pre-contract-12`;
+2. SHA-256 source, assembly та object збігаються з історичним manifest;
+3. шляхи й дайджести source, assembly, object та target ABI в capsule
+   збігаються з manifest;
+4. старий object експортує лише `wsm_entry` та імпортує лише `wsm_cons`.
 
-Різні версії GNU assembler можуть додавати неоднакові несемантичні
-метадані в секцію `.note.gnu.property`. Генератор видаляє цю секцію
-за допомогою GNU `objcopy` перед хешуванням або лінкуванням, тому закомічений
-ELF-об'єкт залишається байт-у-байт ідентичним як у зафіксованому середовищі
-Guix, так і в GitHub, що дозволяє уникнути послаблення перевірки до лише
-інструкційної еквівалентності (instruction-only equivalence).
+Успішний результат доводить точне походження й байтову цілісність
+**закоміченого історичного fixture**. Він не доводить, що поточний CML може
+його відтворити, що fixture є артефактом Contract 12.0 або що негативний тест
+відхиляє навмисно змінену capsule. Для поточного CML/Contract 12 існують окремі
+обмежені CI-свідки; новий канонічний source-to-object artifact і його manifest
+залишаються handoff-вимогою до CML (#667).
+
+Hosted harness копіює закомічений assembly, а kernel лінкує закомічений
+object. Їхні хеші звіряються зі спільним історичним manifest; це не чиста
+повторна збірка й не незалежно регенерований bundle.
