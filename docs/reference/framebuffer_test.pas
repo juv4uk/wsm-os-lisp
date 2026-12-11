@@ -669,6 +669,150 @@ begin
   end;
 end;
 
+
+{ ------------------------------------------------------------------ }
+{ 15. Перекриті інтервали утворюють одну множину пікселів             }
+{ ------------------------------------------------------------------ }
+procedure TestOverlappingClipSpansUnion(out ok: Boolean; out msg: string);
+var
+  fb: TFramebuffer;
+  r: TRegion;
+  p, want: string;
+begin
+  ok := True;
+  msg := '';
+  FBInit(fb, 32, 1);
+  try
+    FBFillSpan(fb, 0, 32, 0, True);
+    RegionInit(r);
+    RegionAddSpan(r, 0, 8, 16);
+    RegionAddSpan(r, 0, 12, 20);
+    { Друга смуга з тим самим Y також належить тому самому регіону. }
+    r.count := 2;
+    r.bands[1].y := 0;
+    r.bands[1].count := 1;
+    r.bands[1].spans[0].x1 := 18;
+    r.bands[1].spans[0].x2 := 24;
+    FBSetClip(fb, r);
+    FBInvertSpan(fb, 0, 32, 0);
+    want := MakePattern(32, [0, 8, 24, 32]);
+    p := RowPattern(fb, 0);
+    if p <> want then
+    begin
+      ok := False;
+      msg := 'об''єднання [8,24) інвертовано не один раз: ' + p;
+      Exit;
+    end;
+  finally
+    FBDone(fb);
+  end;
+end;
+
+{ ------------------------------------------------------------------ }
+{ 16. Межі структур і арифметика розміру відхиляються без доступу за ними }
+{ ------------------------------------------------------------------ }
+procedure TestFramebufferBoundsFailClosed(out ok: Boolean; out msg: string);
+var
+  fb: TFramebuffer;
+  r: TRegion;
+  raised: Boolean;
+  p, want: string;
+begin
+  ok := True;
+  msg := '';
+
+  if RowBytesFor(High(LongInt)) <> 268435456 then
+  begin
+    ok := False;
+    msg := 'RowBytesFor переповнився на High(LongInt)';
+    Exit;
+  end;
+  if PixelMask(-10, -1) <> 0 then
+  begin
+    ok := False;
+    msg := 'PixelMask не відхилив інтервал ліворуч від байта';
+    Exit;
+  end;
+  if PixelMask(9, 20) <> 0 then
+  begin
+    ok := False;
+    msg := 'PixelMask не відхилив інтервал праворуч від байта';
+    Exit;
+  end;
+  if BitForX(-1) <> 0 then
+  begin
+    ok := False;
+    msg := 'BitForX не нормалізував від''ємний X';
+    Exit;
+  end;
+
+  FillChar(fb, SizeOf(fb), 0);
+  raised := False;
+  try
+    FBInit(fb, High(LongInt), 128);
+  except
+    on ERangeError do
+      raised := True;
+  end;
+  if not raised then
+  begin
+    FBDone(fb);
+    ok := False;
+    msg := 'FBInit не відхилив переповнення byte size';
+    Exit;
+  end;
+  FBDone(fb);
+
+  FBInit(fb, 16, 1);
+  try
+    RegionInit(r);
+    r.count := MAX_BANDS + 1;
+    raised := False;
+    try
+      FBSetClip(fb, r);
+    except
+      on ERangeError do
+        raised := True;
+    end;
+    if not raised then
+    begin
+      ok := False;
+      msg := 'FBSetClip прийняв count понад MAX_BANDS';
+      Exit;
+    end;
+
+    RegionInit(r);
+    r.count := 1;
+    r.bands[0].count := MAX_SPANS + 1;
+    raised := False;
+    try
+      FBSetClip(fb, r);
+    except
+      on ERangeError do
+        raised := True;
+    end;
+    if not raised then
+    begin
+      ok := False;
+      msg := 'FBSetClip прийняв count понад MAX_SPANS';
+      Exit;
+    end;
+
+    { Відхилений clip не повинен частково замінити попередній режим. }
+    FBFillSpan(fb, 0, 16, 0, True);
+    want := MakePattern(16, [0, 16]);
+    p := RowPattern(fb, 0);
+    if p <> want then
+    begin
+      ok := False;
+      msg := 'після відхилення clip змінився стан буфера: ' + p;
+      Exit;
+    end;
+  finally
+    FBDone(fb);
+  end;
+end;
+
 { ------------------------------------------------------------------ }
 { Запуск                                                             }
 { ------------------------------------------------------------------ }
@@ -717,6 +861,12 @@ begin
 
   TestRegionCopyIsolation(ok, msg);
   Run('test_region_copy_isolation', ok, msg);
+
+  TestOverlappingClipSpansUnion(ok, msg);
+  Run('test_overlapping_clip_spans_are_unioned_once', ok, msg);
+
+  TestFramebufferBoundsFailClosed(ok, msg);
+  Run('test_framebuffer_bounds_fail_closed', ok, msg);
 
   WriteLn(IntToStr(TotalTests - FailedTests), ' tests passed');
   if FailedTests > 0 then
