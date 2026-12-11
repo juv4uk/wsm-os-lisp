@@ -109,6 +109,12 @@ procedure FBSetClip(var fb: TFramebuffer; const r: TRegion);
 { Зняти відсікання: регіон = весь екран. }
 procedure FBSetClipWhole(var fb: TFramebuffer);
 
+{ Місток до єдиного типу регіону.
+  Будує TRegion з TRehion і застосовує ЛИШЕ якщо всі відрізки вмістились.
+  При переповненні повертає False і не чіпає fb.clip — на відміну від
+  RegionAddSpan, яка лишає частково заповнений регіон. }
+function FBSetClipRehion(var fb: TFramebuffer; const r: TRehion): Boolean;
+
 { Прочитати піксель: 0 або 1. Поза екраном — 0, без винятку. }
 function FBGetPixel(const fb: TFramebuffer; x, y: LongInt): Byte;
 
@@ -259,6 +265,23 @@ procedure FBSetClip(var fb: TFramebuffer; const r: TRegion);
 begin
   fb.clip := r;          { копія за значенням }
   fb.clipWhole := False;
+end;
+
+function FBSetClipRehion(var fb: TFramebuffer; const r: TRehion): Boolean;
+var
+  tmp: TRegion;
+  i, j, y: LongInt;
+begin
+  RegionInit(tmp);
+  for i := 0 to High(r.Smuhy) do
+    for y := r.Smuhy[i].Y1 to r.Smuhy[i].Y2 - 1 do
+      for j := 0 to High(r.Smuhy[i].Intervaly) do
+        if not RegionAddSpan(tmp, y,
+               r.Smuhy[i].Intervaly[j].X1,
+               r.Smuhy[i].Intervaly[j].X2) then
+          Exit(False);
+  FBSetClip(fb, tmp);
+  Result := True;
 end;
 
 procedure FBSetClipWhole(var fb: TFramebuffer);
