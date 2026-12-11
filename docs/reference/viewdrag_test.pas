@@ -57,6 +57,7 @@ var
   Stats: TCompositorStats;
   Frame: TRect;
   Dirty: TRehion;
+  WindowState: TStanVikna;
 begin
   FBInit(FB, 50, 30);
   try
@@ -79,7 +80,7 @@ begin
     Check('pointerdown-starts-window-drag',
       ViewDragIsActive(Drag) and (Tree.CapturedView = 11));
     Check('window-state-is-dragging',
-      ViknoStan(Windows, 2) = svPereTiahuvannia);
+      (ViknoStan(Windows, 2, WindowState) and (WindowState = svPereTiahuvannia)));
 
     Route := ViewDispatchWithWindowDrag(Drag, Tree, Windows,
       MakeEvent(vePointerMove, 17, 15), @NoopHandler);
@@ -103,7 +104,7 @@ begin
     Check('pointerup-finishes-drag',
       (not ViewDragIsActive(Drag)) and
       (Tree.CapturedView = -1) and
-      (ViknoStan(Windows, 2) = svNormalnyi));
+      ((ViknoStan(Windows, 2, WindowState) and (WindowState = svNormalnyi))));
 
     Route := ViewDispatchWithWindowDrag(Drag, Tree, Windows,
       MakeEvent(vePointerDown, 17, 15), @NoopHandler);
