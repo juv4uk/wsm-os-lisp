@@ -9,12 +9,20 @@ on:
   push:
     paths:
       - "docs/reference/*.pas"
+      - "src/uheap.pas"
+      - "src/ulisp_core.pas"
+      - "tests/fpc/test_ulisp_core.pas"
+      - "tests/fpc/ulisp_core_ref.py"
       - "docs/reference/*_ref.py"
       - "docs/GUI-*.md"
       - ".github/workflows/gui-pascal-tests.yml"
   pull_request:
     paths:
       - "docs/reference/*.pas"
+      - "src/uheap.pas"
+      - "src/ulisp_core.pas"
+      - "tests/fpc/test_ulisp_core.pas"
+      - "tests/fpc/ulisp_core_ref.py"
       - "docs/reference/*_ref.py"
       - "docs/GUI-*.md"
       - ".github/workflows/gui-pascal-tests.yml"
@@ -68,6 +76,7 @@ jobs:
           python3 docs/reference/heap_ref.py
           python3 docs/reference/windows_ref.py
           python3 docs/reference/framebuffer_ref.py
+          python3 tests/fpc/ulisp_core_ref.py
 
       - name: Compile and run all Pascal GUI reference tests
         shell: bash
@@ -75,13 +84,17 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test windows_test framebuffer_test ulisp_core_test; do
+          for test in region_test menubar_test heap_test windows_test framebuffer_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
-              -FE"$OUT" -FU"$OUT" -Fu docs/reference \
+              -FE"$OUT" -FU"$OUT" -Fusrc -Fudocs/reference \
               "docs/reference/$test.pas"
             "$OUT/$test" | tee "$RUNNER_TEMP/$test.log"
           done
+          echo "=== test_ulisp_core ==="
+          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
+            tests/fpc/test_ulisp_core.pas
+          "$OUT/test_ulisp_core" | tee "$RUNNER_TEMP/test_ulisp_core.log"
 
       - name: Upload GUI test logs
         if: always()
@@ -93,4 +106,5 @@ jobs:
             ${{ runner.temp }}/menubar_test.log
             ${{ runner.temp }}/heap_test.log
             ${{ runner.temp }}/windows_test.log
+            ${{ runner.temp }}/test_ulisp_core.log
           if-no-files-found: warn
