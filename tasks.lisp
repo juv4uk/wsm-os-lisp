@@ -26,6 +26,7 @@
     (:agent A13 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A13.sh" :expected "PASS|FAIL" :artifact "evidence/A13.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A14 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A14.sh" :expected "PASS|FAIL" :artifact "evidence/A14.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A15 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A15.sh" :expected "PASS|FAIL" :artifact "evidence/A15.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A15 :step 2 :workflow ".github/workflows/a15-two-witnesses.yml" :script "scripts/check-A15-graduation.sh" :expected "PASS|FAIL" :artifact "evidence/A15-graduation.raw.log" :run-id "pending" :digest "pending" :gate "PENDING" :status "PLANNED")
  ))
  (tasks .
   (
