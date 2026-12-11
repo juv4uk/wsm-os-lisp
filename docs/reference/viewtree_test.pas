@@ -93,9 +93,9 @@ begin
   Check('root-added', ViewAddRoot(T, W, 1, 1, Rect(0, 0, 30, 30), True, True, False));
   Check('child-added', ViewAddChild(T, 1, 2, Rect(5, 5, 25, 25), True, True, True));
   Check('grandchild-added', ViewAddChild(T, 2, 3, Rect(10, 10, 28, 28), True, True, True));
-  Check('deepest-hit', ViewHitTest(T, W, 22, 32) = 3);
-  Check('parent-receives-outside-child', ViewHitTest(T, W, 38, 48) = 2);
-  Check('outside-root-is-empty', ViewHitTest(T, W, 45, 55) = -1);
+  Check('deepest-hit', ViewHitTest(T, W, 27, 37) = 3);
+  Check('child-hit-outside-grandchild', ViewHitTest(T, W, 18, 28) = 2);
+  Check('outside-root-is-empty', ViewHitTest(T, W, 42, 48) = -1);
 end;
 
 procedure TestWindowAndSiblingZOrder;
