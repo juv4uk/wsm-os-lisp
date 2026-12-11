@@ -3,7 +3,7 @@ name: Archive Scanner
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, a6/archive-scanner-classification-regression]
     paths:
       - ".github/workflows/archive-scanner.yml"
       - "scripts/scan-archive.py"
