@@ -615,6 +615,9 @@ def scanner_self_test_coverage(source_text):
     # nested helper functions are not guaranteed to execute.
     direct_calls = set()
     for statement in mains[0].body:
+        # Statements after an unconditional return/raise are unreachable.
+        if isinstance(statement, (ast.Return, ast.Raise)):
+            break
         if (
             isinstance(statement, ast.Expr)
             and isinstance(statement.value, ast.Call)
