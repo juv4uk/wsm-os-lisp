@@ -1167,6 +1167,41 @@ def scanner_self_test_coverage(source_text):
                 self.calls.add(node.func.id)
             self.generic_visit(node)
 
+        def _visit_comprehension_without_execution_witness(self, node):
+            # Comprehension bodies may execute zero times; generator
+            # expressions may not execute at all. Their local iteration
+            # targets belong to the implicit comprehension scope, so do not
+            # visit those targets as bindings in main().
+            previous = self.record_calls
+            self.record_calls = False
+            try:
+                for generator in node.generators:
+                    # Visit iterables and filters only to find outer-scope
+                    # assignment expressions (walrus); calls remain non-witnesses.
+                    self.visit(generator.iter)
+                    for condition in generator.ifs:
+                        self.visit(condition)
+                if isinstance(node, ast.DictComp):
+                    self.visit(node.key)
+                    self.visit(node.value)
+                else:
+                    self.visit(node.elt)
+            finally:
+                self.record_calls = previous
+            return False
+
+        def visit_ListComp(self, node):
+            return self._visit_comprehension_without_execution_witness(node)
+
+        def visit_SetComp(self, node):
+            return self._visit_comprehension_without_execution_witness(node)
+
+        def visit_DictComp(self, node):
+            return self._visit_comprehension_without_execution_witness(node)
+
+        def visit_GeneratorExp(self, node):
+            return self._visit_comprehension_without_execution_witness(node)
+
         def visit_If(self, node):
             # The condition always evaluates, but only literal truth values
             # establish which branch is guaranteed to run.
