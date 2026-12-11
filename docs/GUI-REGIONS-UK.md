@@ -48,6 +48,7 @@
 - docs/reference/uwindows.pas, windows_test.pas, windows_ref.py — Z-order, occlusion, drag and dirty-region manager (13 Python + 13 Pascal tests).
 - docs/reference/uframebuffer.pas, framebuffer_test.pas, framebuffer_ref.py — 1-bit framebuffer and clipped drawing primitives (17 Python + 17 Pascal tests after odd-width/padding coverage).
 - docs/reference/uheap.pas, heap_test.pas, heap_ref.py — Handle/movable heap prototype (13 Python + 13 Pascal tests).
+- docs/reference/ucompositor.pas, compositor_test.pas, compositor_ref.py — headless damage compositor (25 Pascal assertions + 5 Python reference tests / 550 deterministic scenarios).
 
 **Host CI для базових шарів: PASS.** Нові compositor та odd-width framebuffer тести додаються до того самого незалежного hosted workflow; актуальний run треба використовувати як доказ саме для конкретного commit SHA. FPC warnings про managed function-result arrays лишаються окремою задачею hardening.
 
@@ -59,7 +60,8 @@
 |---|---|---|
 | 1 | Зберегти host compile+run CI для п'яти reference suites | PASS / виконано |
 | 2 | Hardening 1-bit framebuffer: bounds, odd widths, rowBytes, bit order, additional golden tests | bounds + odd-width tail bits перевірено; повний golden/stride acceptance ще відкритий |
-| 3 | Compositor: damage tracking + visible-region clipping для перекриття вікон | host prototype; CI gate додано, acceptance очікує hosted PASS |
+| 3 | Compositor: damage tracking + visible-region clipping для перекриття вікон | HOST PASS: 25 Pascal assertions + 550 deterministic Python scenarios; [CI run](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48880977969) |
+
 | 4 | View tree та event routing: hit-test, bubbling, pointer capture, focus, drag | середній |
 | 5 | Menu context: глобальний рядок меню, власник активного документа, command IDs | середній |
 | 6 | Інтеграція Handle heap із runtime після pin/unpin та compaction tests | високий |
@@ -75,7 +77,7 @@ Desktop damage спочатку очищається (або обробляєт�
 
 Прихована або позаекранна частина window damage зберігається до моменту, коли вона стане видимою. Якщо painter кидає виняток, повний damage поточного вікна ставиться назад у чергу, clip framebuffer відновлюється, а desktop damage не очищається. Перед видаленням останнього вікна у ділянці caller має додати його стару рамку через `CompositorInvalidateDesktop`; це очищає відкритий desktop.
 
-Незалежний `compositor_ref.py` моделює пікселі множинами, а не Pascal region bands: 550 детермінованих випадків перекриття та partial damage. Pascal `compositor_test.pas` перевіряє overlap, clip confinement, deferred occluded damage, desktop redraw, remove/clear, painter failure/retry та off-screen frames. Цей шар ще не містить View tree, event routing, focus або LCL/UEFI backend.
+Незалежний `compositor_ref.py` моделює пікселі множинами, а не Pascal region bands: 550 детермінованих випадків перекриття та partial damage. Pascal `compositor_test.pas` перевіряє overlap, clip confinement, deferred occluded damage, desktop redraw, remove/clear, painter failure/retry та off-screen frames (25 assertions). [Hosted CI на commit `2b4ac7e`](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48880977969) пройшов; FPC 3.3.1 компілює `ucompositor.pas` і виконує Pascal suite, Python oracle — 5/5 наборів. Цей шар ще не містить View tree, event routing, focus або LCL/UEFI backend.
 ## Межа SENS
 
 SENS лишається власником семантики. GUI не вводить нових мовних законів і не обходить authority sens/cml. Lisp/SENS політика не отримує raw framebuffer address або raw heap offset — тільки явні обмежені capabilities/handles. Будь-які surface names та проєкції мають пройти канонічну перевірку SENS Contract 12.0; приклади імен у прототипах не є ратифікованим API.
