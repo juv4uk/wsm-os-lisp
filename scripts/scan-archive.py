@@ -581,7 +581,7 @@ def classify_test_wiring(test_paths, run_commands, legacy_doc):
 
 
 def scanner_self_test_coverage(source_text):
-    """Return defined verify_* functions and those not called by the top-level main()."""
+    """Return verify_* helpers not called as unconditional main() statements."""
     try:
         module = ast.parse(source_text)
     except SyntaxError as exc:
@@ -589,64 +589,47 @@ def scanner_self_test_coverage(source_text):
             f"cannot parse scanner source for self-test coverage: {exc}"
         ) from exc
 
-    defined = {
-        node.name
-        for node in module.body
+    functions = [
+        node for node in module.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and node.name.startswith("verify_")
-    }
-    mains = [
-        node
-        for node in module.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and node.name == "main"
     ]
+    verify_functions = [
+        node for node in functions if node.name.startswith("verify_")
+    ]
+    if any(isinstance(node, ast.AsyncFunctionDef) for node in verify_functions):
+        raise ScanError("async verify_* self-tests are unsupported")
+    defined = {node.name for node in verify_functions}
+
+    mains = [node for node in functions if node.name == "main"]
     if len(mains) != 1:
         raise ScanError(
             f"expected exactly one top-level main(); found {len(mains)}"
         )
+    if isinstance(mains[0], ast.AsyncFunctionDef):
+        raise ScanError("async main() is unsupported by the self-test wiring checker")
+    if not defined:
+        raise ScanError("no top-level verify_* self-test functions were found")
 
-    class ExecutedMainCalls(ast.NodeVisitor):
-        def __init__(self, main_node):
-            self.main_node = main_node
-            self.called = set()
+    # Only a standalone call expression at main's top level is unconditional
+    # evidence. Calls nested under if/try/loop/with, in lambdas, aliases or
+    # nested helper functions are not guaranteed to execute.
+    direct_calls = set()
+    for statement in mains[0].body:
+        if (
+            isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Call)
+            and isinstance(statement.value.func, ast.Name)
+            and statement.value.func.id.startswith("verify_")
+        ):
+            direct_calls.add(statement.value.func.id)
 
-        def visit_FunctionDef(self, node):
-            if node is self.main_node:
-                for statement in node.body:
-                    self.visit(statement)
-                return
-            body_ids = {id(statement) for statement in node.body}
-            for child in ast.iter_child_nodes(node):
-                if id(child) not in body_ids:
-                    self.visit(child)
-
-        def visit_AsyncFunctionDef(self, node):
-            if node is self.main_node:
-                for statement in node.body:
-                    self.visit(statement)
-                return
-            body_ids = {id(statement) for statement in node.body}
-            for child in ast.iter_child_nodes(node):
-                if id(child) not in body_ids:
-                    self.visit(child)
-
-        def visit_Lambda(self, node):
-            # Defaults execute when the lambda is created; its body does not.
-            body_id = id(node.body)
-            for child in ast.iter_child_nodes(node):
-                if id(child) != body_id:
-                    self.visit(child)
-
-        def visit_Call(self, node):
-            if isinstance(node.func, ast.Name):
-                self.called.add(node.func.id)
-            self.generic_visit(node)
-
-    visitor = ExecutedMainCalls(mains[0])
-    visitor.visit(mains[0])
-    called = visitor.called
-    return sorted(defined), sorted(defined - called)
+    undefined = sorted(direct_calls - defined)
+    if undefined:
+        raise ScanError(
+            "main() invokes undefined verify_* function(s): "
+            + ", ".join(undefined)
+        )
+    return sorted(defined), sorted(defined - direct_calls)
 
 
 def check_main_self_test_coverage():
@@ -899,44 +882,9 @@ env -S 'ONLY_ASSIGNMENT=1'
 
 
 def uncovered_verify_functions(source: str) -> list[str]:
-    """Return top-level verify_* functions not directly called by main()."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError as exc:
-        raise ScanError(f"cannot parse scanner self-tests: {exc}") from exc
-
-    functions = [
-        node for node in tree.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    ]
-    verify_names = {
-        node.name for node in functions if node.name.startswith("verify_")
-    }
-    main_nodes = [node for node in functions if node.name == "main"]
-    if len(main_nodes) != 1:
-        raise ScanError(
-            f"expected exactly one top-level main(), found {len(main_nodes)}"
-        )
-    if not verify_names:
-        raise ScanError("no top-level verify_* self-test functions were found")
-
-    direct_calls = set()
-    for statement in main_nodes[0].body:
-        if (
-            isinstance(statement, ast.Expr)
-            and isinstance(statement.value, ast.Call)
-            and isinstance(statement.value.func, ast.Name)
-            and statement.value.func.id.startswith("verify_")
-        ):
-            direct_calls.add(statement.value.func.id)
-
-    undefined = sorted(direct_calls - verify_names)
-    if undefined:
-        raise ScanError(
-            "main() invokes undefined verify_* function(s): "
-            + ", ".join(undefined)
-        )
-    return sorted(verify_names - direct_calls)
+    """Expose the missing set from the single strict main() coverage checker."""
+    _, missing = scanner_self_test_coverage(source)
+    return missing
 
 
 def verify_main_selftest_coverage() -> None:
