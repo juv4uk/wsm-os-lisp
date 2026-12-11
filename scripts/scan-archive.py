@@ -403,6 +403,17 @@ def command_executes_path(path, commands):
             ):
                 continue
 
+            if command in {".", "source"}:
+                # Only the exact file operand is a witness. Never inspect the
+                # sourced helper and infer that another test ran transitively.
+                if args and not args[0].startswith("-"):
+                    source_target = args[0].replace("\\\\", "/")
+                    while source_target.startswith("./"):
+                        source_target = source_target[2:]
+                    if source_target == path:
+                        return True
+                continue
+
             if command in wrappers and _unittest_discovery_matches(path, command_tokens):
                 return True
 
