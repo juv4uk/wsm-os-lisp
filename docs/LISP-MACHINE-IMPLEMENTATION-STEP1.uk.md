@@ -20,10 +20,12 @@
 
 The hosted GUI Pascal workflow runs four different forms of evidence:
 
-1. Independent Python reference models for the Lisp core and FFI bridge.
+1. Independent Python reference for the Lisp core.
 2. FPC 3.3.1 build and execution of `ulisp_test.pas` (heap + core).
 3. FPC 3.3.1 build and execution of `ulisp_ffi_test.pas` (region + surface + view + desktop + bridge).
 4. Existing GUI region/menu/heap/window and GOP-surface tests.
+
+The separate `ulisp_ffi_ref.py` currently imports `verify_region`, `verify_view`, and `verify_desktop`; those modules are not present in the committed tree. Its Python run is therefore **deferred** rather than repaired by aliasing unrelated reference files. The Pascal `FFISelfTest` remains the executable FFI test; independent Python parity for the bridge is still open.
 
 Passing these tests establishes a hosted compiler/runtime slice only. It does not establish:
 - UEFI/QEMU rendering into a real GOP descriptor;

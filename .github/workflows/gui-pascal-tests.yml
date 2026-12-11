@@ -108,9 +108,8 @@ jobs:
           fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
             tests/fpc/test_ulisp_core.pas
           "$OUT/test_ulisp_core" | tee "$RUNNER_TEMP/ulisp-core-test.log"
-          echo "=== Lisp clean-room Python reference ==="
+          echo "=== Lisp core Python reference (FFI model deferred: verify_* dependencies are absent) ==="
           python3 src/lisp/ulisp_ref.py | tee "$RUNNER_TEMP/lisp-reference.log"
-          python3 src/lisp/ulisp_ffi_ref.py | tee "$RUNNER_TEMP/lisp-ffi-reference.log"
 
           echo "=== Lisp machine step 1: UHeap + ULispCore ==="
           fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
@@ -136,7 +135,6 @@ jobs:
             ${{ runner.temp }}/gop-surface-test.log
             ${{ runner.temp }}/ulisp-core-test.log
             ${{ runner.temp }}/lisp-reference.log
-            ${{ runner.temp }}/lisp-ffi-reference.log
             ${{ runner.temp }}/lisp-step1.log
             ${{ runner.temp }}/lisp-step2.log
             ${{ runner.temp }}/ulisp_core_ref.log
