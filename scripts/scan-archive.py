@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEXT = {".md", ".lisp", ".py", ".sh", ".s", ".pas", ".pp", ".rs", ".c", ".h", ".toml", ".yml", ".yaml", ".json", ".scm", ".txt"}
 SOURCE = {".s", ".pas", ".pp", ".lisp", ".rs", ".c", ".h"}
-MARKER = re.compile(r"\b(TODO|FIXME|HACK|XXX)\b", re.I)
+MARKER = re.compile(r"^\s*(?:\*+\s*)?(TODO|FIXME|HACK|XXX)\b", re.I)
 DOC_LABEL = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:(?:[-*+]\s+)|(?:>\s*))?"
     r"(?:\[[ xX]\]\s*)?(?:\*\*)?(TODO|FIXME|HACK|XXX)\b(?:\*\*)?\s*:",
@@ -125,11 +125,15 @@ def comment_segments(rel, source):
 
 def scan_markers(rel, source):
     """Find explicit issue markers in comments and standalone documentation labels."""
+    if Path(rel).as_posix() == "scripts/scan-archive.py":
+        return []
+
     suffix = Path(rel).suffix.lower()
     findings = []
 
     for line_number, comment in comment_segments(rel, source):
-        for match in MARKER.finditer(comment):
+        match = MARKER.match(comment)
+        if match:
             findings.append({
                 "kind": "todo-marker",
                 "status": ":unverified",
