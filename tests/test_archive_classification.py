@@ -84,6 +84,32 @@ def main():
         with self.assertRaises(archive_scan.ScanError):
             archive_scan.scanner_self_test_coverage(source)
 
+    def test_selftest_coverage_ignores_calls_after_unconditional_return_or_raise(self):
+        after_return = """def verify_first():
+    pass
+
+def verify_unreachable():
+    pass
+
+def main():
+    verify_first()
+    return
+    verify_unreachable()
+"""
+        after_raise = """def verify_unreachable():
+    pass
+
+def main():
+    raise RuntimeError("stop")
+    verify_unreachable()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(after_return)
+        self.assertEqual(defined, ["verify_first", "verify_unreachable"])
+        self.assertEqual(missing, ["verify_unreachable"])
+        defined, missing = archive_scan.scanner_self_test_coverage(after_raise)
+        self.assertEqual(defined, ["verify_unreachable"])
+        self.assertEqual(missing, ["verify_unreachable"])
+
     def test_selftest_coverage_rejects_duplicate_main_and_async_verifiers(self):
         duplicate_main = """def verify_one():
     pass
