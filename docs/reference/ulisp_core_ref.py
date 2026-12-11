@@ -214,9 +214,9 @@ class Lisp:
             result = check_int(int(result / divisor))
         return result
 
-    def eval(self, expression: Any, env: Environment | None = None, depth: int = 0) -> Any:
+    def run_expr(self, expression: Any, env: Environment | None = None, depth: int = 0) -> Any:
         if depth >= 256:
-            raise LispError("maximum Eval depth")
+            raise LispError("maximum RunExpr depth")
         if env is None:
             env = self.global_env
 
@@ -239,14 +239,14 @@ class Lisp:
             if head.name == "define":
                 if len(args) != 2 or not isinstance(args[0], Symbol):
                     raise LispError("define expects a symbol and a value")
-                value = self.eval(args[1], env, depth + 1)
+                value = self.run_expr(args[1], env, depth + 1)
                 env.define(args[0], value)
                 return value
 
             if head.name == "set!":
                 if len(args) != 2 or not isinstance(args[0], Symbol):
                     raise LispError("set! expects a symbol and a value")
-                value = self.eval(args[1], env, depth + 1)
+                value = self.run_expr(args[1], env, depth + 1)
                 env.set_existing(args[0], value)
                 return value
 
@@ -268,30 +268,30 @@ class Lisp:
                     if not parts:
                         raise LispError("empty cond clause")
                     test = parts[0]
-                    passed = True if test is sym("else") else truth(self.eval(test, env, depth + 1))
+                    passed = True if test is sym("else") else truth(self.run_expr(test, env, depth + 1))
                     if passed:
                         if len(parts) == 1:
-                            return sym("t") if test is sym("else") else self.eval(test, env, depth + 1)
+                            return sym("t") if test is sym("else") else self.run_expr(test, env, depth + 1)
                         result: Any = NIL
                         for body_form in parts[1:]:
-                            result = self.eval(body_form, env, depth + 1)
+                            result = self.run_expr(body_form, env, depth + 1)
                         return result
                 return NIL
 
             if head.name == "if":
                 if len(args) != 3:
                     raise LispError("if expects three arguments")
-                branch = args[1] if truth(self.eval(args[0], env, depth + 1)) else args[2]
-                return self.eval(branch, env, depth + 1)
+                branch = args[1] if truth(self.run_expr(args[0], env, depth + 1)) else args[2]
+                return self.run_expr(branch, env, depth + 1)
 
             if head.name == "begin":
                 result: Any = NIL
                 for item in args:
-                    result = self.eval(item, env, depth + 1)
+                    result = self.run_expr(item, env, depth + 1)
                 return result
 
-        function = self.eval(head, env, depth + 1)
-        values = [self.eval(argument, env, depth + 1) for argument in args]
+        function = self.run_expr(head, env, depth + 1)
+        values = [self.run_expr(argument, env, depth + 1) for argument in args]
         return self.apply(function, values, env, depth + 1)
 
     def apply(self, function: Any, arguments: list[Any], env: Environment, depth: int) -> Any:
@@ -309,7 +309,7 @@ class Lisp:
             frame.values.update(zip(function.params, arguments))
             result: Any = NIL
             for item in function.body:
-                result = self.eval(item, frame, depth + 1)
+                result = self.run_expr(item, frame, depth + 1)
             return result
         raise LispError("attempt to call a non-function")
 
@@ -367,18 +367,18 @@ def main() -> int:
     add("intern_symbols", lambda: sym("alpha") is sym("alpha") and sym("alpha") is not sym("beta"))
     add("cons_car_cdr", lambda: machine._car(Cons(11, 22)) == 11 and machine._cdr(Cons(11, 22)) == 22)
     add("nil_car_cdr", lambda: machine._car(NIL) is NIL and machine._cdr(NIL) is NIL)
-    add("quote", lambda: machine.eval(list_(sym("quote"), list_(1, 2))) is not NIL)
-    add("add_variadic", lambda: machine.eval(list_(sym("+"), 2, 3, 4)) == 9)
-    add("subtract", lambda: machine.eval(list_(sym("-"), 20, 5, 3)) == 12)
-    add("multiply", lambda: machine.eval(list_(sym("*"), 3, 4, 5)) == 60)
-    add("divide", lambda: machine.eval(list_(sym("/"), 81, 3, 3)) == 9)
-    add("less_than", lambda: machine.eval(list_(sym("<"), 2, 3)) is sym("t"))
-    add("numeric_equal", lambda: machine.eval(list_(sym("="), 3, 3)) is sym("t"))
-    add("define", lambda: machine.eval(list_(sym("define"), sym("answer"), 42)) == 42
-        and machine.eval(sym("answer")) == 42)
-    add("set_bang", lambda: machine.eval(list_(sym("set!"), sym("answer"), 99)) == 99
-        and machine.eval(sym("answer")) == 99)
-    add("cond_true_clause", lambda: machine.eval(list_(
+    add("quote", lambda: machine.run_expr(list_(sym("quote"), list_(1, 2))) is not NIL)
+    add("add_variadic", lambda: machine.run_expr(list_(sym("+"), 2, 3, 4)) == 9)
+    add("subtract", lambda: machine.run_expr(list_(sym("-"), 20, 5, 3)) == 12)
+    add("multiply", lambda: machine.run_expr(list_(sym("*"), 3, 4, 5)) == 60)
+    add("divide", lambda: machine.run_expr(list_(sym("/"), 81, 3, 3)) == 9)
+    add("less_than", lambda: machine.run_expr(list_(sym("<"), 2, 3)) is sym("t"))
+    add("numeric_equal", lambda: machine.run_expr(list_(sym("="), 3, 3)) is sym("t"))
+    add("define", lambda: machine.run_expr(list_(sym("define"), sym("answer"), 42)) == 42
+        and machine.run_expr(sym("answer")) == 42)
+    add("set_bang", lambda: machine.run_expr(list_(sym("set!"), sym("answer"), 99)) == 99
+        and machine.run_expr(sym("answer")) == 99)
+    add("cond_true_clause", lambda: machine.run_expr(list_(
         sym("cond"),
         list_(list_(sym("<"), 2, 1), 100),
         list_(list_(sym("<"), 1, 2), list_(sym("+"), 10, 5), list_(sym("*"), 3, 5)),
@@ -389,21 +389,21 @@ def main() -> int:
               list_(sym("set!"), sym("x"), list_(sym("+"), sym("x"), 1)),
               list_(sym("+"), sym("x"), 1)),
         40)
-    add("lambda_multi_body", lambda: machine.eval(local_set) == 42)
+    add("lambda_multi_body", lambda: machine.run_expr(local_set) == 42)
 
     maker = list_(
         sym("define"), sym("make-adder"),
         list_(sym("lambda"), list_(sym("base")),
               list_(sym("lambda"), list_(sym("x")),
                     list_(sym("+"), sym("base"), sym("x")))))
-    machine.eval(maker)
-    adder = machine.eval(list_(sym("make-adder"), 10))
+    machine.run_expr(maker)
+    adder = machine.run_expr(list_(sym("make-adder"), 10))
     add("closure_captures_environment", lambda:
-        machine.eval(Cons(adder, list_(5))) == 15)
+        machine.run_expr(Cons(adder, list_(5))) == 15)
 
     def expect_error(expression: Any) -> bool:
         try:
-            machine.eval(expression)
+            machine.run_expr(expression)
         except LispError:
             return True
         return False
@@ -425,7 +425,7 @@ def main() -> int:
             print(f"FAIL {name}: {type(exc).__name__}: {exc}")
             return 1
 
-    # Prove the handle rule independently from the evaluator model.
+    # Prove the handle rule independently from the run_expruator model.
     heap = MovableHeapModel()
     scratch = heap.alloc(64, b"scratch")
     cons_handle = heap.alloc(8, b"\x01\x00\x00\x00\x02\x00\x00\x00")
