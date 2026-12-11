@@ -345,6 +345,52 @@ jobs:
             archive_scan.command_executes_path("scripts/test-direct.sh", commands)
         )
 
+    def test_simple_shell_wrappers_resolve_only_real_commands(self):
+        commands = "\n".join(
+            [
+                "env CI=1 python3 tests/test-env-run.py",
+                "timeout 30s bash scripts/test-timeout-run.sh",
+                "sudo bash scripts/test-sudo-run.sh",
+                "command python3 tests/test-command-run.py",
+                "exec bash scripts/test-exec-run.sh",
+                "env CI=1 test -f tests/test-env-probe.py",
+                "timeout 1s test -f tests/test-timeout-probe.py",
+                "sudo test -f tests/test-sudo-probe.py",
+                "command -v tests/test-command-probe.py",
+                "env --unknown-option python3 tests/test-unknown-env-option.py",
+                "sudo -u root bash scripts/test-sudo-user-option.sh",
+                "timeout --unknown-option 2s python3 tests/test-unknown-timeout-option.py",
+                "wrapper env CI=1 python3 tests/test-unknown-prefix.py",
+            ]
+        )
+        for path in (
+            "tests/test-env-run.py",
+            "scripts/test-timeout-run.sh",
+            "scripts/test-sudo-run.sh",
+            "tests/test-command-run.py",
+            "scripts/test-exec-run.sh",
+        ):
+            with self.subTest(executed=path):
+                self.assertTrue(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} should be recognized through its explicit wrapper",
+                )
+        for path in (
+            "tests/test-env-probe.py",
+            "tests/test-timeout-probe.py",
+            "tests/test-sudo-probe.py",
+            "tests/test-command-probe.py",
+            "tests/test-unknown-env-option.py",
+            "scripts/test-sudo-user-option.sh",
+            "tests/test-unknown-timeout-option.py",
+            "tests/test-unknown-prefix.py",
+        ):
+            with self.subTest(unverified=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} must remain unverified",
+                )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
