@@ -104,7 +104,7 @@ type
     function Intersect(const A, B: TRegionRec): TRegionRec;
     function Union(const A, B: TRegionRec): TRegionRec;
     function Diff(const A, B: TRegionRec): TRegionRec;
-    function Xor(const A, B: TRegionRec): TRegionRec;
+    function XorRegions(const A, B: TRegionRec): TRegionRec;
 
     function CallWindow(AId: Integer; AArgs: TCell): TCell;
     function CallMenu(AId: Integer; AArgs: TCell): TCell;
@@ -337,7 +337,7 @@ begin
   Result := RgnOfRect(A.X, A.Y, A.W - cut, A.H);
 end;
 
-function TFFI.Xor(const A, B: TRegionRec): TRegionRec;
+function TFFI.XorRegions(const A, B: TRegionRec): TRegionRec;
 begin
   { Симетрична різниця двох прямокутників у прямокутному поданні — це
     обмежувальний прямокутник без спільної частини. }
@@ -540,7 +540,7 @@ begin
           ffRgnDiff: r := Diff(FRegions[a], FRegions[b]);
           ffRgnIntersect: r := Intersect(FRegions[a], FRegions[b]);
         else
-          r := Xor(FRegions[a], FRegions[b]);
+          r := XorRegions(FRegions[a], FRegions[b]);
         end;
         for i := 0 to MAX_REGIONS - 1 do
           if not FRegions[i].Used then
