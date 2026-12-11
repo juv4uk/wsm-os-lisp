@@ -980,6 +980,33 @@ def main():
         source = (ROOT / "scripts" / "scan-archive.py").read_text(encoding="utf-8")
         self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
 
+    def test_env_split_string_rejects_trailing_arguments_and_shell_syntax(self):
+        commands = "\n".join(
+            [
+                "env -S 'python3 tests/test-env-space.py'",
+                "env -S 'python3 $SCRIPT' tests/probe-env-trailing-variable.py",
+                "env -S 'python3 $(printf script.py)' tests/probe-env-trailing-substitution.py",
+                "env -S 'python3 \`printf script.py\`' tests/probe-env-trailing-backtick.py",
+                "env -S 'python3 tests/probe-env-operator.py; echo ignored'",
+            ]
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "tests/test-env-space.py", commands
+            )
+        )
+        for path in (
+            "tests/probe-env-trailing-variable.py",
+            "tests/probe-env-trailing-substitution.py",
+            "tests/probe-env-trailing-backtick.py",
+            "tests/probe-env-operator.py",
+        ):
+            with self.subTest(unverified=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} must remain unverified",
+                )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
