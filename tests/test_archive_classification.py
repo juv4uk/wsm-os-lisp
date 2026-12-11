@@ -432,29 +432,26 @@ jobs:
             )
         )
 
-    def test_wrapped_source_command_is_supported_but_inline_source_is_not(self):
+    def test_wrapped_source_builtins_are_not_external_execution(self):
         commands = "\n".join(
             [
                 "env CI=1 source scripts/test-env-source.sh",
                 "timeout 10s source scripts/test-timeout-source.sh",
+                "sudo source scripts/test-sudo-source.sh",
                 "bash -c 'source scripts/test-inline-source.sh' scripts/test-inline-source.sh",
             ]
         )
-        self.assertTrue(
-            archive_scan.command_executes_path(
-                "scripts/test-env-source.sh", commands
-            )
-        )
-        self.assertTrue(
-            archive_scan.command_executes_path(
-                "scripts/test-timeout-source.sh", commands
-            )
-        )
-        self.assertFalse(
-            archive_scan.command_executes_path(
-                "scripts/test-inline-source.sh", commands
-            )
-        )
+        for path in (
+            "scripts/test-env-source.sh",
+            "scripts/test-timeout-source.sh",
+            "scripts/test-sudo-source.sh",
+            "scripts/test-inline-source.sh",
+        ):
+            with self.subTest(unwrapped_builtin=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} is not a direct shell builtin invocation",
+                )
 
     def test_source_and_dot_invocations_are_direct_only(self):
         commands = "\n".join(
@@ -490,7 +487,7 @@ jobs:
                 )
 
     def test_dot_and_source_count_only_the_exact_direct_target(self):
-        commands = "\\n".join(
+        commands = "\n".join(
             [
                 ". scripts/test-dot.sh",
                 "source scripts/test-source.sh",
@@ -524,7 +521,7 @@ jobs:
                 )
 
     def test_env_split_string_launches_only_simple_explicit_commands(self):
-        commands = "\\n".join(
+        commands = "\n".join(
             [
                 "env -S 'CI=1 python3 tests/test-env-short.py'",
                 "env --split-string='python3 tests/test-env-long.py'",
