@@ -1246,7 +1246,7 @@ async def main():
         with self.assertRaisesRegex(archive_scan.ScanError, "async main"):
             archive_scan.uncovered_verify_functions(source)
 
-    def test_ast_coverage_accepts_calls_in_if_try_loop_and_with(self):
+    def test_ast_coverage_accepts_calls_in_if_try_loop_and_with_context(self):
         source = """def verify_if():
     pass
 
@@ -1256,7 +1256,7 @@ def verify_try():
 def verify_loop():
     pass
 
-def verify_with():
+def verify_with_context():
     pass
 
 def main():
@@ -1268,10 +1268,38 @@ def main():
         pass
     for _ in range(1):
         verify_loop()
-    with open(__file__, "r", encoding="utf-8"):
-        verify_with()
+    with verify_with_context():
+        pass
 """
         self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
+
+    def test_ast_coverage_rejects_with_body_only_call(self):
+        source = """def verify_body_only():
+    pass
+
+def main():
+    with open(__file__, "r", encoding="utf-8"):
+        verify_body_only()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_body_only"],
+        )
+
+    def test_ast_coverage_rejects_async_with_body_only_call(self):
+        source = """def verify_body_only():
+    pass
+
+def main():
+    async def nested():
+        async with manager():
+            verify_body_only()
+    verify_body_only()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            [],
+        )
 
     def test_ast_coverage_rejects_nonempty_loop_target_shadow(self):
         source = """def verify_alpha():
