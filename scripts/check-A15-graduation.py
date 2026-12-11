@@ -97,27 +97,77 @@ def read_pin(path: Path, field: str):
     return match.group(1)
 
 
-def witness(fields):
+def text_value(value):
+    if isinstance(value, str):
+        return value
+    return atom(value) or ""
+
+
+def historical_witnesses(fields):
+    value = fields.get("historical-qemu-witnesses")
+    if not isinstance(value, list):
+        return []
+    return [alist(item) for item in value if isinstance(item, list)]
+
+
+def witness(fields, expected_source_kind: str, expected_source_suffix: str):
     value = fields.get("qemu-witness")
     record = alist(value)
-    required = ("run-id", "log-sha256", "cml-revision", "target-abi-revision", "result")
+    required = (
+        "run-id",
+        "log-sha256",
+        "cml-revision",
+        "target-abi-revision",
+        "result",
+        "source-kind",
+        "source-path",
+        "source-sha256",
+        "compiled-artifact-sha256",
+        "producer-manifest-sha256",
+    )
     missing = [key for key in required if key not in record]
     if missing:
         return None, "missing:" + ",".join(missing)
     run_id = atom(record["run-id"])
-    log_sha = record["log-sha256"] if isinstance(record["log-sha256"], str) else ""
-    cml = record["cml-revision"] if isinstance(record["cml-revision"], str) else ""
-    target = record["target-abi-revision"] if isinstance(record["target-abi-revision"], str) else ""
+    log_sha = text_value(record["log-sha256"])
+    cml = text_value(record["cml-revision"])
+    target = text_value(record["target-abi-revision"])
     result = atom(record["result"])
+    source_kind = text_value(record["source-kind"])
+    source_path = text_value(record["source-path"])
+    source_sha = text_value(record["source-sha256"])
+    artifact_sha = text_value(record["compiled-artifact-sha256"])
+    manifest_sha = text_value(record["producer-manifest-sha256"])
     if not run_id or not re.fullmatch(r"[0-9]+", run_id):
         return None, "invalid-run-id"
     if not re.fullmatch(r"[0-9a-f]{64}", log_sha):
         return None, "invalid-log-sha256"
     if not re.fullmatch(r"[0-9a-f]{40}", cml) or not re.fullmatch(r"[0-9a-f]{40}", target):
         return None, "invalid-source-pin"
+    for label, digest in (
+        ("source", source_sha),
+        ("compiled-artifact", artifact_sha),
+        ("producer-manifest", manifest_sha),
+    ):
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            return None, "invalid-" + label + "-sha256"
     if result != "PASS":
         return None, "qemu-result-not-pass"
-    return {"run-id": run_id, "log-sha256": log_sha, "cml-revision": cml, "target-abi-revision": target}, "PASS"
+    if source_kind != expected_source_kind:
+        return None, "source-kind-not-" + expected_source_kind
+    if not source_path.endswith(expected_source_suffix):
+        return None, "source-path-not-" + expected_source_suffix
+    return {
+        "run-id": run_id,
+        "log-sha256": log_sha,
+        "cml-revision": cml,
+        "target-abi-revision": target,
+        "source-kind": source_kind,
+        "source-path": source_path,
+        "source-sha256": source_sha,
+        "compiled-artifact-sha256": artifact_sha,
+        "producer-manifest-sha256": manifest_sha,
+    }, "PASS"
 
 
 def main():
@@ -148,8 +198,19 @@ def main():
 
     self_done = is_done(task_map[self_id])
     machine_done = is_done(task_map[machine_id])
-    self_witness, self_status = witness(task_map[self_id])
-    machine_witness, machine_status = witness(task_map[machine_id])
+    self_witness, self_status = witness(task_map[self_id], "wsm-program", "meta-eval.wsm")
+    machine_witness, machine_status = witness(task_map[machine_id], "wsm-driver", "driver.wsm")
+    machine_history = historical_witnesses(task_map[machine_id])
+    historical_data_io = [
+        item for item in machine_history
+        if item.get("kind") in ("virtio-blk-sector-roundtrip", "virtio-blk-fail-closed-matrix")
+    ]
+    historical_pin_matches = [
+        item for item in historical_data_io
+        if text_value(item.get("cml-revision")) == cml_lock
+        and text_value(item.get("target-abi-revision")) == target_pin
+        and atom(item.get("result")) == "PASS"
+    ]
 
     shared_cml = bool(self_witness and machine_witness and
                       self_witness["cml-revision"] == machine_witness["cml-revision"] == cml_lock)
@@ -162,6 +223,9 @@ def main():
     print(f"MACHINE_DATA_IO_TASK_DONE={str(machine_done).lower()}")
     print(f"SELF_HOST_QEMU_WITNESS={self_status}")
     print(f"MACHINE_QEMU_WITNESS={machine_status}")
+    print(f"MACHINE_HISTORICAL_QEMU_WITNESS_COUNT={len(machine_history)}")
+    print(f"MACHINE_HISTORICAL_DATA_IO_WITNESS_COUNT={len(historical_data_io)}")
+    print(f"MACHINE_HISTORICAL_CURRENT_PIN_MATCH_COUNT={len(historical_pin_matches)}")
     print(f"CML_LOCK_REVISION={cml_lock}")
     print(f"TARGET_ABI_REVISION={target_pin}")
     print(f"TARGET_LOCK_COHERENT={str(target_coherent).lower()}")
@@ -182,6 +246,8 @@ def main():
         reasons.append("self-host-qemu-witness-" + self_status)
     if not machine_witness:
         reasons.append("machine-qemu-witness-" + machine_status)
+        if historical_data_io:
+            reasons.append("historical-machine-witnesses-not-current-wsm-driver-witness")
     if not target_coherent:
         reasons.append("target-abi-lock-pin-mismatch")
     if not shared_cml:
