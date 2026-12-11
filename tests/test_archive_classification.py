@@ -270,6 +270,56 @@ def main(**verify_required):
         self.assertEqual(defined, ["verify_required"])
         self.assertEqual(missing, ["verify_required"])
 
+    def test_selftest_coverage_rejects_plain_import_alias_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    import fake_module as verify_required
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_rebinding_after_call(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    verify_required()
+    verify_required = lambda: None
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_does_not_treat_attribute_assignment_as_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    container.verify_required = None
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, [])
+
+    def test_selftest_coverage_rejects_match_capture_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    match "capture":
+        case verify_required:
+            pass
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
     def test_selftest_coverage_rejects_named_expression_shadow(self):
         source = """def verify_required():
     return True
