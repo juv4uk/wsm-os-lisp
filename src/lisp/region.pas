@@ -14,6 +14,9 @@ unit Region;
 
 interface
 
+uses
+  SysUtils;   { IntToStr у повідомленнях самоперевірки }
+
 type
   TWsmRect = record
     X, Y, W, H: Integer;
