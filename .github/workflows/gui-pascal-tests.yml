@@ -1,17 +1,12 @@
 # Pascal-тести GUI на хост-компіляторі.
 #
 # НАВІЩО ОКРЕМИЙ JOB. fpc-parity.yml починається з кроку «Pin and verify
-# FPC x86_64-embedded toolchain», який зараз падає з
-# PROBE_FATAL=archive_checksum_mismatch: нічний снапшот FPC перезібрано
-# на сервері, і закріплений SHA-256 більше не збігається. Через це
-# ЖОДЕН Pascal-тест у тому job не запускається — включно з тестами
-# областей і рядка меню.
+# FPC x86_64-embedded toolchain», який зараз може зупинитися на перевірці
+# SHA-256 нічного снапшота. Цей job незалежно перевіряє GUI reference units
+# на хост-компіляторі й не залежить від embedded-піну.
 #
-# Цей job не чіпає embedded-пін і не потребує його: для перевірки
-# чистої логіки (області, меню) достатньо хост-компілятора.
-#
-# Коли embedded-пін буде оновлено свідомо, цей job можна прибрати —
-# але не раніше, ніж fpc-parity стане зеленим.
+# Коли embedded-пін буде відновлено, цей job можна прибрати лише після того,
+# як fpc-parity стане зеленим і в ньому є ті самі реальні GUI тести.
 
 name: GUI Pascal tests
 
@@ -19,11 +14,13 @@ on:
   push:
     paths:
       - "docs/reference/*.pas"
+      - "docs/reference/*_ref.py"
       - "docs/GUI-*.md"
       - ".github/workflows/gui-pascal-tests.yml"
   pull_request:
     paths:
       - "docs/reference/*.pas"
+      - "docs/reference/*_ref.py"
       - "docs/GUI-*.md"
       - ".github/workflows/gui-pascal-tests.yml"
   workflow_dispatch:
@@ -54,23 +51,41 @@ jobs:
             -d "basepath=$FPC_ROOT/lib/fpc/\$fpcversion" \
             -d "sharepath=$FPC_ROOT/share/fpc/\$fpcversion" \
             -o "$HOME/.fpc.cfg"
+          # GITHUB_PATH is applied only to subsequent steps. Export now for
+          # the fpc -iV invocation in this same step.
+          export PATH="$FPC_ROOT/bin:$PATH"
           echo "$FPC_ROOT/bin" >> "$GITHUB_PATH"
           fpc -iV
 
-      - name: Області — 14 перевірок
+      - name: Run independent Python reference oracles
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/region"
-          fpc -B -FE"$RUNNER_TEMP/region" -FU"$RUNNER_TEMP/region" \
-            -Fu docs/reference docs/reference/region_test.pas
-          "$RUNNER_TEMP/region/region_test" | tee "$RUNNER_TEMP/region.log"
-          grep -q "ALL PASS" "$RUNNER_TEMP/region.log"
+          python3 docs/reference/region_ref.py
+          python3 docs/reference/menubar_ref.py
+          python3 docs/reference/heap_ref.py
 
-      - name: Журнали
+      - name: Compile and run all Pascal GUI reference tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/gui-tests"
+          mkdir -p "$OUT"
+          for test in region_test menubar_test heap_test; do
+            echo "=== $test ==="
+            fpc -B -Mobjfpc -Sh -vw \
+              -FE"$OUT" -FU"$OUT" -Fu docs/reference \
+              "docs/reference/$test.pas"
+            "$OUT/$test" | tee "$RUNNER_TEMP/$test.log"
+          done
+
+      - name: Upload GUI test logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gui-pascal-tests
-          path: ${{ runner.temp }}/region.log
+          path: |
+            ${{ runner.temp }}/region_test.log
+            ${{ runner.temp }}/menubar_test.log
+            ${{ runner.temp }}/heap_test.log
           if-no-files-found: warn
