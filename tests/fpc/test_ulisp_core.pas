@@ -129,6 +129,7 @@ begin
   CheckInt(M, 'arithmetic_unary_minus', '(- 7)', -7);
   CheckInt(M, 'arithmetic_times', '(* 6 7)', 42);
   CheckInt(M, 'arithmetic_divide', '(/ 20 5)', 4);
+  CheckInt(M, 'arithmetic_divide_truncates_to_zero', '(/ -7 2)', -3);
   CheckInt(M, 'arithmetic_nested', '(+ (* 2 3) (- 10 4))', 12);
   CheckInt(M, 'arithmetic_empty_sum', '(+)', 0);
   CheckInt(M, 'arithmetic_empty_product', '(*)', 1);
@@ -177,6 +178,8 @@ begin
   Check('division_by_zero_is_error', RunRaises(M, '(/ 5 0)'));
   Check('arithmetic_overflow_is_error',
     RunRaises(M, '(+ 9223372036854775807 1)'));
+  Check('multiplication_overflow_is_error',
+    RunRaises(M, '(* 9223372036854775807 2)'));
   Check('set_unbound_symbol_is_error',
     RunRaises(M, '(set! never-defined 1)'));
 end;
