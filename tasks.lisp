@@ -63,7 +63,7 @@
      (evidence-plan . "Parse explicit historical dispositions from docs/LEGACY-PRE-ADR004-SCRIPTS.md in scripts/scan-archive.py and run archive-scanner.yml with a regression fixture for test-repl-serial.py.")
      (fail-safely . (("legacy disposition row is malformed" . "keep the test as :unverified rather than hiding it") ("a live test is marked historical" . "fail the parser regression fixture") ("scanner workflow does not start" . "record runner queue B5 and preserve local fixture evidence")))
      (origin . wsm-os-lisp)
-     (runner-workplan . (:agent A8 :step 4 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+     (runner-workplan . (:agent A8 :step 4 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id 48888277628 :run_url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48888277628" :head_sha "9aa1b2cb19850f40e022f523d7450b7181b61ba0" :local-classification-assertions "8/8 PASS" :sha256 nil :status :in-progress))
      (status . :in-progress)
      (description . "Do not report scripts/test-repl-serial.py as uncovered: docs/LEGACY-PRE-ADR004-SCRIPTS.md line 36 explicitly classifies it as historical; encode this disposition in the archive scanner.")))
    ("A8-ARCHIVE-SCANNER" .
