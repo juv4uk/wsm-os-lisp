@@ -208,12 +208,31 @@ def _execution_command_start(tokens, control_words):
                     index += 1
                 elif option in {"-i", "--ignore-environment", "-0", "--null"}:
                     index += 1
-                elif option in {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}:
+                elif option in {"-S", "--split-string"}:
+                    if index + 1 >= len(tokens):
+                        return None
+                    try:
+                        split_tokens = shlex.split(tokens[index + 1], posix=True)
+                    except ValueError:
+                        return None
+                    if not split_tokens:
+                        return None
+                    tokens[index + 1:index + 2] = split_tokens
+                    index += 1
+                elif option in {"-u", "--unset", "-C", "--chdir"}:
                     if index + 1 >= len(tokens):
                         return None
                     index += 2
-                elif option.startswith(("--unset=", "--chdir=", "--split-string=")):
+                elif option.startswith(("--unset=", "--chdir=")):
                     index += 1
+                elif option.startswith("--split-string="):
+                    try:
+                        split_tokens = shlex.split(option.split("=", 1)[1], posix=True)
+                    except ValueError:
+                        return None
+                    if not split_tokens:
+                        return None
+                    tokens[index:index + 1] = split_tokens
                 elif option.startswith("-"):
                     return None
                 else:
