@@ -183,7 +183,7 @@ python3 scripts/p2_human_cycle.py start --task W3
 # edit / inspect / run the local acceptance sequence
 python3 scripts/p2_human_cycle.py pause
 python3 scripts/p2_human_cycle.py resume
-python3 scripts/p2_human_cycle.py stop --acceptance-run 48890838914 --note "W3 local witness"
+python3 scripts/p2_human_cycle.py stop --acceptance-run w3-local-qemu --note "physical i5-6400 witness"
 ```
 
 The recorder appends `target/fpc-embedded-parity/human-cycle.tsv` with task ID,
