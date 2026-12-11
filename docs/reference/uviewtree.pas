@@ -129,7 +129,8 @@ end;
 
 function ViewTreeNew: TViewTree;
 begin
-  SetLength(Result.Nodes, 0);
+  Initialize(Result);
+  Result.Nodes := nil;
   Result.FocusedView := -1;
   Result.CapturedView := -1;
 end;
@@ -387,9 +388,8 @@ end;
 function NodeAbsoluteRect(const Tree: TViewTree; const Windows: TMenedzherVikon;
   Id: TViewId; out Absolute: TRect): Boolean;
 var
-  I, DummyWindow: LongInt;
+  I: LongInt;
   ParentRect, WindowRect: TRect;
-  DummyEnabled: Boolean;
 begin
   I := ViewIndex(Tree, Id);
   if I < 0 then Exit(False);
@@ -418,9 +418,8 @@ function NodeHit(const Tree: TViewTree; const Windows: TMenedzherVikon;
 var
   I, J, WindowId: LongInt;
   Clip: TRect;
-  Enabled, ChildEnabled: Boolean;
-  ChildHit, ChildWindow: LongInt;
-  ChildClip: TRect;
+  Enabled: Boolean;
+  ChildHit: LongInt;
 begin
   Result := -1;
   I := ViewIndex(Tree, Id);
@@ -563,7 +562,6 @@ var
   I, Target, FocusCandidate, OldFocus, NewFocus: LongInt;
   Response: TViewEventResponse;
   FocusPrevented, FocusRequested, WasCaptured: Boolean;
-  E: TViewEvent;
 begin
   Result.HitView := -1;
   Result.TargetView := -1;
