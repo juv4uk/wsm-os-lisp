@@ -36,6 +36,75 @@ def main():
         self.assertEqual(defined, ["verify_called", "verify_omitted"])
         self.assertEqual(missing, ["verify_omitted"])
 
+    def test_selftest_coverage_rejects_conditional_invocation(self):
+        source = """def verify_conditional():
+    pass
+
+def main():
+    if enabled:
+        verify_conditional()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_conditional"])
+        self.assertEqual(missing, ["verify_conditional"])
+
+    def test_selftest_coverage_rejects_nested_helper_invocation(self):
+        source = """def verify_nested():
+    pass
+
+def main():
+    def dormant_helper():
+        verify_nested()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_nested"])
+        self.assertEqual(missing, ["verify_nested"])
+
+    def test_selftest_coverage_accepts_direct_call_not_nested_decoy(self):
+        source = """def verify_live():
+    pass
+
+def main():
+    verify_live()
+    def dormant_helper():
+        verify_missing()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_live"])
+        self.assertEqual(missing, [])
+
+    def test_selftest_coverage_rejects_undefined_direct_verifier(self):
+        source = """def verify_defined():
+    pass
+
+def main():
+    verify_defined()
+    verify_missing()
+"""
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.scanner_self_test_coverage(source)
+
+    def test_selftest_coverage_rejects_duplicate_main_and_async_verifiers(self):
+        duplicate_main = """def verify_one():
+    pass
+
+def main():
+    verify_one()
+
+def main():
+    verify_one()
+"""
+        async_verifier = """async def verify_one():
+    pass
+
+def main():
+    verify_one()
+"""
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.scanner_self_test_coverage(duplicate_main)
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.scanner_self_test_coverage(async_verifier)
+
     def test_selftest_coverage_fails_closed_on_invalid_source(self):
         with self.assertRaises(archive_scan.ScanError):
             archive_scan.scanner_self_test_coverage("def verify_broken(:")
