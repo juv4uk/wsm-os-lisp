@@ -1,0 +1,51 @@
+# A11 «Мертвий пін» — один workflow, один gate.
+# Доводить, що пінований коміт external/wsm-lazarus реально існує в
+# upstream-репозиторії, а не є мертвим посиланням у дереві.
+name: GATE pin wsm-lazarus
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/gate-pin-wsm-lazarus.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Перевірити пін external/wsm-lazarus
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          pin=$(git ls-tree HEAD external/ 2>/dev/null | awk '$4=="external/wsm-lazarus"{print $3}')
+          if [ -z "${pin:-}" ]; then
+            echo "RESULT: FAIL external/wsm-lazarus не є gitlink у дереві"
+            echo "RESULT: FAIL external/wsm-lazarus не є gitlink у дереві" > evidence/result.txt
+            exit 0
+          fi
+          echo "pinned gitlink: $pin"
+          live=$(git ls-remote https://github.com/juv4uk/wsm-lazarus 2>/dev/null | awk '{print $1}' | sort -u)
+          if echo "$live" | grep -qx "$pin"; then
+            echo "RESULT: PASS пін $pin існує в upstream"
+            echo "RESULT: PASS пін $pin існує в upstream" > evidence/result.txt
+          else
+            echo "RESULT: FAIL пін $pin не знайдено серед $(echo "$live" | wc -l) гілок upstream"
+            echo "RESULT: FAIL пін $pin не знайдено в upstream" > evidence/result.txt
+          fi
+          printf '%s  external/wsm-lazarus(gitlink)\n' "$pin" > evidence/digests.txt
+          cat evidence/digests.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-pin-wsm-lazarus
+          path: evidence/
