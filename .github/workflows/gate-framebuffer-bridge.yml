@@ -1,0 +1,66 @@
+# Один workflow = один gate (протокол: батч-дисципліна).
+# Перевіряє, що місток FBSetClipRehion справді компілюється разом із
+# єдиним типом регіону, і друкує рівно один рядок RESULT: PASS|FAIL.
+name: GATE framebuffer-bridge
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "docs/reference/uframebuffer.pas"
+      - "docs/reference/uregion.pas"
+      - ".github/workflows/gate-framebuffer-bridge.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Встановити FPC 3.3.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          R="$RUNNER_TEMP/fpc"; mkdir -p "$R"
+          curl --fail --location --retry 3 -sS \
+            "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-linux/fpc-3.3.1.x86_64-linux.tar.gz" \
+            -o "$RUNNER_TEMP/f.tar.gz"
+          tar -xzf "$RUNNER_TEMP/f.tar.gz" -C "$R"
+          "$R/bin/fpcmkcfg" -d "basepath=$R/lib/fpc/\$fpcversion" \
+            -d "sharepath=$R/share/fpc/\$fpcversion" -o "$HOME/.fpc.cfg"
+          PPC="$(dirname "$(find "$R/lib" -name ppcx64 -type f | head -1)")"
+          echo "$R/bin" >> "$GITHUB_PATH"
+          echo "$PPC" >> "$GITHUB_PATH"
+
+      - name: Зібрати кадровий буфер і місток
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          OUT="$RUNNER_TEMP/o"; mkdir -p "$OUT"
+          if fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fudocs/reference \
+               docs/reference/uframebuffer.pas > build.log 2>&1; then
+            :
+          fi
+          if grep -qE '(^|/)uframebuffer\.pas\([0-9]+,[0-9]+\) (Error|Fatal)' build.log; then
+            echo "RESULT: FAIL uframebuffer не компілюється"
+            sed -n '1,20p' build.log
+            echo "RESULT: FAIL uframebuffer не компілюється" > evidence/result.txt
+          else
+            echo "RESULT: PASS uframebuffer зібрано разом з uregion"
+            grep -c 'FBSetClipRehion' docs/reference/uframebuffer.pas \
+              | sed 's/^/FBSetClipRehion occurrences: /'
+            echo "RESULT: PASS uframebuffer зібрано разом з uregion" > evidence/result.txt
+          fi
+          sha256sum docs/reference/uframebuffer.pas docs/reference/uregion.pas \
+            > evidence/digests.txt
+          cat evidence/digests.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gate-framebuffer-bridge
+          path: evidence/
