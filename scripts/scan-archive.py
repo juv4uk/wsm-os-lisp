@@ -155,6 +155,25 @@ def scan_markers(rel, source):
     return findings
 
 
+
+def documentation_mentions_identifier(identifier, docs):
+    """Match a complete filename/module token, not an incidental substring."""
+    token = re.compile(
+        r"(?<![\\w.-])" + re.escape(identifier.casefold()) + r"(?![\\w.-])"
+    )
+    return any(token.search(doc) for doc in docs)
+
+
+def is_legacy_inventory_entry(rel, legacy_doc):
+    """Require the exact script basename and a historical marker on the same table row."""
+    basename = f"`{Path(rel).name.casefold()}`"
+    historical = re.compile(r"(?:legacy|historical|history|історія|застарілий)", re.I)
+    return any(
+        basename in line.casefold() and historical.search(line)
+        for line in legacy_doc.splitlines()
+    )
+
+
 def main():
     paths = [x for x in git("ls-files", "-z").split("\0") if x and not x.startswith(("external/", "artifacts/", "target/"))]
     todos = []
@@ -173,8 +192,8 @@ def main():
                 unit = re.search(r"(?im)^\s*unit\s+([a-z_][a-z0-9_.]*)\s*;", source_text[:2048])
                 if unit:
                     names.add(unit.group(1).casefold())
-            if not any(name and any(name in doc for doc in docs) for name in names):
-                doc_candidates.append({"kind": "documentation-reference", "status": ":unverified", "path": rel, "reason": "source basename or declared Pascal unit absent from docs/*.md; review manually"})
+            if not any(name and documentation_mentions_identifier(name, docs) for name in names):
+                doc_candidates.append({"kind": "documentation-reference", "status": ":unverified", "path": rel, "reason": "source filename or declared module identifier absent from docs/*.md; review manually"})
 
     modules = subprocess.run(
         ["git", "-C", str(ROOT), "config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"],
@@ -216,9 +235,14 @@ def main():
         if (p.startswith("tests/") or (p.startswith("scripts/test-") and Path(p).suffix.lower() in {".sh", ".py"}))
         and Path(p).suffix.lower() in TEXT
     ]
+    legacy_doc = read("docs/LEGACY-PRE-ADR004-SCRIPTS.md") if (ROOT / "docs/LEGACY-PRE-ADR004-SCRIPTS.md").is_file() else ""
+    legacy_tests = [
+        {"kind": "test-wiring-disposition", "status": ":verified-legacy", "path": p, "source": "docs/LEGACY-PRE-ADR004-SCRIPTS.md"}
+        for p in test_paths if p not in workflows and is_legacy_inventory_entry(p, legacy_doc)
+    ]
     test_candidates = [
-        {"kind": "test-wiring", "status": ":unverified", "path": p, "reason": "not statically named in workflow; indirect invocation may exist"}
-        for p in test_paths if p not in workflows
+        {"kind": "test-wiring", "status": ":unverified", "path": p, "reason": "not statically named in workflow and no exact historical row; indirect invocation may exist"}
+        for p in test_paths if p not in workflows and not is_legacy_inventory_entry(p, legacy_doc)
     ]
 
     head = git("rev-parse", "HEAD").strip()
@@ -231,11 +255,13 @@ def main():
         "pin_findings": pin_findings,
         "pin_integrity_errors": pin_errors,
         "test_wiring_candidates": test_candidates,
+        "legacy_test_dispositions": legacy_tests,
         "summary": {
             "todo_markers": len(todos),
             "documentation_candidates_unverified": len(doc_candidates),
             "pin_integrity_errors": len(pin_errors),
             "test_wiring_candidates_unverified": len(test_candidates),
+            "legacy_test_dispositions_verified": len(legacy_tests),
         },
     }
     out = ROOT / "evidence/archive-scan.json"
@@ -245,7 +271,7 @@ def main():
     print("ARCHIVE-SCAN-SUMMARY: " + " ".join(f"{key}={value}" for key, value in report["summary"].items()))
     for error in pin_errors:
         print("PIN-INTEGRITY-FAIL: " + error)
-    for item in (todos + doc_candidates + pin_findings + test_candidates)[:60]:
+    for item in (todos + doc_candidates + pin_findings + legacy_tests + test_candidates)[:60]:
         print("FINDING: " + json.dumps(item, ensure_ascii=False, sort_keys=True))
     result = "FAIL" if pin_errors else "PASS"
     print("RESULT: " + result)
