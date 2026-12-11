@@ -9,6 +9,9 @@ name: Gate baseline
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/gate-baseline.yml"
 
 permissions:
   contents: read
