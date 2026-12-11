@@ -7,7 +7,6 @@ on:
     paths:
       - ".github/workflows/archive-scanner.yml"
       - "scripts/scan-archive.py"
-      - "tasks.lisp"
 
 permissions:
   contents: read
