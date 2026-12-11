@@ -1,0 +1,49 @@
+name: A14 nvdriver platform shadow
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/check-a14-nvdriver.yml"
+      - "NVDRIVER_REFERENCE/**"
+      - "docs/NVDRIVER*"
+permissions:
+  contents: read
+jobs:
+  a14:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Driver must not hard-code Skylake or H170
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/a14-nvdriver.txt
+          echo "sha=$(git rev-parse HEAD)" >"$OUT"
+          FILES=$(ls -d NVDRIVER_REFERENCE docs/NVDRIVER* 2>/dev/null)
+          if [ -z "$FILES" ]; then
+            echo "location=absent" >>"$OUT"
+            sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+            cat "$OUT"
+            echo "RESULT: FAIL NVDRIVER reference not found in tree"
+            exit 0
+          fi
+          echo "location=$FILES" >>"$OUT"
+          SKY=$(grep -rio 'skylake' $FILES 2>/dev/null | wc -l)
+          H170=$(grep -rio 'h170' $FILES 2>/dev/null | wc -l)
+          echo "skylake_hits=$SKY" >>"$OUT"
+          echo "h170_hits=$H170" >>"$OUT"
+          grep -rin 'skylake\|h170' $FILES 2>/dev/null | head -5 >>"$OUT"
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+          cat "$OUT"
+          if [ "$SKY" -eq 0 ] && [ "$H170" -eq 0 ]; then
+            echo "RESULT: PASS no platform-specific assumptions"
+          else
+            echo "RESULT: FAIL platform assumptions present skylake=$SKY h170=$H170"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a14-nvdriver
+          path: evidence/a14-nvdriver.txt
