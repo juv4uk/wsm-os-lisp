@@ -68,6 +68,7 @@ def comment_segments(rel, source):
     suffix = Path(rel).suffix.lower()
     line_tokens = LINE_COMMENTS.get(suffix, ())
     block_tokens = BLOCK_COMMENTS.get(suffix, ())
+    quote_chars = ('"',) if suffix in {".lisp", ".scm"} else ("'", '"')
     block_end = None
     quote = None
     triple_quote = False
@@ -114,7 +115,7 @@ def comment_segments(rel, source):
                 triple_quote = True
                 i += 3
                 continue
-            if line[i] in ("'", '"'):
+            if line[i] in quote_chars:
                 quote = line[i]
                 i += 1
                 continue
@@ -173,6 +174,8 @@ def verify_marker_parser():
         ("sample.c", "/* HACK: temporary\n * XXX: still inside the comment\n */\n", ["HACK", "XXX"]),
         ("sample.pas", "{ TODO: Pascal comment }\n(* FIXME: second comment *)\n", ["TODO", "FIXME"]),
         ("sample.lisp", "; HACK: Lisp comment\n#| XXX: Lisp block comment |#\n", ["HACK", "XXX"]),
+        ("sample.lisp", "'(car foo) ; TODO: after Lisp reader quote\n", ["TODO"]),
+        ("sample.lisp", '(print "; TODO: inside Lisp string")\n', []),
         ("sample.md", "<!-- FIXME: HTML comment -->\n", ["FIXME"]),
         ("sample.md", "- TODO: explicit documentation label\n", ["TODO"]),
         ("sample.md", "TODO: standalone documentation label\n", ["TODO"]),
