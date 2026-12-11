@@ -306,6 +306,56 @@ def main():
         self.assertEqual(defined, ["verify_required"])
         self.assertEqual(missing, [])
 
+    def test_selftest_coverage_rejects_nonempty_loop_target_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    for verify_required in [1]:
+        verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_empty_loop_target_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    for verify_required in []:
+        pass
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_keeps_unrelated_loop_target_control(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    for item in [1]:
+        pass
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, [])
+
+    def test_selftest_coverage_rejects_unknown_loop_target_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    for verify_required in unknown_iterable:
+        verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
     def test_selftest_coverage_rejects_match_capture_shadow(self):
         source = """def verify_required():
     return True
