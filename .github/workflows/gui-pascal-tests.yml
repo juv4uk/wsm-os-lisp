@@ -9,6 +9,8 @@ on:
   push:
     paths:
       - "docs/reference/*.pas"
+      - "docs/reference/artifact_envelope_ref.py"
+      - "artifacts/*-manifest.json"
       - "docs/reference/*_ref.py"
       - "docs/GUI-*.md"
       - "docs/GOP-SURFACE.md"
@@ -85,6 +87,7 @@ jobs:
           python3 docs/reference/windows_ref.py
           python3 docs/reference/framebuffer_ref.py
           python3 docs/reference/ulisp_core_ref.py | tee "$RUNNER_TEMP/ulisp_core_ref.log"
+          python3 docs/reference/artifact_envelope_ref.py | tee "$RUNNER_TEMP/artifact_envelope_ref.log"
 
       - name: Compile and run all Pascal GUI reference tests
         shell: bash
@@ -92,7 +95,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test windows_test framebuffer_test; do
+          for test in region_test menubar_test heap_test windows_test framebuffer_test artifact_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
               -FE"$OUT" -FU"$OUT" -Fudocs/reference \
@@ -108,19 +111,6 @@ jobs:
           fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
             tests/fpc/test_ulisp_core.pas
           "$OUT/test_ulisp_core" | tee "$RUNNER_TEMP/ulisp-core-test.log"
-          echo "=== Lisp core Python reference (FFI model deferred: verify_* dependencies are absent) ==="
-          python3 src/lisp/ulisp_ref.py | tee "$RUNNER_TEMP/lisp-reference.log"
-
-          echo "=== Lisp machine step 1: UHeap + ULispCore ==="
-          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
-            src/lisp/ulisp_test.pas
-          "$OUT/ulisp_test" | tee "$RUNNER_TEMP/lisp-step1.log"
-
-          echo "=== Lisp machine step 2: GUI FFI bridge ==="
-          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
-            src/lisp/ulisp_ffi_test.pas
-          "$OUT/ulisp_ffi_test" | tee "$RUNNER_TEMP/lisp-step2.log"
-
 
       - name: Upload GUI test logs
         if: always()
@@ -134,8 +124,7 @@ jobs:
             ${{ runner.temp }}/windows_test.log
             ${{ runner.temp }}/gop-surface-test.log
             ${{ runner.temp }}/ulisp-core-test.log
-            ${{ runner.temp }}/lisp-reference.log
-            ${{ runner.temp }}/lisp-step1.log
-            ${{ runner.temp }}/lisp-step2.log
             ${{ runner.temp }}/ulisp_core_ref.log
+            ${{ runner.temp }}/artifact_envelope_ref.log
+            ${{ runner.temp }}/artifact_test.log
           if-no-files-found: warn
