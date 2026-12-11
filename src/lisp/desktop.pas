@@ -278,7 +278,7 @@ begin
   Surf := InitSurface(@Buf[0], 80, 40, 80 * 3, 3);
 
   Check('спочатку повне перемалювання', Ord(D.FullRepaint), 1);
-  Repaint(D, Surf, NullDraw);
+  Repaint(D, Surf, @NullDraw);
   Check('після проходу не повне', Ord(D.FullRepaint), 0);
   Check('пошкоджень не лишилось', RegionArea(D.Dirty), 0);
   Check('нема що малювати', Ord(HasDirty(D)), 0);
