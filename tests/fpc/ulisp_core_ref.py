@@ -296,10 +296,10 @@ class Machine:
     def eval_body(self, body: list[Any], env: Env) -> Any:
         result = None
         for expr in body:
-            result = self.eval(expr, env)
+            result = self.evaluate(expr, env)
         return result
 
-    def eval(self, expression: Any, env: Env | None = None) -> Any:
+    def evaluate(self, expression: Any, env: Env | None = None) -> Any:
         if env is None:
             env = self.globals
         if isinstance(expression, Symbol):
@@ -319,9 +319,9 @@ class Machine:
         if operator == sym("if"):
             if len(args) not in (2, 3):
                 raise LispError("if: wrong arity")
-            if is_true(self.eval(args[0], env)):
-                return self.eval(args[1], env)
-            return self.eval(args[2], env) if len(args) == 3 else None
+            if is_true(self.evaluate(args[0], env)):
+                return self.evaluate(args[1], env)
+            return self.evaluate(args[2], env) if len(args) == 3 else None
         if operator == sym("begin"):
             return self.eval_body(args, env)
         if operator == sym("cond"):
@@ -335,7 +335,7 @@ class Machine:
                         raise LispError("cond: else must be last")
                     test_value = self.true
                 else:
-                    test_value = self.eval(test, env)
+                    test_value = self.evaluate(test, env)
                 if is_true(test_value):
                     return self.eval_body(fields[1:], env) if len(fields) > 1 else test_value
             return None
@@ -353,7 +353,7 @@ class Machine:
             if isinstance(target, Symbol):
                 if len(args) != 2:
                     raise LispError("define: variable form arity")
-                result = self.eval(args[1], env)
+                result = self.evaluate(args[1], env)
                 self.globals.values[target] = result
                 return result
             if isinstance(target, Pair):
@@ -370,12 +370,12 @@ class Machine:
         if operator == sym("set!"):
             if len(args) != 2 or not isinstance(args[0], Symbol):
                 raise LispError("set!: invalid form")
-            result = self.eval(args[1], env)
+            result = self.evaluate(args[1], env)
             env.set(args[0], result)
             return result
 
-        function = self.eval(operator, env)
-        values = [self.eval(arg, env) for arg in args]
+        function = self.evaluate(operator, env)
+        values = [self.evaluate(arg, env) for arg in args]
         if isinstance(function, tuple) and function[0] == "primitive":
             return primitive(function[1], values, self.true)
         if isinstance(function, Closure):
@@ -387,7 +387,7 @@ class Machine:
         raise LispError("value is not callable")
 
     def run(self, source: str) -> Any:
-        return self.eval(read(source))
+        return self.evaluate(read(source))
 
 
 class BufferTable:
