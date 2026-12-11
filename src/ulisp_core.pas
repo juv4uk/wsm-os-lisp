@@ -742,7 +742,7 @@ end;
 
 function TLispMachine.EvalIn(AValue, AEnv: TValue): TValue;
 var
-  Operator, Args, First, Second, Body, Cursor, Clause, TestValue: TValue;
+  OpValue, Args, First, Second, Body, Cursor, Clause, TestValue: TValue;
   Count, ClauseIndex: Integer;
 begin
   Inc(FSteps);
@@ -752,17 +752,17 @@ begin
   if AValue.Tag <> vtCons then
     Exit(AValue);
 
-  Operator := ConsCar(AValue);
+  OpValue := ConsCar(AValue);
   Args := ConsCdr(AValue);
 
-  if IsSymbolNamed(Operator, 'quote') then
+  if IsSymbolNamed(OpValue, 'quote') then
   begin
     Count := ArgCount(Args);
     CheckArity('quote', Count, 1, 1);
     Exit(ArgValue(Args, 0));
   end;
 
-  if IsSymbolNamed(Operator, 'if') then
+  if IsSymbolNamed(OpValue, 'if') then
   begin
     Count := ArgCount(Args);
     CheckArity('if', Count, 2, 3);
@@ -773,7 +773,7 @@ begin
     Exit(NilValue);
   end;
 
-  if IsSymbolNamed(Operator, 'cond') then
+  if IsSymbolNamed(OpValue, 'cond') then
   begin
     ArgCount(Args);
     Cursor := Args;
@@ -807,7 +807,7 @@ begin
     Exit(NilValue);
   end;
 
-  if IsSymbolNamed(Operator, 'lambda') then
+  if IsSymbolNamed(OpValue, 'lambda') then
   begin
     Count := ArgCount(Args);
     CheckArity('lambda', Count, 2, -1);
@@ -817,7 +817,7 @@ begin
     Exit(AllocClosure(First, Body, AEnv));
   end;
 
-  if IsSymbolNamed(Operator, 'define') then
+  if IsSymbolNamed(OpValue, 'define') then
   begin
     Count := ArgCount(Args);
     CheckArity('define', Count, 2, -1);
@@ -831,20 +831,20 @@ begin
     end;
     if First.Tag = vtCons then
     begin
-      Operator := ConsCar(First);
-      if Operator.Tag <> vtSymbol then
+      OpValue := ConsCar(First);
+      if OpValue.Tag <> vtSymbol then
         raise ELispTypeError.Create('define: ім''я функції має бути символом');
       Body := ConsCdr(Args);
       First := ConsCdr(First);
       ValidateParams(First);
       Second := AllocClosure(First, Body, FGlobal);
-      BindGlobal(Operator, Second);
+      BindGlobal(OpValue, Second);
       Exit(Second);
     end;
     raise ELispTypeError.Create('define: очікувався символ або заголовок функції');
   end;
 
-  if IsSymbolNamed(Operator, 'set!') then
+  if IsSymbolNamed(OpValue, 'set!') then
   begin
     Count := ArgCount(Args);
     CheckArity('set!', Count, 2, 2);
@@ -856,13 +856,13 @@ begin
     Exit(Second);
   end;
 
-  if IsSymbolNamed(Operator, 'begin') then
+  if IsSymbolNamed(OpValue, 'begin') then
   begin
     ArgCount(Args);
     Exit(EvalBody(Args, AEnv));
   end;
 
-  First := EvalIn(Operator, AEnv);
+  First := EvalIn(OpValue, AEnv);
   Result := ApplyValue(First, EvalArgs(Args, AEnv));
 end;
 
