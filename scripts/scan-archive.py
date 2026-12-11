@@ -324,7 +324,7 @@ def command_executes_path(path, commands):
     wrappers = {
         "python", "python2", "python3", "python3.10", "python3.11", "python3.12",
         "pypy", "pypy3", "bash", "sh", "dash", "pytest", "py.test", "node",
-        "ruby", "perl", "fpc", "ppcx64",
+        "ruby", "perl", "fpc", "ppcx64", ".", "source",
     }
 
     for line in commands.splitlines():
@@ -364,7 +364,7 @@ def command_executes_path(path, commands):
                 continue
 
             command_token = command_tokens[0]
-            command = Path(command_token).name.casefold()
+            command = command_token.casefold() if command_token in {".", "source"} else Path(command_token).name.casefold()
             if command in non_execution:
                 continue
 
@@ -662,6 +662,40 @@ def verify_marker_parser():
                 f"marker parser regression for {rel}: expected {expected!r}, got {actual!r}"
             )
     print(f"ARCHIVE-SCANNER-MARKER-TESTS-PASS: {len(fixtures)}/{len(fixtures)}")
+
+
+def verify_source_dot_execution():
+    """Recognize exact direct source/dot invocations without transitive inference."""
+    commands = """ . scripts/test-dot.sh
+source scripts/test-source.sh
+source scripts/test-helper.sh
+# source scripts/test-commented.sh
+echo "source scripts/test-echo.sh"
+bash -c 'source scripts/test-inline.sh'
+"""
+    paths = [
+        "scripts/test-dot.sh",
+        "scripts/test-source.sh",
+        "scripts/test-helper.sh",
+        "scripts/test-commented.sh",
+        "scripts/test-echo.sh",
+        "scripts/test-inline.sh",
+        "tests/test-transitive.py",
+    ]
+    wired, legacy, candidates = classify_test_wiring(paths, commands, "")
+    wired_paths = [item["path"] for item in wired]
+    candidate_paths = [item["path"] for item in candidates]
+    if wired_paths != [
+        "scripts/test-dot.sh",
+        "scripts/test-source.sh",
+        "scripts/test-helper.sh",
+    ]:
+        raise ScanError(f"source/dot execution fixture mismatch: {wired_paths!r}")
+    if legacy:
+        raise ScanError(f"unexpected legacy source/dot findings: {legacy!r}")
+    if candidate_paths != paths[3:]:
+        raise ScanError(f"transitive source inference mismatch: {candidate_paths!r}")
+    print("ARCHIVE-SCANNER-SOURCE-DOT-TESTS-PASS: 7/7")
 
 
 def verify_inline_probe_wiring():
