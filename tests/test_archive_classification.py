@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("archive_scan", ROOT / "scripts" / "scan-archive.py")
+assert SPEC is not None and SPEC.loader is not None
+archive_scan = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = archive_scan
+SPEC.loader.exec_module(archive_scan)
+
+
+class ArchiveClassificationTests(unittest.TestCase):
+    def test_dotted_pascal_unit_name_matches_documented_identifier(self):
+        source = "unit wsm.bootinfo;\ninterface\n"
+        names = archive_scan.source_documentation_names("src/wsm.bootinfo.pas", source)
+        self.assertIn("wsm.bootinfo", names)
+        self.assertTrue(
+            archive_scan.is_documented_source(
+                "src/wsm.bootinfo.pas",
+                source,
+                ["# FPC unit: `wsm.bootinfo`\n"],
+            )
+        )
+
+    def test_nearby_dotted_identifier_does_not_satisfy_documentation(self):
+        source = "unit wsm.bootinfo;\n"
+        self.assertFalse(
+            archive_scan.is_documented_source(
+                "src/wsm.bootinfo.pas",
+                source,
+                ["The wsm.bootinfo2 module has a different contract.\n"],
+            )
+        )
+
+    def test_pascal_unit_match_is_case_insensitive(self):
+        self.assertTrue(
+            archive_scan.is_documented_source(
+                "src/wsm.bootinfo.pas",
+                "unit WSM.BOOTINFO;\n",
+                ["The public API is `wsm.bootinfo`.\n"],
+            )
+        )
+
+    def test_exact_legacy_inventory_row_is_verified(self):
+        legacy = (
+            "| Скрипт | Причина legacy | Наступник |\n"
+            "|---|---|---|\n"
+            "| `test-repl-serial.py` | cargo dependency | — |\n"
+        )
+        self.assertTrue(
+            archive_scan.has_legacy_inventory_row(
+                "scripts/test-repl-serial.py", legacy
+            )
+        )
+
+    def test_plain_prose_mention_is_not_a_legacy_inventory_row(self):
+        legacy = (
+            "The old `test-repl-serial.py` script is mentioned here, "
+            "but no inventory row exists.\n"
+        )
+        self.assertFalse(
+            archive_scan.has_legacy_inventory_row(
+                "scripts/test-repl-serial.py", legacy
+            )
+        )
+
+    def test_mention_in_another_table_cell_is_not_a_legacy_row(self):
+        legacy = (
+            "| Other script | Reason |\n"
+            "|---|---|\n"
+            "| `unrelated.py` | references `test-repl-serial.py` in prose |\n"
+        )
+        self.assertFalse(
+            archive_scan.has_legacy_inventory_row(
+                "scripts/test-repl-serial.py", legacy
+            )
+        )
+
+    def test_nearby_filename_does_not_match_legacy_row(self):
+        legacy = "| `test-repl-serial.py` | historical |\n"
+        self.assertFalse(
+            archive_scan.has_legacy_inventory_row(
+                "scripts/test-repl-serial-extra.py", legacy
+            )
+        )
+
+    def test_classifier_preserves_unverified_candidates(self):
+        legacy = "| `test-repl-serial.py` | historical |\n"
+        historical, candidates = archive_scan.classify_test_wiring(
+            [
+                "scripts/test-repl-serial.py",
+                "scripts/test-repl-serial-extra.py",
+                "tests/test_archive_classification.py",
+            ],
+            ".github/workflows/archive-scanner.yml tests/test_archive_classification.py",
+            legacy,
+        )
+        self.assertEqual(
+            [item["path"] for item in historical],
+            ["scripts/test-repl-serial.py"],
+        )
+        self.assertEqual(
+            [item["status"] for item in historical],
+            [":verified-legacy"],
+        )
+        self.assertEqual(
+            [item["path"] for item in candidates],
+            ["scripts/test-repl-serial-extra.py"],
+        )
+        self.assertEqual(
+            [item["status"] for item in candidates],
+            [":unverified"],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
