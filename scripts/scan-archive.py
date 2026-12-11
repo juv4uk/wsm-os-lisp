@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEXT = {".md",".lisp",".py",".sh",".s",".pas",".pp",".rs",".c",".h",".toml",".yml",".yaml",".json",".scm",".txt"}
 SOURCE = {".s",".pas",".pp",".lisp",".rs",".c",".h"}
-MARKER = re.compile(r"\b(TODO|FIXME|HACK|XXX)\b", re.I)
+MARKER = re.compile(r"^\s*(?:#|//|;|\*|<!--)\s*(?P<comment_marker>TODO|FIXME|HACK|XXX)\b|\b(?P<label_marker>TODO|FIXME|HACK|XXX)\s*:", re.I)
 
 class ScanError(RuntimeError): pass
 
@@ -28,7 +28,7 @@ def main():
         if Path(rel).suffix.lower() not in TEXT: continue
         for n,line in enumerate(read(rel).splitlines(),1):
             m=MARKER.search(line)
-            if m: todos.append({"kind":"todo-marker","status":":unverified","path":rel,"line":n,"marker":m.group(1).upper(),"excerpt":line.strip()[:160]})
+            if m: todos.append({"kind":"todo-marker","status":":unverified","path":rel,"line":n,"marker":(m.group("comment_marker") or m.group("label_marker")).upper(),"excerpt":line.strip()[:160]})
 
     docs=[read(p).casefold() for p in paths if p.startswith("docs/") and p.lower().endswith(".md")]
     doc_candidates=[]
