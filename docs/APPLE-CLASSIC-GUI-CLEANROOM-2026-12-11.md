@@ -11,16 +11,19 @@
 |---|---|---|---|
 | [azumanga/apple-lisa](https://github.com/azumanga/apple-lisa) | Lisa OS 3.1; `LISA_OS`, `Lisa_Toolkit`, `APPS`, `DICT`; Lisa Pascal, Clascal, MC68000 ASM | У корені лежить **Apple Academic License Agreement**: лише non-commercial academic research, education, personal study. Забороняє redistributing/publishing/sublicensing/selling/transferring; є license-back Apple на модифікації. Це **не OSI open source**. | Історичне вивчення в межах умов ліцензії. Не використовувати як донор файлів для продукту, що розповсюджується. |
 | [Computer History Museum — MacPaint](https://github.com/computerhistory/Historical-Source-Code-MacPaint-Repository) | MacPaint 1.3; Apple Pascal і 68000 ASM. README вказує 5 822 рядки Pascal та 3 583 рядки ASM. | `COPYRIGHT.TXT`: © 1984 Apple Inc., тільки non-commercial use; CHM описує матеріал як educational/research, as-is. Не OSI license. | Вивчення алгоритмічних задач растрового редактора; не копіювати код у власний продукт. |
-| [Computer History Museum — QuickDraw](https://github.com/computerhistory/Historical-Source-Code-Quick-Draw-Repository) | Оригінальні Pascal/68000 ASM модулі QuickDraw: bitmap, lines, polygons, regions, text та ін. | `COPYRIGHT.TXT`: © 1984 Apple Inc., тільки non-commercial use. Не OSI license. | Історичне дослідження; не джерело для розповсюджуваної реалізації. |
+| [Computer History Museum — QuickDraw](https://github.com/computerhistory/Historical-Source-Code-Quick-Draw-Repository) | Оригінальний QuickDraw source archive; README CHM вказує 17 101 рядок у 36 файлах 68000 assembly. | `COPYRIGHT.TXT`: © 1984 Apple Inc., тільки non-commercial use. Не OSI license. | Історичне дослідження; не джерело для розповсюджуваної реалізації. |
 | [jrk/QuickDraw](https://github.com/jrk/QuickDraw) | Дзеркало/реконструкція QuickDraw source tree, переважно ASM/Pascal. | Похідний від CHM/Apple матеріалу; не виявлено окремого дозволу, який скасовує початкові обмеження. | Лише навігаційна копія для дослідження. |
 | [rochus-keller/LisaPascal](https://github.com/rochus-keller/LisaPascal) | C++/Qt/LeanQt; Lisa Pascal + Clascal + MC68000 assembler lexer/parser, preprocessor, overlay VFS, AST/code navigator, cross-reference. | У репозиторії є GPLv3, LGPLv2.1 та LGPLv3 license files. Перед повторним використанням перевіряти ліцензію конкретного файла й залежностей; не вважати весь tree однорідним без per-file audit. | Найкращий інструмент для розбору синтаксису/структури. README описує транспіляцію у Free Pascal як feature in evaluation, а не готовий підтримуваний компілятор. |
 | [alexthecat123/LisaSourceCompilation](https://github.com/alexthecat123/LisaSourceCompilation) | Python/build scripts, патчі й інструкції компіляції Lisa OS. | README прямо пояснює, що оригінальний Lisa OS source не включений через Apple Academic License. Окремої ліцензії на весь набір скриптів не підтверджено. | Методика відтворення збірки; не вважати репозиторій відкритим дзеркалом вихідників. |
 | [brouhaha/lisaio](https://github.com/brouhaha/lisaio) | Assembly/disassembly прошивок I/O-процесора Lisa, Twiggy та Sony floppy. | У репозиторії не виявлено явної ліцензії на повторне використання; оригінальні firmware та авторські коментарі мають окреме походження. | Реверс-інжиніринг I/O; не GUI-код. |
 | [steventroughtonsmith/InsideMacintosh](https://github.com/steventroughtonsmith/InsideMacintosh) | Невеликий репозиторій-приклад Pascal, не повний оцифрований корпус Inside Macintosh. | Окремої ліцензії/дозволу на документацію не виявлено. | Орієнтир для event/window/menu концепцій; не повний архів документації. |
-| [rayarachelian/lisaem](https://github.com/rayarachelian/lisaem) | C/C++ Lisa emulator на wxWidgets; емуляція системи та пристроїв Lisa. | GPL-3.0 згідно з репозиторієм. ROM, дискові образи й сама Lisa OS мають окремі права. | Перевірка запуску оригінальної системи в емуляторі; не переносити GUI реалізацію в kernel. |
+| [rayarachelian/lisaem](https://github.com/rayarachelian/lisaem) | C/C++ Lisa emulator на wxWidgets; емуляція системи та пристроїв Lisa, дискові інструменти. | **Суперечливі notices:** `LICENSE.txt` називає власний код GPL v2, далі — GPL v3; `COPYING` містить текст GPL v2. Зовнішні компоненти мають власні умови. Не вважати весь tree однозначно ліцензованим однією версією без file-level audit. | Дуже корисний емулятор для системної перевірки; GUI LisaEm не замінює наш pixel compositor. ROM, disk images та Lisa OS мають окремі права. |
 | [wiesmann/QuickDrawViewer](https://github.com/wiesmann/QuickDrawViewer) | Swift; PICT/QuickDraw v1/v2 parser, рендеринг через Core Graphics, export PDF; підтримує shapes, regions, text, patterns, bitmaps, MacPaint/PNTG і низку вкладених форматів. | Apache-2.0 (`License.txt`). | Вільний reference для формату/тестових fixtures. Автор прямо зазначає, що це не pixel-perfect QuickDraw renderer. |
 | [defano/jmonet](https://github.com/defano/jmonet) | Java; paint tools для Swing/JavaFX: brushes, selections, transforms, copy/paste, undo/redo. | У відомому root tree є `LICENSE.txt`; не встановлено її текст у цій перевірці — перед reuse обов'язково звірити файл. | Концепти інструментів растрового редактора; не система вікон Lisa. |
 | [dbrant/imageformats](https://github.com/dbrant/imageformats) | C#/.NET; decoder MacPaint `.MAC` та багатьох інших форматів, повертає pixel buffer. | README вказує MIT. | Корисний для незалежних MacPaint fixtures та тестів декодування; не GUI framework. |
+| [fuzziqersoftware/resource_dasm](https://github.com/fuzziqersoftware/resource_dasm) | C++: resource-fork/MacBinary/AppleSingle parser, resource extractor, 68K assembler/disassembler/emulator, PICT decoder (із fallback на Netpbm для складних операцій). | MIT. | Один із найкорисніших відкритих інструментів для resource forks і PICT fixtures; не GUI toolkit. |
+| [victorlobe/PICTomatic](https://github.com/victorlobe/PICTomatic) | Swift/Cocoa macOS app для пакетного перетворення PICT у PNG/JPEG/TIFF/HEIC/PDF; конвертацію делегує системній утиліті `sips`. | MIT. | Готовий приклад UX для файлового конвертера, але не переносний decoder і не реалізація QuickDraw. |
+| [mbessey/p-system-tools](https://github.com/mbessey/p-system-tools) | Rust workspace із `p-filer` (читання/запис Apple Pascal disk image) і `p-code` (аналіз UCSD p-System linked code). | MIT; README позначає проєкт work-in-progress. | Найбільш прямий невеликий сучасний Apple Pascal disk/p-code utility у цій вибірці; не Lisa Pascal/Clascal compiler. |
 | [rochus-keller/FreePascal](https://github.com/rochus-keller/FreePascal) | C++/Qt; parser і code browser для Free Pascal 3.2.2 grammar. | Репозиторій має окремі license files; перевіряти файли і залежності перед reuse. | Інструментальний приклад parser pipeline, не FPC compiler і не Pascal code. |
 | [rochus-keller/EbnfStudio](https://github.com/rochus-keller/EbnfStudio), [LeanQt](https://github.com/rochus-keller/LeanQt), [BUSY](https://github.com/rochus-keller/BUSY) | Grammar authoring/generation, Qt-compatible toolkit, build system; застосовуються LisaPascal toolchain. | Ліцензії та сторонні залежності перевіряти окремо перед включенням. | Допоміжні інструменти для аналізатора, а не частина GUI runtime. |
 | [jdykstra/ucsd-psystem-xc](https://github.com/jdykstra/ucsd-psystem-xc) | C; UCSD Pascal cross-compiler, assembler, linker, disassembler, tools for p-code files. | GPL-3.0-or-later у README. | Референс p-code compiler/toolchain; не Apple Lisa compiler. |
@@ -32,7 +35,7 @@
 
 ### MacApp і межа пошуку
 
-Пошуком не підтверджено окремого GitHub-репозиторію, який надає оригінальний MacApp source як вільно ліцензоване ПЗ. Водночас Bitsavers має [MacApp 2.0b5 Source Listings](https://bitsavers.trailing-edge.com/pdf/apple/mac/developer/MacApp_2.0/MacApp_2.0b5_Source_Listings_19880920.pdf): 482-сторінкові лістинги з `TApplication`, `TDocument`, `TView`, `TWindow`, `TCommand`, `UMemory`, `UMenuSetup` та іншими модулями. Супровідний лист Apple Licensing прямо каже, що source listings надаються для власного використання й не надають права розповсюджувати їх. Це історичне джерело, не донор реалізації.
+Пошуком не підтверджено окремого GitHub-репозиторію, який надає оригінальний MacApp source як вільно ліцензоване ПЗ. Водночас Bitsavers має [MacApp 2.0b5 Source Listings](https://bitsavers.trailing-edge.com/pdf/apple/mac/developer/MacApp_2.0/MacApp_2.0b5_Source_Listings_19880920.pdf): 482-сторінкові cross-reference лістинги Pascal source з `TApplication`, `TDocument`, `TView`, `TWindow`, `TCommand`, `UMemory`, `UMenuSetup`, controls, scroller та ін. Супровідний лист Apple Licensing прямо каже, що ці лістинги не дають права на розповсюдження; історичний лист описує окрему щорічну угоду і внесок для поширення application object code у 1988 році. Це не свідчить, що така угода доступна або чинна сьогодні. Отже, MacApp — дослідницьке джерело, не донор реалізації.
 
 Пошук не доводить, що перераховано абсолютно кожен GitHub fork/mirror. Це каталог перевірених основних збігів, а не гарантія глобальної повноти. Публічні копії без чіткої LICENSE позначені як такі, що не мають підтвердженого дозволу на reuse.
 
@@ -237,12 +240,14 @@ MasterEntry = {
 
 ### wsm-os-lisp
 
-У репозиторії вже є clean-room reference-шари:
-- `docs/reference/region_ref.py`, `uregion.pas`, `region_test.pas`;
-- `docs/reference/menubar_ref.py`, `umenubar.pas`, `menubar_test.pas`;
-- `docs/reference/heap_ref.py`, `uheap.pas`, `heap_test.pas`.
+У репозиторії вже є reference-шари:
+- **Region:** `region_ref.py`, `uregion.pas`, `region_test.pas`;
+- **Menu model:** `menubar_ref.py`, `umenubar.pas`, `menubar_test.pas`;
+- **Movable heap:** `heap_ref.py`, `uheap.pas`, `heap_test.pas`;
+- **Window stack / occlusion / drag:** `windows_ref.py`, `uwindows.pas`, `windows_test.pas`;
+- **1-bit framebuffer:** `framebuffer_ref.py`, `uframebuffer.pas`, `framebuffer_test.pas`.
 
-Останній main commit на момент перевірки: `5f58a0778fc69571735b9f0f01f20387fc26bbb3`. Він додав Python heap reference з 13 тестами та fuzz-invariants і Pascal порт/тест. Але останній FPC embedded parity workflow зупинився раніше за GUI unit tests: SHA-256 завантаженого FPC snapshot archive не збігся з pinned expected checksum (`archive_checksum_mismatch`). Тому Pascal-компіляцію цих трьох GUI reference units треба залишати **NOT_VERIFIED** до успішного CI прогона; цей збій не доводить помилку самих Pascal units.
+Коміти `d751597…` і `bd3b48b…` додали віконний менеджер і кадровий буфер. У host CI зафіксовано Python oracle results: Region 14/14, Menu 11/11, Heap 13/13, Windows 13/13. Перший реальний FPC compile досяг `uregion.pas` і знайшов помилку структури Pascal unit (implementation body опинився в interface). Її прибрано в commit `d486412…`; наступний прогін має підтвердити, що Pascal-компіляція проходить. Отже, Python-алгоритми мають підтверджені тести, а Pascal-порти лишаються **NOT_VERIFIED** до зеленого compiler+run CI. Окремо embedded parity раніше зупинявся на невідповідності pinned SHA-256 нічного FPC snapshot archive.
 
 README `wsm-os-lisp` зберігає межі повноважень: `sens` — семантика, `cml` — lowering/codegen, `wsm-os-lisp` — target/runtime/boot/QEMU evidence. GUI — окремий userspace/graphics subsystem; не змінювати перший boot milestone й не вводити нових SENS семантик заради GUI.
 
@@ -259,14 +264,14 @@ README `wsm-os-lisp` зберігає межі повноважень: `sens` �
 
 ## 5. Реалізаційні етапи й критерії приймання
 
-1. **Зробити поточний доказ чесним:** оновити статус docs, відновити pinned FPC archive/checksum gate; отримати реальну CI-компіляцію `uregion.pas`, `umenubar.pas`, `uheap.pas` і всі Pascal tests.
-2. **FrameBuffer MVP:** allocation bounds, pitch, pixel format, clipped fill/copy; golden image tests для різних pitch і bpp.
-3. **Region integration:** damage accumulator, visible region, overlap of 2/3/4 windows, full invalidation on movement/resize; property/fuzz tests.
+1. **Compiler proof:** отримати зелений compile+run для region/menu/heap/windows/framebuffer Pascal units; закріпити toolchain reproducibly.
+2. **Framebuffer hardening:** перевірити bounds, odd widths, rowBytes/pitch, MSB/LSB bit order, clipped fill/invert/copy та golden images.
+3. **Compositor integration:** damage accumulator, visible region, overlap of 2/3/4 windows, invalidation old/new frames; property/fuzz tests.
 4. **View/event manager:** hit-test, bubbling, capture, focus, drag, cancel; deterministic event transcript tests.
 5. **Menu context:** focus-driven menu owner, enabled state, keyboard commands, only menu strip invalidation.
-6. **Heap integration:** generational handle, pin/unpin, compaction only when unpinned, fuzz tests. Перш ніж підключати GC/runtime, провести boundary audit.
-7. **Lazarus hosted harness:** відобразити framebuffer і пропускати input через core; Xvfb physical GUI tests.
-8. **UEFI backend:** лише після host tests — надати bounded framebuffer capability, не відкриваючи Lisp довільні фізичні адреси.
+6. **Heap hardening:** generational handles, stale IDs, pin/unpin, compaction only when unpinned, fuzz tests; boundary audit before GC/runtime integration.
+7. **Lazarus hosted harness:** after the Lazarus M0.8/M2 prerequisites, display framebuffer and route input through shared core; Xvfb GUI tests.
+8. **UEFI backend:** only after host tests; expose a bounded framebuffer capability, never arbitrary physical addresses to Lisp/SENS.
 
 Кожен етап має мати окремі unit tests, negative tests, reproducible CI witness і статус `NOT_VERIFIED` до отримання фактичного результату. Не використовувати workflow concurrency, який скасовує або замінює попередні запуски.
 
@@ -275,6 +280,8 @@ README `wsm-os-lisp` зберігає межі повноважень: `sens` �
 - Apple Lisa Academic License: [Computer History Museum download/license page](https://info.computerhistory.org/apple-lisa-code) і [license text mirrored in apple-lisa README](https://github.com/azumanga/apple-lisa/blob/main/README).
 - MacPaint 1.3 source scope/copyright: [CHM repository README](https://github.com/computerhistory/Historical-Source-Code-MacPaint-Repository/blob/main/README.md).
 - QuickDraw source copyright: [CHM repository](https://github.com/computerhistory/Historical-Source-Code-Quick-Draw-Repository).
+- Modern resource / PICT tools: [resource_dasm](https://github.com/fuzziqersoftware/resource_dasm), [QuickDrawViewer](https://github.com/wiesmann/QuickDrawViewer), [PICTomatic](https://github.com/victorlobe/PICTomatic).
+- Apple II Pascal / p-System tools: [p-system-tools](https://github.com/mbessey/p-system-tools), [ucsd-psystem-xc](https://github.com/jdykstra/ucsd-psystem-xc), [ucsd-psystem-vm](https://github.com/jdykstra/ucsd-psystem-vm).
 - Lisa Pascal parser/compiler limitations: [LisaPascal README](https://github.com/rochus-keller/LisaPascal/blob/master/Readme.md).
 - Lisa source build restrictions: [LisaSourceCompilation README](https://github.com/alexthecat123/LisaSourceCompilation).
 - QuickDrawViewer format coverage/license: [README](https://github.com/wiesmann/QuickDrawViewer/blob/main/README.md), [Apache license](https://github.com/wiesmann/QuickDrawViewer/blob/main/License.txt).
