@@ -142,17 +142,60 @@ def workflow_run_commands(workflow_text):
     return "\n".join(commands)
 
 
+def _unittest_discovery_matches(path, tokens):
+    """Match only files under the declared unittest start directory and pattern."""
+    try:
+        module_index = tokens.index("-m")
+    except ValueError:
+        return False
+    if (
+        module_index + 2 >= len(tokens)
+        or tokens[module_index + 1] != "unittest"
+        or tokens[module_index + 2] != "discover"
+    ):
+        return False
+
+    start_directory = "."
+    pattern = "test*.py"
+    index = module_index + 3
+    while index < len(tokens):
+        token = tokens[index]
+        if token in {"-s", "--start-directory"} and index + 1 < len(tokens):
+            start_directory = tokens[index + 1]
+            index += 2
+            continue
+        if token.startswith("--start-directory="):
+            start_directory = token.split("=", 1)[1]
+        elif token in {"-p", "--pattern"} and index + 1 < len(tokens):
+            pattern = tokens[index + 1]
+            index += 2
+            continue
+        elif token.startswith("--pattern="):
+            pattern = token.split("=", 1)[1]
+        index += 1
+
+    try:
+        relative = Path(path).relative_to(Path(start_directory))
+    except ValueError:
+        return False
+
+    # unittest discovery selects filename patterns, not arbitrary repository
+    # paths. Keep nested files unverified unless a future parser proves package
+    # recursion and the corresponding __init__.py chain.
+    return len(relative.parts) == 1 and fnmatch.fnmatchcase(relative.name, pattern)
+
+
 def command_executes_path(path, commands):
-    """Treat explicit executable/script arguments in run: commands as witnesses."""
+    """Require a real run-step invocation or a scoped unittest discovery rule."""
     path = Path(path).as_posix()
-    basename = Path(path).name
     non_execution = {
         "echo", "printf", "cat", "grep", "rg", "sed", "awk", "sha256sum",
         "cp", "mv", "mkdir", "rm", "ls", "pwd", "find", "head", "tail",
     }
     wrappers = {
-        "python", "python2", "python3", "pypy", "pypy3",
-        "bash", "sh", "dash", "pytest", "py.test", "node", "fpc", "ppcx64",
+        "python", "python2", "python3", "python3.10", "python3.11", "python3.12",
+        "pypy", "pypy3", "bash", "sh", "dash", "pytest", "py.test", "node",
+        "ruby", "perl", "fpc", "ppcx64",
     }
 
     for line in commands.splitlines():
@@ -166,7 +209,7 @@ def command_executes_path(path, commands):
             segments = []
             current = []
             for token in lexer:
-                if token in {";", "&&", "||", "|", "&"}:
+                if token and all(char in ";&|" for char in token):
                     if current:
                         segments.append(current)
                         current = []
@@ -188,31 +231,28 @@ def command_executes_path(path, commands):
             command = Path(command_token).name.casefold()
             if command in non_execution:
                 continue
+
             args = tokens[start + 1:]
-            normalized = []
-            for token in args:
-                value = token
-                while value.startswith("./"):
-                    value = value[2:]
-                normalized.append(value.replace("\\\\\\\\", "/"))
+            if command in wrappers and _unittest_discovery_matches(path, tokens[start:]):
+                return True
 
             executable = command_token
             while executable.startswith("./"):
                 executable = executable[2:]
-            executable = executable.replace("\\\\\\\\", "/")
+            executable = executable.replace("\\\\", "/")
             if executable == path:
                 return True
-            if command in wrappers and path in normalized:
-                return True
+            if command in wrappers:
+                normalized_args = []
+                for token in args:
+                    value = token
+                    while value.startswith("./"):
+                        value = value[2:]
+                    normalized_args.append(value.replace("\\\\", "/"))
+                if path in normalized_args:
+                    return True
 
-            if command in {"python", "python2", "python3", "pypy", "pypy3"}:
-                is_unittest = len(args) >= 2 and args[0] == "-m" and args[1] == "unittest"
-                if is_unittest:
-                    for index, arg in enumerate(normalized[:-1]):
-                        if arg in {"-p", "--pattern"} and fnmatch.fnmatch(basename, normalized[index + 1]):
-                            return True
     return False
-
 
 def classify_test_wiring(test_paths, run_commands, legacy_doc):
     """Separate directly executed, explicitly legacy, and still-unverified tests."""
