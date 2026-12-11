@@ -112,14 +112,19 @@ jobs:
           python3 src/lisp/ulisp_ref.py | tee "$RUNNER_TEMP/lisp-reference.log"
 
           echo "=== Lisp machine step 1: UHeap + ULispCore ==="
-          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
+          # Окремий каталог для .ppu: крок «ulisp core in src» вище кладе в
+          # $OUT юніт ulisp_core із src/ulisp_core.pas (unit ulisp_core), а тут
+          # потрібен src/lisp/ulisp_core.pas (unit ULispCore). Спільний -FU
+          # змушував FPC брати чужий .ppu і не бачити потрібний юніт.
+          mkdir -p "$OUT/lisp"
+          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT/lisp" -FU"$OUT/lisp" -Fusrc/lisp \
             src/lisp/ulisp_test.pas
-          "$OUT/ulisp_test" | tee "$RUNNER_TEMP/lisp-step1.log"
+          "$OUT/lisp/ulisp_test" | tee "$RUNNER_TEMP/lisp-step1.log"
 
           echo "=== Lisp machine step 2: GUI FFI bridge ==="
-          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT" -FU"$OUT" -Fusrc/lisp \
+          fpc -B -Mobjfpc -Sh -O2 -v0 -FE"$OUT/lisp" -FU"$OUT/lisp" -Fusrc/lisp \
             src/lisp/ulisp_ffi_test.pas
-          "$OUT/ulisp_ffi_test" | tee "$RUNNER_TEMP/lisp-step2.log"
+          "$OUT/lisp/ulisp_ffi_test" | tee "$RUNNER_TEMP/lisp-step2.log"
 
 
       - name: Upload GUI test logs
