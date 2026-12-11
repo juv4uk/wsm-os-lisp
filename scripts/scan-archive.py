@@ -370,6 +370,18 @@ def command_executes_path(path, commands):
 
             args = command_tokens[1:]
 
+            # POSIX dot and Bash source execute exactly their first path
+            # argument in the current shell. Do not infer helper descendants.
+            if command_token in {".", "source"}:
+                if args:
+                    sourced_path = args[0]
+                    while sourced_path.startswith("./"):
+                        sourced_path = sourced_path[2:]
+                    sourced_path = sourced_path.replace("\\\\", "/")
+                    if sourced_path == path:
+                        return True
+                continue
+
             # Inline shell/interpreter programs receive paths as data, not as
             # evidence that the named path itself was launched.
             shell_wrappers = {"bash", "sh", "dash"}
