@@ -987,8 +987,10 @@ begin
     PR_EQ:
       begin
         RequireExact(AArguments, 2, 'eq');
-        Exit(MakeInt(0) and TCell(0) + TCell(Ord(ListItem(AArguments, 0) =
-          ListItem(AArguments, 1)) shl 3) + TCell(TAG_NIL));
+        if ListItem(AArguments, 0) = ListItem(AArguments, 1) then
+          Exit(MakeSym('t'))
+        else
+          Exit(NIL_CELL);
       end;
     PR_ATOM:
       begin
