@@ -1,6 +1,6 @@
 # Області (regions) — перший шар GUI
 
-**Статус:** специфікація + Python reference (14 тестів) + Pascal reference unit і Pascal test. Pascal unit існує, але ще не в production core; успішну компіляцію в CI поки не підтверджено.
+**Статус:** Python references і п'ять Pascal reference suites успішно пройшли host CI на FPC 3.3.1 (x86_64 Linux). Ці units ще не є production core і не доводять embedded/UEFI сумісність.
 **Джерело ідеї:** загальні алгоритми регіонів/відсікання в ранніх графічних системах; див. [clean-room каталог і специфікацію](APPLE-CLASSIC-GUI-CLEANROOM-2026-12-11.md).
 **Ліцензійна межа:** Apple Lisa/MacPaint/QuickDraw джерела не є permissive open source. Тут не зберігається код Apple; цей модуль — незалежна реалізація.
 
@@ -44,17 +44,21 @@
 - docs/reference/region_ref.py — незалежний Python oracle, 14 тестів.
 - docs/reference/uregion.pas — Pascal reference unit.
 - docs/reference/region_test.pas — Pascal tests.
-- docs/reference/umenubar.pas, menubar_test.pas, menubar_ref.py — окремий prototype menu model.
-- docs/reference/uheap.pas, heap_test.pas, heap_ref.py — Handle/movable heap prototype (13 тестів у Python oracle).
+- docs/reference/umenubar.pas, menubar_test.pas, menubar_ref.py — окремий prototype menu model (11 Python + 11 Pascal tests).
+- docs/reference/uwindows.pas, windows_test.pas, windows_ref.py — Z-order, occlusion, drag and dirty-region manager (13 Python + 13 Pascal tests).
+- docs/reference/uframebuffer.pas, framebuffer_test.pas, framebuffer_ref.py — 1-bit framebuffer and clipped drawing primitives (14 Python + 14 Pascal tests).
+- docs/reference/uheap.pas, heap_test.pas, heap_ref.py — Handle/movable heap prototype (13 Python + 13 Pascal tests).
 
-**NOT_VERIFIED:** останній workflow FPC embedded parity зупинився на перевірці SHA-256 завантаженого FPC snapshot archive (archive_checksum_mismatch) перед запуском Pascal GUI tests. Отже, unit tests не пройшли й не провалилися — вони не були виконані. Потрібен справжній успішний CI прогін.
+**Host CI: PASS.** У [успішному GitHub Actions run](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48866316165) FPC 3.3.1 скомпілював і виконав Region 16/16, Menu 11/11, Heap 13/13, Windows 13/13, Framebuffer 14/14 — 67 Pascal assertions. П'ять Python oracle suites також пройшли (65 assertions). Залишилися warnings про managed function-result arrays; це окрема задача hardening.
+
+**Embedded/UEFI: NOT_VERIFIED.** workflow `fpc-parity` зупиняється до compile, оскільки snapshot archive дає SHA-256 `b576c3bf…`, а контрактний pin очікує `06fade98…`. Host success не доводить embedded ABI або QEMU boot.
 
 ## Наступні кроки
 
 | # | Крок | Статус / ризик |
 |---|---|---|
-| 1 | Відновити pinned FPC toolchain gate і реально скомпілювати region/menu/heap Pascal tests | BLOCKED / середній |
-| 2 | Framebuffer: bounded linear pixel array, pitch, pixel format, clipped fill/copy | наступний механізм |
+| 1 | Зберегти host compile+run CI для п'яти reference suites | PASS / виконано |
+| 2 | Hardening 1-bit framebuffer: bounds, odd widths, rowBytes, bit order, additional golden tests | наступний механізм |
 | 3 | Compositor: damage tracking + visible-region clipping для перекриття вікон | середній |
 | 4 | View tree та event routing: hit-test, bubbling, pointer capture, focus, drag | середній |
 | 5 | Menu context: глобальний рядок меню, власник активного документа, command IDs | середній |
@@ -72,5 +76,5 @@ wsm-lazarus використовується як hosted LCL harness: показ
 
 - Оригінального коду Apple або копій Apple-структур/бінарних форматів.
 - Доказів pixel-perfect сумісності з QuickDraw.
-- Доказу, що Pascal reference units уже скомпільовані на CI.
+- Доказу embedded/UEFI compilation, physical framebuffer output або QEMU GUI.
 - Доказу продуктивності на фізичному framebuffer.
