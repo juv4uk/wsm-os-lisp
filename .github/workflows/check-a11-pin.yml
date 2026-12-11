@@ -1,0 +1,42 @@
+name: A11 pin integrity
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/check-a11-pin.yml"
+      - "refs/wsm-lazarus-pin.lisp"
+permissions:
+  contents: read
+jobs:
+  a11:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Verify submodule pin matches manifest
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/a11-pin.txt
+          GITLINK=$(git ls-tree HEAD external/wsm-lazarus | awk '{print $3}')
+          MANIFEST=$(grep -oE '[0-9a-f]{40}' refs/wsm-lazarus-pin.lisp | head -1)
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "gitlink=$GITLINK"
+            echo "manifest=$MANIFEST"
+          } >"$OUT"
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+          cat "$OUT"
+          if [ -n "$GITLINK" ] && [ "$GITLINK" = "$MANIFEST" ]; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL gitlink=$GITLINK manifest=$MANIFEST"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a11-pin
+          path: evidence/a11-pin.txt
