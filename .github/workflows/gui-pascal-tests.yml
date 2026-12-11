@@ -1,12 +1,7 @@
 # Pascal-тести GUI на хост-компіляторі.
 #
-# НАВІЩО ОКРЕМИЙ JOB. fpc-parity.yml починається з кроку «Pin and verify
-# FPC x86_64-embedded toolchain», який зараз може зупинитися на перевірці
-# SHA-256 нічного снапшота. Цей job незалежно перевіряє GUI reference units
-# на хост-компіляторі й не залежить від embedded-піну.
-#
-# Коли embedded-пін буде відновлено, цей job можна прибрати лише після того,
-# як fpc-parity стане зеленим і в ньому є ті самі реальні GUI тести.
+# Незалежний hosted job: він не залежить від embedded compiler pin.
+# Перевіряє Python reference та Pascal-порти region/menu/heap/windows.
 
 name: GUI Pascal tests
 
@@ -51,17 +46,17 @@ jobs:
             -d "basepath=$FPC_ROOT/lib/fpc/\$fpcversion" \
             -d "sharepath=$FPC_ROOT/share/fpc/\$fpcversion" \
             -o "$HOME/.fpc.cfg"
-          # GITHUB_PATH is applied only to subsequent steps. Export now for
-          # the fpc -iV invocation in this same step.
-          export PATH="$FPC_ROOT/bin:$PATH"
+
+          # FPC driver calls ppcx64 in this SAME step. GITHUB_PATH alone
+          # affects only later steps, so export the backend directory now.
+          PPCX64="$(find "$FPC_ROOT/lib" -type f -name ppcx64 -perm /111 -print -quit)"
+          test -n "$PPCX64" || { echo "ppcx64 executable not found"; exit 1; }
+          PPC_DIR="$(dirname "$PPCX64")"
+          export PATH="$FPC_ROOT/bin:$PPC_DIR:$PATH"
           echo "$FPC_ROOT/bin" >> "$GITHUB_PATH"
-          # Драйвер fpc шукає бекенд ppcx64 через .fpc.cfg, але на цьому
-          # снапшоті конфіг не завжди резолвиться — тому додаємо теку
-          # бекенда в PATH явно. Без цього: "ppcx64 can't be executed, 127".
-          PPC_DIR="$(dirname "$(find "$FPC_ROOT/lib" -name ppcx64 -type f | head -1)")"
-          test -n "$PPC_DIR" || { echo "ppcx64 не знайдено в $FPC_ROOT/lib"; exit 1; }
-          echo "PPC_DIR=$PPC_DIR"
           echo "$PPC_DIR" >> "$GITHUB_PATH"
+          echo "FPC_ROOT=$FPC_ROOT"
+          echo "PPCX64=$PPCX64"
           "$FPC_ROOT/bin/fpc" -iV
 
       - name: Run independent Python reference oracles
@@ -96,4 +91,5 @@ jobs:
             ${{ runner.temp }}/region_test.log
             ${{ runner.temp }}/menubar_test.log
             ${{ runner.temp }}/heap_test.log
+            ${{ runner.temp }}/windows_test.log
           if-no-files-found: warn
