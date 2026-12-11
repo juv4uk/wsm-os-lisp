@@ -319,6 +319,8 @@ jobs:
                 "bash -c 'command -v tests/probe-path.py' tests/probe-path.py",
                 "python3 -c \"from pathlib import Path; Path('tests/probe-python.py').exists()\" tests/probe-python.py",
                 "node -e \"require('fs').existsSync('tests/probe-node.js')\" tests/probe-node.js",
+                "ruby -e \"File.exist?('scripts/probe-ruby.rb')\" scripts/probe-ruby.rb",
+                "perl -e \"if (-e 'scripts/probe-perl.pl') { }\" scripts/probe-perl.pl",
                 "python3 tests/test-direct.py",
                 "bash scripts/test-direct.sh",
             ]
@@ -328,6 +330,8 @@ jobs:
             "tests/probe-path.py",
             "tests/probe-python.py",
             "tests/probe-node.js",
+            "scripts/probe-ruby.rb",
+            "scripts/probe-perl.pl",
         ):
             with self.subTest(path=path):
                 self.assertFalse(
