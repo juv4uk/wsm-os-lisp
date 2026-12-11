@@ -8,7 +8,7 @@
 
 | Module | Responsibility | Explicit limitation |
 |---|---|---|
-| `uheap.pas` | Fixed-size cons-cell arena, opaque handles, lock markers and compaction. | Not a general variable-size allocator. Lock/compaction interactions require explicit tests before runtime use. |
+| `uheap.pas` | Fixed-size cons-cell arena, opaque handles, lock markers and compaction. | Not a general variable-size allocator. Current self-test diagnostics use `SysUtils`; this hosted code is not yet a freestanding kernel allocator. Lock/compaction interactions require explicit tests before runtime use. |
 | `ulisp_core.pas` | Local tagged values, symbol interning, cons, reader/printer, a bounded Lisp evaluator and closures. | This is an experimental Lisp bootstrap subset. It is not the SENS reader, evaluator, T5M decoder or Contract 12.0 implementation. |
 | `region.pas` | Half-open horizontal scanline runs with union/intersection/difference/xor. | Current representation stores runs per scanline; no band coalescing/performance claim. |
 | `surface.pas` | Borrowed pixel surface and clipped software drawing. | Its colour word ordering is local to this module; the GOP descriptor/format adapter is a separate integration task. |
