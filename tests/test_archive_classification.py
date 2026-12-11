@@ -523,6 +523,42 @@ jobs:
                     f"{path} must not be inferred from comments, inline code or helper contents",
                 )
 
+    def test_env_split_string_launches_only_simple_explicit_commands(self):
+        commands = "\\n".join(
+            [
+                "env -S 'CI=1 python3 tests/test-env-short.py'",
+                "env --split-string='python3 tests/test-env-long.py'",
+                "env -S 'bash scripts/test-env-shell.sh'",
+                "env -S 'test -f tests/probe-env-test.py'",
+                "env --split-string='command -v tests/probe-env-command.py'",
+                "env -S 'python3 -c \\\"Path(\\\\'tests/probe-env-inline.py\\\\').exists()\\\" tests/probe-env-inline.py'",
+                "env -S 'python3 \\\"tests/test-malformed.py'",
+                "python3 tests/test-env-direct.py",
+            ]
+        )
+        for path in (
+            "tests/test-env-short.py",
+            "tests/test-env-long.py",
+            "scripts/test-env-shell.sh",
+            "tests/test-env-direct.py",
+        ):
+            with self.subTest(executed=path):
+                self.assertTrue(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} should be recognized after a simple env split string",
+                )
+        for path in (
+            "tests/probe-env-test.py",
+            "tests/probe-env-command.py",
+            "tests/probe-env-inline.py",
+            "tests/test-malformed.py",
+        ):
+            with self.subTest(unverified=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} must remain unverified when only probed or malformed",
+                )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
