@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import fnmatch
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -141,27 +143,74 @@ def workflow_run_commands(workflow_text):
 
 
 def command_executes_path(path, commands):
-    """Treat only executable-looking run: command references as direct witnesses."""
+    """Treat explicit executable/script arguments in run: commands as witnesses."""
     path = Path(path).as_posix()
-    token = re.compile(
-        r"(?<![A-Za-z0-9_./-])" + re.escape(path) + r"(?![A-Za-z0-9_./-])"
-    )
+    basename = Path(path).name
     non_execution = {
         "echo", "printf", "cat", "grep", "rg", "sed", "awk", "sha256sum",
         "cp", "mv", "mkdir", "rm", "ls", "pwd", "find", "head", "tail",
     }
+    wrappers = {
+        "python", "python2", "python3", "pypy", "pypy3",
+        "bash", "sh", "dash", "pytest", "py.test", "node", "fpc", "ppcx64",
+    }
+
     for line in commands.splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith("#") or not token.search(stripped):
+        if not stripped or stripped.startswith("#"):
             continue
-        segments = re.split(r"(?<!\\)(?:&&|\|\||[;|])", stripped)
-        for segment in segments:
-            segment = segment.strip()
-            if not segment or segment.startswith("#") or not token.search(segment):
+        try:
+            lexer = shlex.shlex(stripped, posix=True, punctuation_chars=";&|")
+            lexer.whitespace_split = True
+            lexer.commenters = "#"
+            segments = []
+            current = []
+            for token in lexer:
+                if token in {";", "&&", "||", "|", "&"}:
+                    if current:
+                        segments.append(current)
+                        current = []
+                else:
+                    current.append(token)
+            if current:
+                segments.append(current)
+        except ValueError:
+            continue
+
+        for tokens in segments:
+            start = 0
+            while start < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", tokens[start]):
+                start += 1
+            if start >= len(tokens):
                 continue
-            command = segment.split(None, 1)[0].lstrip("([{").rsplit("/", 1)[-1].strip("'\"")
-            if command not in non_execution:
+
+            command_token = tokens[start]
+            command = Path(command_token).name.casefold()
+            if command in non_execution:
+                continue
+            args = tokens[start + 1:]
+            normalized = []
+            for token in args:
+                value = token
+                while value.startswith("./"):
+                    value = value[2:]
+                normalized.append(value.replace("\\\\\\\\", "/"))
+
+            executable = command_token
+            while executable.startswith("./"):
+                executable = executable[2:]
+            executable = executable.replace("\\\\\\\\", "/")
+            if executable == path:
                 return True
+            if command in wrappers and path in normalized:
+                return True
+
+            if command in {"python", "python2", "python3", "pypy", "pypy3"}:
+                is_unittest = len(args) >= 2 and args[0] == "-m" and args[1] == "unittest"
+                if is_unittest:
+                    for index, arg in enumerate(normalized[:-1]):
+                        if arg in {"-p", "--pattern"} and fnmatch.fnmatch(basename, normalized[index + 1]):
+                            return True
     return False
 
 
@@ -207,12 +256,14 @@ def verify_test_wiring_classifier():
   push:
     paths:
       - "tests/path-only.py"
+      - "tests/test-discovered.py"
 jobs:
   verify:
     steps:
       - name: Run tests
         run: |
           python3 tests/test-active.py
+          python3 -m unittest discover -s tests -p 'test-discovered.py'
           bash scripts/test-wired.sh
           # python3 tests/commented.py
           echo "python3 tests/echo.py"
@@ -227,6 +278,7 @@ jobs:
         "scripts/test-repl-serial.py",
         "tests/path-only.py",
         "tests/test-active.py",
+        "tests/test-discovered.py",
         "scripts/test-wired.sh",
         "tests/commented.py",
         "tests/echo.py",
@@ -236,7 +288,7 @@ jobs:
     wired_paths = [item["path"] for item in wired]
     legacy_paths = [item["path"] for item in legacy]
     candidate_paths = [item["path"] for item in candidates]
-    if wired_paths != ["tests/test-active.py", "scripts/test-wired.sh"]:
+    if wired_paths != ["tests/test-active.py", "tests/test-discovered.py", "scripts/test-wired.sh"]:
         raise ScanError(f"workflow execution fixture mismatch: {wired_paths!r}")
     if legacy_paths != ["scripts/test-repl-serial.py"]:
         raise ScanError(f"legacy test disposition fixture mismatch: {legacy_paths!r}")
