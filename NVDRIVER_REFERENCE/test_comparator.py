@@ -79,15 +79,15 @@ def test_uvm_crc_separation():
     """Test that CRC/functional are separate evidence kinds."""
     
     # Same scope, CRC tables differ → PARTIAL_MATCH
-    subj = {'evidence_kind': 'UVM_CRC', 'scope': 'GP107', 'crc_table': 'ver1'}
-    ref = {'evidence_kind': 'UVM_CRC', 'scope': 'GP107', 'crc_table': 'ver2'}
+    subj = {'evidence_kind': 'UVM_CRC', 'scope': 'GP107', 'module_sha256': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff', 'crc_table': 'ver1'}
+    ref = {'evidence_kind': 'UVM_CRC', 'scope': 'GP107', 'module_sha256': '0000000000000000000000000000000000000000000000000000000000000000', 'crc_table': 'ver2'}
     result, detail = compare_evidence(subj, ref)
     assert result == 'PARTIAL_MATCH', f"Expected PARTIAL_MATCH for UVM_CRC differing tables, got {result}"
     print("✓ Test 7 PASSED: UVM_CRC with different tables → PARTIAL_MATCH")
     
     # Different scopes → also PARTIAL_MATCH with reason about separation
-    subj2 = {'evidence_kind': 'UVM_CRC', 'scope': 'GP107', 'crc_table': 'ver1'}
-    ref2 = {'evidence_kind': 'UVM_CRC', 'scope': 'GP104', 'crc_table': 'ver2'}
+    subj2 = {'evidence_kind': 'UVM_CRC', 'scope': 'GP107', 'module_sha256': '1111111111111111111111111111111111111111111111111111111111111111', 'crc_table': 'ver1'}
+    ref2 = {'evidence_kind': 'UVM_CRC', 'scope': 'GP104', 'module_sha256': '2222222222222222222222222222222222222222222222222222222222222222', 'crc_table': 'ver2'}
     result2, detail2 = compare_evidence(subj2, ref2)
     assert result2 == 'PARTIAL_MATCH', f"Expected PARTIAL_MATCH for UVM_CRC different scopes, got {result2}"
     print("✓ Test 8 PASSED: UVM_CRC different scopes → PARTIAL_MATCH")
@@ -96,8 +96,8 @@ def test_uvm_crc_separation():
 def test_mock_baseline_isolation():
     """Test that MOCK_BASELINE (GV100/AD107 baselines) never port to GP107."""
     
-    subj = {'evidence_kind': 'MOCK_BASELINE', 'scope': 'GP107', 'baseline': 'gv100'}
-    ref = {'evidence_kind': 'MOCK_BASELINE', 'scope': 'GP107', 'baseline': 'gv100'}
+    subj = {'evidence_kind': 'MOCK_BASELINE', 'scope': 'GP107', 'module_sha256': '3333333333333333333333333333333333333333333333333333333333333333', 'baseline': 'gv100'}
+    ref = {'evidence_kind': 'MOCK_BASELINE', 'scope': 'GP107', 'module_sha256': '4444444444444444444444444444444444444444444444444444444444444444', 'baseline': 'gv100'}
     result, detail = compare_evidence(subj, ref)
     assert result == 'N/A', f"Expected N/A for MOCK_BASELINE, got {result}"
     assert "gv100" in detail["reason"].lower() or "baseline" in detail["reason"].lower(), \
