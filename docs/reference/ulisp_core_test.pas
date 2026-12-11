@@ -13,6 +13,7 @@ uses
 
 var
   Failures: Integer = 0;
+  M: TLispMachine;
 
 procedure Check(ACondition: Boolean; const AWhat: string);
 begin
@@ -188,17 +189,18 @@ end;
 
 begin
   WriteLn('=== ulisp_core: ядро Лісп-машини ===');
-  with TLispMachine.Create(8192) do
+  { Без with: у головному блоці програми немає Self — це не метод. }
+  M := TLispMachine.Create(8192);
   try
-    TestArithmetic(Self);
-    TestConsAndAccessors(Self);
-    TestPredicates(Self);
-    TestQuoteAndCond(Self);
-    TestDefineAndLambda(Self);
-    TestSetBang(Self);
-    TestRecursion(Self);
+    TestArithmetic(M);
+    TestConsAndAccessors(M);
+    TestPredicates(M);
+    TestQuoteAndCond(M);
+    TestDefineAndLambda(M);
+    TestSetBang(M);
+    TestRecursion(M);
   finally
-    Free;
+    M.Free;
   end;
 
   TestCompactionIntegrity;
