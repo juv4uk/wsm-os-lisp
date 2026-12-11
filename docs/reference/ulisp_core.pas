@@ -107,6 +107,9 @@ begin
 end;
 
 constructor TLispMachine.Create(AHeapBytes: Integer);
+var
+  i: Integer;
+  prim: TValue;
 begin
   inherited Create;
   FHeap := THeap.Create(AHeapBytes);
@@ -130,6 +133,15 @@ begin
   FPrims[11] := 'set-car!';
   FPrims[12] := 'set-cdr!';
   FPrims[13] := 'list';
+
+  { Реєстрація назв — це ще не прив'язка. Без цього кроку (+ 1 2) шукав би
+    символ '+' у середовищі й падав. }
+  for i := 0 to High(FPrims) do
+  begin
+    prim.Tag := vtPrim;
+    prim.Bits := i;
+    FGlobal := AllocCons(AllocCons(Intern(FPrims[i]), prim), FGlobal);
+  end;
 end;
 
 destructor TLispMachine.Destroy;
@@ -527,7 +539,12 @@ begin
   Inc(FSteps);
 
   if AValue.Tag = vtSymbol then
+  begin
+    { nil — самозначущий: це не змінна, а порожній список. }
+    if SymbolName(AValue) = 'nil' then
+      Exit(NilValue);
     Exit(Lookup(AEnv, AValue));
+  end;
   if AValue.Tag <> vtCons then
     Exit(AValue);
 
