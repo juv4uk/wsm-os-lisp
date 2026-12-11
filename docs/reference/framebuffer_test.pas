@@ -3,14 +3,9 @@ program framebuffer_test;
 {$mode objfpc}{$H+}
 
 {
-  КОМПІЛЯЦІЯ: NOT_VERIFIED
-  ------------------------------------------------------------------------
-  Free Pascal (fpc) у середовищі, де писався цей файл, ВІДСУТНІЙ.
-  Ні unit uframebuffer, ні ця програма не компілювалися і не запускалися.
-  Тести — прямий переклад тестів із framebuffer_ref.py (14 тестів,
-  там усі проходять: "14 tests passed").
-  Перевірка: fpc -Mobjfpc framebuffer_test.pas && ./framebuffer_test
-  ------------------------------------------------------------------------
+  Hosted CI compiles and executes this suite with FPC 3.3.1. The embedded
+  UEFI ABI/QEMU framebuffer path remains a separate NOT_VERIFIED gate.
+  Local: fpc -Mobjfpc framebuffer_test.pas && ./framebuffer_test
 
   Кожен тест друкує "PASS <назва>" або "FAIL <назва>: <причина>".
   Код виходу 1, якщо хоч один тест провалився.
@@ -709,8 +704,47 @@ begin
 end;
 
 { ------------------------------------------------------------------ }
-{ 16. Межі структур і арифметика розміру відхиляються без доступу за ними }
+{ 16. Непарна ширина: padding bits не змінюються і рядки ізольовані       }
 { ------------------------------------------------------------------ }
+procedure TestOddWidthTailBits(out ok: Boolean; out msg: string);
+var
+  fb: TFramebuffer;
+begin
+  ok := True;
+  msg := '';
+  FBInit(fb, 9, 2);
+  try
+    if fb.rowBytes <> 2 then
+    begin
+      ok := False;
+      msg := 'width=9 має rowBytes=2, отримано ' + IntToStr(fb.rowBytes);
+      Exit;
+    end;
+    FBFillSpan(fb, 0, 9, 0, True);
+    if (fb.data[0] <> $FF) or (fb.data[1] <> $80) or
+       (fb.data[2] <> 0) or (fb.data[3] <> 0) then
+    begin
+      ok := False;
+      msg := 'padding або межа рядка пошкоджені';
+      Exit;
+    end;
+    FBPutPixel(fb, 8, 1, True);
+    if (fb.data[2] <> 0) or (fb.data[3] <> $80) or
+       (FBGetPixel(fb, 8, 1) <> 1) or (FBGetPixel(fb, 9, 1) <> 0) then
+    begin
+      ok := False;
+      msg := 'крайній піксель другого рядка записано неправильно';
+      Exit;
+    end;
+  finally
+    FBDone(fb);
+  end;
+end;
+
+{ ------------------------------------------------------------------ }
+{ 17. Межі структур і арифметика розміру відхиляються без доступу за ними }
+{ ------------------------------------------------------------------ }
+
 procedure TestFramebufferBoundsFailClosed(out ok: Boolean; out msg: string);
 var
   fb: TFramebuffer;
@@ -864,6 +898,9 @@ begin
 
   TestOverlappingClipSpansUnion(ok, msg);
   Run('test_overlapping_clip_spans_are_unioned_once', ok, msg);
+
+  TestOddWidthTailBits(ok, msg);
+  Run('test_odd_width_tail_bits_and_row_isolation', ok, msg);
 
   TestFramebufferBoundsFailClosed(ok, msg);
   Run('test_framebuffer_bounds_fail_closed', ok, msg);
