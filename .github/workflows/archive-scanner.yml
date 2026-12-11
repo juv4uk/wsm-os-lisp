@@ -7,6 +7,12 @@ on:
     paths:
       - ".github/workflows/archive-scanner.yml"
       - "scripts/scan-archive.py"
+      - "scripts/check-archive-scanner-fixtures.py"
+  pull_request:
+    paths:
+      - ".github/workflows/archive-scanner.yml"
+      - "scripts/scan-archive.py"
+      - "scripts/check-archive-scanner-fixtures.py"
 
 permissions:
   contents: read
@@ -19,6 +25,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Verify scanner classification regression fixtures
+        run: python3 scripts/check-archive-scanner-fixtures.py
 
       - name: Scan TODOs, documentation candidates, pins and test wiring
         shell: bash
