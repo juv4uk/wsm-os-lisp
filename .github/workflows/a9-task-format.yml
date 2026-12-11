@@ -1,0 +1,58 @@
+name: A9 task ledger format check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/a9-task-format.yml"
+      - "tasks.lisp"
+      - "scripts/check-task-format.py"
+
+permissions:
+  contents: read
+
+jobs:
+  task-format:
+    name: A9 / tasks.lisp S-expression format
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run exactly one task-format gate and hash its raw log
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          log="evidence/A9-step3.log"
+          digest_file="evidence/A9-step3.digest"
+          python3 scripts/check-task-format.py 2>&1 | tee "$log"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            printf 'RESULT: PASS\n' | tee -a "$log"
+          else
+            reason="$(tail -n 1 "$log" | tr '\r\n' ' ' | cut -c1-180)"
+            [ -n "$reason" ] || reason="exit=$rc"
+            printf 'RESULT: FAIL %s\n' "$reason" | tee -a "$log"
+          fi
+          sha256sum "$log" | awk '{print $1}' > "$digest_file"
+          echo "EVIDENCE_SHA256=$(cat "$digest_file")"
+          exit "$rc"
+
+      - name: Upload raw log and digest even on failure
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: "wsm-A9-step3-${{ github.run_id }}"
+          path: |
+            evidence/A9-step3.log
+            evidence/A9-step3.digest
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Emit uploaded artifact archive digest
+        if: always()
+        shell: bash
+        run: echo "ARTIFACT_ARCHIVE_SHA256=${{ steps.upload.outputs.artifact-digest }}"
