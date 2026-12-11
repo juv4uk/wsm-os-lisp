@@ -27,10 +27,6 @@ on:
       - ".github/workflows/current-sens-x86-qemu.yml"
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   current-sens-d1-eq-cond-mmio:
     runs-on: ubuntu-24.04

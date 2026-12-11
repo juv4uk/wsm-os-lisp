@@ -15,10 +15,6 @@ on:
       - "scripts/check-branch-policy.py"
       - ".github/workflows/branch-policy.yml"
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   branch-policy:
     runs-on: ubuntu-latest
