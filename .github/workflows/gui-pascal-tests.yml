@@ -67,6 +67,7 @@ jobs:
           python3 docs/reference/menubar_ref.py
           python3 docs/reference/heap_ref.py
           python3 docs/reference/windows_ref.py
+          python3 docs/reference/framebuffer_ref.py
 
       - name: Compile and run all Pascal GUI reference tests
         shell: bash
@@ -74,7 +75,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test windows_test; do
+          for test in region_test menubar_test heap_test windows_test framebuffer_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
               -FE"$OUT" -FU"$OUT" -Fu docs/reference \
