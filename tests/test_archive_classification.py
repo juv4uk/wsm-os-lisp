@@ -88,6 +88,31 @@ class ArchiveClassificationTests(unittest.TestCase):
             )
         )
 
+    def test_malformed_legacy_row_does_not_hide_candidate(self):
+        malformed = "| `test-repl-serial.py` | | — |\n"
+        self.assertFalse(
+            archive_scan.has_legacy_inventory_row(
+                "scripts/test-repl-serial.py", malformed
+            )
+        )
+        historical, candidates = archive_scan.classify_test_wiring(
+            ["scripts/test-repl-serial.py"], "", malformed
+        )
+        self.assertEqual(historical, [])
+        self.assertEqual(
+            [item["path"] for item in candidates],
+            ["scripts/test-repl-serial.py"],
+        )
+
+    def test_live_workflow_and_legacy_row_conflict_fails_closed(self):
+        legacy = "| `test-repl-serial.py` | cargo dependency | — |\n"
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.classify_test_wiring(
+                ["scripts/test-repl-serial.py"],
+                "scripts/test-repl-serial.py",
+                legacy,
+            )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
