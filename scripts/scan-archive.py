@@ -163,6 +163,7 @@ def scan_markers(rel, source):
                     "excerpt": line.strip()[:160],
                 })
 
+    findings.sort(key=lambda item: item["line"])
     return findings
 
 
