@@ -1,6 +1,6 @@
 # Області (regions) — перший шар GUI
 
-**Статус:** Region/Menu/Heap/Windows/Framebuffer host suites пройшли FPC 3.3.1 CI; compositor prototype додано окремо й проходить власний CI gate. Це headless reference core, не production GUI; embedded/UEFI сумісність залишається окремою перевіркою.
+**Статус:** Region/Menu/Heap/Windows/Framebuffer/Compositor/View tree host suites пройшли FPC 3.3.1 CI. Це незалежний headless reference core, не production GUI; інтеграція з event loop, LCL та embedded/UEFI залишається окремими gate-ами.
 **Джерело ідеї:** загальні алгоритми регіонів/відсікання в ранніх графічних системах; див. [clean-room каталог і специфікацію](APPLE-CLASSIC-GUI-CLEANROOM-2026-12-11.md).
 **Ліцензійна межа:** Apple Lisa/MacPaint/QuickDraw джерела не є permissive open source. Тут не зберігається код Apple; цей модуль — незалежна реалізація.
 
@@ -49,8 +49,9 @@
 - docs/reference/uframebuffer.pas, framebuffer_test.pas, framebuffer_ref.py — 1-bit framebuffer and clipped drawing primitives (17 Python + 17 Pascal tests after odd-width/padding coverage).
 - docs/reference/uheap.pas, heap_test.pas, heap_ref.py — Handle/movable heap prototype (13 Python + 13 Pascal tests).
 - docs/reference/ucompositor.pas, compositor_test.pas, compositor_ref.py — headless damage compositor (25 Pascal assertions + 5 Python reference tests / 550 deterministic scenarios).
+- docs/reference/uviewtree.pas, viewtree_test.pas, viewtree_ref.py — nested View tree, clipping, hit-test, bubbling, capture/focus/cancel (30 Pascal assertions + 7 Python reference suites / 20,051 pixel comparisons).
 
-**Host CI для базових шарів: PASS.** Нові compositor та odd-width framebuffer тести додаються до того самого незалежного hosted workflow; актуальний run треба використовувати як доказ саме для конкретного commit SHA. FPC warnings про managed function-result arrays лишаються окремою задачею hardening.
+**Host CI: PASS.** [Run 48883187703](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48883187703) на x86_64 Linux/FPC 3.3.1 пройшов незалежні Python references та всі Pascal GUI suites; View tree має 30/30 Pascal assertions, 7/7 Python suites і 20,051 deterministic pixel comparisons. Попередні окремі host докази compositor-а та artifact policy залишаються прив'язаними до своїх commit SHA. Warnings про managed function-result arrays у базових region/window units — окрема hardening задача.
 
 **Embedded/UEFI: NOT_VERIFIED.** workflow `fpc-parity` зупиняється до compile, оскільки snapshot archive дає SHA-256 `b576c3bf…`, а контрактний pin очікує `06fade98…`. Host success не доводить embedded ABI або QEMU boot.
 
@@ -62,7 +63,7 @@
 | 2 | Hardening 1-bit framebuffer: bounds, odd widths, rowBytes, bit order, additional golden tests | bounds + odd-width tail bits перевірено; повний golden/stride acceptance ще відкритий |
 | 3 | Compositor: damage tracking + visible-region clipping для перекриття вікон | HOST PASS: 25 Pascal assertions + 550 deterministic Python scenarios; [CI run](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48880977969) |
 
-| 4 | View tree та event routing: hit-test, bubbling, pointer capture, focus, drag | середній |
+| 4 | View tree та event routing: hit-test, bubbling, pointer capture, focus, drag | HOST CORE PASS: 30 Pascal assertions + 7 Python suites; event-loop/window-drag binding ще не інтегрований |
 | 5 | Menu context: глобальний рядок меню, власник активного документа, command IDs | середній |
 | 6 | Інтеграція Handle heap із runtime після pin/unpin та compaction tests | високий |
 
@@ -77,7 +78,18 @@ Desktop damage спочатку очищається (або обробляєт�
 
 Прихована або позаекранна частина window damage зберігається до моменту, коли вона стане видимою. Якщо painter кидає виняток, повний damage поточного вікна ставиться назад у чергу, clip framebuffer відновлюється, а desktop damage не очищається. Перед видаленням останнього вікна у ділянці caller має додати його стару рамку через `CompositorInvalidateDesktop`; це очищає відкритий desktop.
 
-Незалежний `compositor_ref.py` моделює пікселі множинами, а не Pascal region bands: 550 детермінованих випадків перекриття та partial damage. Pascal `compositor_test.pas` перевіряє overlap, clip confinement, deferred occluded damage, desktop redraw, remove/clear, painter failure/retry та off-screen frames (25 assertions). [Hosted CI на commit `2b4ac7e`](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48880977969) пройшов; FPC 3.3.1 компілює `ucompositor.pas` і виконує Pascal suite, Python oracle — 5/5 наборів. Цей шар ще не містить View tree, event routing, focus або LCL/UEFI backend.
+Незалежний `compositor_ref.py` моделює пікселі множинами, а не Pascal region bands: 550 детермінованих випадків перекриття та partial damage. Pascal `compositor_test.pas` перевіряє overlap, clip confinement, deferred occluded damage, desktop redraw, remove/clear, painter failure/retry та off-screen frames (25 assertions). [Hosted CI на commit `2b4ac7e`](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48880977969) пройшов; FPC 3.3.1 компілює `ucompositor.pas` і виконує Pascal suite, Python oracle — 5/5 наборів. Сам compositor не залежить від View tree; окремий View/event шар описаний нижче.
+## View tree та маршрутизація подій
+
+`docs/reference/uviewtree.pas` додає nested View tree поверх `uwindows`: один root на вікно, дочірні views, локальні координати відносно батька та порядок додавання як sibling Z-order. `NodeClip` обмежує кожний view його рамкою, усіма рамками предків і рамкою вікна; hit-test також враховує реальну видиму область вікна після перекриття іншими вікнами.
+
+`ViewHitTest` вибирає найглибший видимий view, спочатку за верхнім вікном, потім за найпізніше доданим sibling. `ViewDispatch` маршрутизує pointer down/move/up/cancel, key down/up та focus in/out. Bubbling іде від target до root; handler може зупинити поширення, запросити pointer capture, відпустити capture, запросити focus або заборонити автоматичний focus. Після pointer down автоматично фокусується найглибший focusable view; зміна фокуса породжує focus-out/focus-in, що теж bubble-яться.
+
+Pointer capture зберігає адресата pointer move/up/cancel поза його прямокутником; up/cancel завершує capture. Видалення/приховування/вимкнення піддерева, приховування вікна або повне перекриття не залишають активного keyboard focus чи capture. Клавіатурні події надходять до focused view і bubble-яться до предків.
+
+`viewtree_ref.py` — незалежна геометрична модель через піксельні множини й координатний oracle; вона звірила 20,051 точки у випадкових nested layouts. `viewtree_test.pas` пройшов 30/30 assertions на FPC 3.3.1; Python — 7/7 suites. [Hosted proof](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48883187703).
+
+Межі цього slice: один pointer (без multi-touch IDs), один root на вікно, без повного event loop, hover/click synthesis або accessibility tree. Pointer capture дає основу для drag gestures, а `uwindows` уже має окремий drag/damage API; пряме з'єднання handler → window manager та end-to-end move-and-recompose test ще не зроблені. LCL/UEFI backend не входить у host proof.
 ## Межа SENS
 
 SENS лишається власником семантики. GUI не вводить нових мовних законів і не обходить authority sens/cml. Lisp/SENS політика не отримує raw framebuffer address або raw heap offset — тільки явні обмежені capabilities/handles. Будь-які surface names та проєкції мають пройти канонічну перевірку SENS Contract 12.0; приклади імен у прототипах не є ратифікованим API.
