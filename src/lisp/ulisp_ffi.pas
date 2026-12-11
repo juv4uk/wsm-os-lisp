@@ -498,6 +498,15 @@ var
       Result := Name + ': отримано «' + Got + '», очікувалось «' + Want + '»';
   end;
 
+  { Де конкретне значення не документоване, але важливо, що результат є. }
+  procedure CheckNotNil(const Name, Got: string);
+  begin
+    if Result <> '' then
+      Exit;
+    if Got = 'nil' then
+      Result := Name + ': отримано nil, очікувалось значення'
+  end;
+
 begin
   Result := '';
 
@@ -547,6 +556,38 @@ begin
   S := EvalString(M^, '(buf-fill-rect b 0 0 8 8 16711680)', Ok);
   S := EvalString(M^, '(buf-pixel b 7 7)', Ok);     Check('заливка прямокутника', S, '16711680');
   S := EvalString(M^, '(buf-free b)', Ok);          Check('звільнення буфера', S, '1');
+
+  { Вікна: переміщення, розмір, показ, сховання, підняття, перелік, знищення.
+    Де повернене значення задане кодом — звіряємо його; де важливіший стан —
+    звіряємо видиму площу ДО і ПІСЛЯ. }
+  S := EvalString(M^, '(w-move w1 5 5)', Ok);       Check('переміщення вікна', S, '1');
+  S := EvalString(M^, '(w-visible-area w1)', Ok);   Check('площа після переміщення', S, '500');
+  S := EvalString(M^, '(w-resize w1 10 10)', Ok);   Check('зміна розміру', S, '1');
+  S := EvalString(M^, '(w-visible-area w1)', Ok);   Check('площа після зміни розміру', S, '100');
+  S := EvalString(M^, '(w-raise w1)', Ok);          Check('підняття вікна', S, '1');
+  S := EvalString(M^, '(w-hide w2)', Ok);
+  S := EvalString(M^, '(w-visible-area w2)', Ok);   Check('сховане вікно не видно', S, '0');
+  S := EvalString(M^, '(w-show w2)', Ok);
+  S := EvalString(M^, '(w-visible-area w2)', Ok);   Check('показане вікно видно', S, '600');
+  S := EvalString(M^, '(w-list)', Ok);              CheckNotNil('перелік вікон', S);
+  S := EvalString(M^, '(w-visible-region w1)', Ok); CheckNotNil('видимий регіон', S);
+  S := EvalString(M^, '(w-destroy w2)', Ok);        Check('знищення вікна', S, '1');
+
+  { Меню й команди }
+  S := EvalString(M^, '(menu-set w1 7)', Ok);       Check('виставлення меню', S, '1');
+  S := EvalString(M^, '(cmd-dispatch 42)', Ok);     CheckNotNil('надсилання команди', S);
+
+  { Симетрична різниця: (100 + 100) − 2·25 = 150 }
+  S := EvalString(M^, '(rgn-area (rgn-xor r1 r2))', Ok);
+  Check('симетрична різниця', S, '150');
+
+  { Заливка регіону в буфер }
+  S := EvalString(M^, '(define b2 (buf-create 16 16))', Ok);
+  S := EvalString(M^, '(buf-fill-region b2 r1 255)', Ok);
+  Check('заливка регіону', S, '1');
+  S := EvalString(M^, '(buf-pixel b2 3 3)', Ok);    Check('регіон залив піксель', S, '255');
+  S := EvalString(M^, '(buf-pixel b2 12 12)', Ok);  Check('поза регіоном не залито', S, '0');
+  S := EvalString(M^, '(buf-free b2)', Ok);
 
   { Помилки не валять машину: некоректні id просто дають nil. }
   S := EvalString(M^, '(rgn-area 999)', Ok);        Check('чужий id регіону', S, 'nil');
