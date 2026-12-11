@@ -6,7 +6,7 @@
 ; CI. This file is that registry. It is deliberately small: it holds only
 ; policies that are already proved.
 ;
-; Rules enforced by scripts/check-policy-enforcement.sh:
+; Rules enforced by scripts/check-policy-enforcement.py:
 ;   - every record needs id, claim, enforcement, witness, gate and status;
 ;   - status must be `proved`; intentions belong in docs/VISION.md, not here;
 ;   - `(enforcement literal <file> "<text>")`  -> <file> must contain "<text>";
@@ -24,7 +24,7 @@
 (policy-enforcement-registry
  (schema 1)
  (authority "ADR-005 D2 — enforceability rule")
- (gate-script "scripts/check-policy-enforcement.sh")
+ (gate-script "scripts/check-policy-enforcement.py")
 
  (reserved-mechanism-codes
   ; Constants defined in the mechanism layer that no instruction path emits.
