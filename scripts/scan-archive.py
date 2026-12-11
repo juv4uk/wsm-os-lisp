@@ -148,7 +148,21 @@ def scan_markers(rel, source):
             })
 
     if suffix in {".md", ".txt"}:
+        fence = None
         for line_number, line in enumerate(source.splitlines(), 1):
+            fence_match = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+            if fence is not None:
+                if (
+                    fence_match
+                    and fence_match.group(1)[0] == fence[0]
+                    and len(fence_match.group(1)) >= len(fence)
+                ):
+                    fence = None
+                continue
+            if fence_match:
+                fence = fence_match.group(1)
+                continue
+
             match = DOC_LABEL.match(line)
             if match:
                 marker = match.group(1).upper()
@@ -182,6 +196,9 @@ def verify_marker_parser():
         ("sample.md", "TODO: standalone documentation label\n", ["TODO"]),
         ("sample.md", "This paragraph merely mentions TODO and FIXME.\n", []),
         ("sample.md", "A sentence mentions TODO: mid-line, not a label.\n", []),
+        ("sample.md", "```text\nTODO: a code example, not an issue\n```\n", []),
+        ("sample.md", "~~~markdown\n- FIXME: an example inside a tilde fence\n~~~\n", []),
+        ("sample.md", "```text\nTODO: nested fence marker\n~~~\nFIXME: still inside outer fence\n```\n", []),
         ("sample.py", 'value = "# TODO inside a string literal"\n', []),
         ("sample.py", 'doc = """\n# TODO inside a docstring\n"""\n', []),
         ("sample.yml", "title: TODO: this is a plain value\n", []),
