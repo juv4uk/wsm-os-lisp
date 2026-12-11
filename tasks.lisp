@@ -626,7 +626,7 @@
   ("ARCHIVE-SCANNER-CLASSIFICATION-REGRESSION" . (
     (priority . 9.0)
     (done . nil)
-    (status . :queued)
+    (status . :in-progress)
     (capabilities . (archive scanner documentation ci test-regression))
     (origin . wsm-os-lisp)
     (level . lisp)
