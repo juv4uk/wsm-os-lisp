@@ -33,8 +33,8 @@ def test_cuda_parity_gp107_isolation():
     """Test that 77/77 CUDA parity for AD107 never implies GP107."""
     
     # AD107 CUDA parity → N/A for GP107
-    subj = {'evidence_kind': 'CUDA_PARITY', 'scope': 'AD107', 'module_sha256': 'test_ad107'}
-    ref = {'evidence_kind': 'CUDA_PARITY', 'scope': 'AD107', 'nvdriver_version': '0.2.0'}
+    subj = {'evidence_kind': 'CUDA_PARITY', 'scope': 'GP107', 'module_sha256': 'test_gp107'}
+    ref = {'evidence_kind': 'CUDA_PARITY', 'scope': 'AD107', 'module_sha256': 'test_ad107', 'nvdriver_version': '0.2.0'}
     result, detail = compare_evidence(subj, ref)
     assert result == 'N/A', f"Expected N/A for AD107 CUDA_PARITY → GP107, got {result}"
     assert "NOT_GP107" in detail["reason"] or "AD107" in detail["reason"] or "4060" in detail["reason"] or "rtx" in detail["reason"].lower(), \
