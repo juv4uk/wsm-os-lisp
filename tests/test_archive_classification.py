@@ -1074,6 +1074,74 @@ def main():
         with self.assertRaisesRegex(archive_scan.ScanError, "verify_missing"):
             archive_scan.uncovered_verify_functions(source)
 
+    def test_ast_coverage_rejects_assignment_named_expr_and_import_alias_shadowing(self):
+        sources = {
+            "assignment": """def verify_alpha():
+    pass
+
+def helper():
+    pass
+
+def main():
+    verify_alpha = helper
+    verify_alpha()
+""",
+            "named-expression": """def verify_alpha():
+    pass
+
+def helper():
+    pass
+
+def main():
+    if (verify_alpha := helper):
+        verify_alpha()
+""",
+            "from-import-alias": """def verify_alpha():
+    pass
+
+def main():
+    from helpers import replacement as verify_alpha
+    verify_alpha()
+""",
+            "import-alias": """def verify_alpha():
+    pass
+
+def main():
+    import helper as verify_alpha
+    verify_alpha()
+""",
+        }
+        for label, source in sources.items():
+            with self.subTest(shadowing=label):
+                self.assertEqual(
+                    archive_scan.uncovered_verify_functions(source),
+                    ["verify_alpha"],
+                )
+
+    def test_ast_coverage_rejects_positional_vararg_and_kwarg_shadowing(self):
+        templates = {
+            "positional": "def main(verify_alpha):\\n    verify_alpha()\\n",
+            "vararg": "def main(*verify_alpha):\\n    verify_alpha()\\n",
+            "kwarg": "def main(**verify_alpha):\\n    verify_alpha()\\n",
+        }
+        for label, main_source in templates.items():
+            source = "def verify_alpha():\\n    pass\\n\\n" + main_source
+            with self.subTest(parameter=label):
+                self.assertEqual(
+                    archive_scan.uncovered_verify_functions(source),
+                    ["verify_alpha"],
+                )
+
+    def test_ast_coverage_keeps_direct_call_with_lambda_local_parameter(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    callback = lambda verify_alpha: verify_alpha()
+    verify_alpha()
+"""
+        self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
+
     def test_ast_coverage_fails_closed_for_syntax_error_or_missing_main(self):
         with self.assertRaises(archive_scan.ScanError):
             archive_scan.uncovered_verify_functions("def verify_bad(:\n")
