@@ -4,35 +4,23 @@ on:
   push:
     paths:
       - ".github/workflows/check-a12-generation.yml"
-      - "docs/reference/uheap.pas"
+      - "scripts/check-A12-generation.sh"
+      - "scripts/check-A12.sh"
+      - "src/uheap.pas"
+      - "src/ulisp_core.pas"
+      - "tests/fpc/test_ulisp_core.pas"
+      - "docs/reference/ulisp_core_ref.py"
 permissions:
   contents: read
 jobs:
   a12:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Assert stale-handle guard exists in the compiled reference heap
+      - name: Execute canonical hosted heap generation witness
         shell: bash
-        run: |
-          set +e
-          mkdir -p evidence
-          OUT=evidence/a12-generation.txt
-          REF=$(grep -c 'generation' docs/reference/uheap.pas)
-          SRC=$(grep -c 'generation' src/uheap.pas)
-          {
-            echo "sha=$(git rev-parse HEAD)"
-            echo "docs/reference/uheap.pas generation_hits=$REF"
-            echo "src/uheap.pas generation_hits=$SRC"
-          } >"$OUT"
-          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
-          cat "$OUT"
-          if [ "$REF" -gt 0 ]; then
-            echo "RESULT: PASS"
-          else
-            echo "RESULT: FAIL reference heap has no generation guard ($REF hits) while src has $SRC"
-          fi
+        run: bash scripts/check-A12-generation.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
