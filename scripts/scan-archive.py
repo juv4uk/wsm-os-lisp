@@ -1323,8 +1323,12 @@ def scanner_self_test_coverage(source_text):
                     self._visit_binding_only(values[index + 1:])
                     return
                 if isinstance(node.op, ast.And) and not truth:
+                    # Later operands are definitely skipped, but assignments
+                    # in their AST still bind function-local names.
+                    self._visit_binding_only(values[index + 1:])
                     return
                 if isinstance(node.op, ast.Or) and truth:
+                    self._visit_binding_only(values[index + 1:])
                     return
 
         def visit_IfExp(self, node):
