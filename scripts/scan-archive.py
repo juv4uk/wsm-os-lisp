@@ -62,17 +62,19 @@ def main():
 
     wf="\n".join(read(p) for p in paths if p.startswith(".github/workflows/") and Path(p).suffix.lower() in {".yml",".yaml"})
     test_paths=[p for p in paths if (p.startswith("tests/") or (p.startswith("scripts/test-") and Path(p).suffix.lower() in {".sh",".py"})) and Path(p).suffix.lower() in TEXT]
-    test_candidates=[{"kind":"test-wiring","status":":unverified","path":p,"reason":"not statically named in workflow; indirect invocation may exist"} for p in test_paths if p not in wf]
+    legacy_doc=read("docs/LEGACY-PRE-ADR004-SCRIPTS.md") if (ROOT/"docs/LEGACY-PRE-ADR004-SCRIPTS.md").is_file() else ""
+    legacy_tests=[{"kind":"test-wiring-disposition","status":":verified-legacy","path":p,"source":"docs/LEGACY-PRE-ADR004-SCRIPTS.md"} for p in test_paths if p not in wf and Path(p).name in legacy_doc]
+    test_candidates=[{"kind":"test-wiring","status":":unverified","path":p,"reason":"not statically named in workflow and no explicit legacy disposition; indirect invocation may still exist"} for p in test_paths if p not in wf and Path(p).name not in legacy_doc]
 
     head=git("rev-parse","HEAD").strip()
-    report={"schema":"wsm-os-lisp/archive-scan/1","commit":head,"tracked_paths_scanned":len(paths),"todo_markers":todos,"documentation_candidates":doc_candidates,"pin_findings":pin_findings,"pin_integrity_errors":pin_errors,"test_wiring_candidates":test_candidates,"summary":{"todo_markers":len(todos),"documentation_candidates_unverified":len(doc_candidates),"pin_integrity_errors":len(pin_errors),"test_wiring_candidates_unverified":len(test_candidates)}}
+    report={"schema":"wsm-os-lisp/archive-scan/1","commit":head,"tracked_paths_scanned":len(paths),"todo_markers":todos,"documentation_candidates":doc_candidates,"pin_findings":pin_findings,"pin_integrity_errors":pin_errors,"test_wiring_candidates":test_candidates,"legacy_test_dispositions":legacy_tests,"summary":{"todo_markers":len(todos),"documentation_candidates_unverified":len(doc_candidates),"pin_integrity_errors":len(pin_errors),"test_wiring_candidates_unverified":len(test_candidates),"legacy_test_dispositions_verified":len(legacy_tests)}}
     out=ROOT/"evidence/archive-scan.json"
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(report,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8")
     print(f"ARCHIVE-SCAN: commit={head} tracked={len(paths)}")
     print("ARCHIVE-SCAN-SUMMARY: "+ " ".join(f"{k}={v}" for k,v in report["summary"].items()))
     for error in pin_errors: print("PIN-INTEGRITY-FAIL: "+error)
-    for item in (todos+doc_candidates+pin_findings+test_candidates)[:60]: print("FINDING: "+json.dumps(item,ensure_ascii=False,sort_keys=True))
+    for item in (todos+doc_candidates+pin_findings+legacy_tests+test_candidates)[:60]: print("FINDING: "+json.dumps(item,ensure_ascii=False,sort_keys=True))
     result="FAIL" if pin_errors else "PASS"
     print("RESULT: "+result)
     return 1 if pin_errors else 0
