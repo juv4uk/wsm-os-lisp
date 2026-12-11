@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -55,7 +54,7 @@ def _is_lower_hex(value: Any, expected_length: int) -> bool:
     return (
         isinstance(value, str)
         and len(value) == expected_length
-        and re.fullmatch(r"[0-9a-f]+", value) is not None
+        and all(char in "0123456789abcdef" for char in value)
     )
 
 
@@ -114,9 +113,8 @@ def validate(
         if not _is_lower_hex(value, SHA256_LENGTH):
             return Verdict(False, "invalid-digest-format", name)
 
-    schema = manifest["schema"]
-    if schema != SUPPORTED_SCHEMA:
-        return Verdict(False, "unknown-schema", repr(schema))
+    if manifest["schema"] != SUPPORTED_SCHEMA:
+        return Verdict(False, "unknown-schema", repr(manifest["schema"]))
 
     version = manifest["schema_version"]
     if type(version) is not int or version != SUPPORTED_VERSION:
@@ -175,27 +173,10 @@ def validate(
     return Verdict(True)
 
 
-def _read_pin(path: Path, pattern: str) -> str | None:
-    """Return one exact lowercase pin; missing, malformed or duplicate is BLOCK."""
-    try:
-        source = path.read_text(encoding="utf-8")
-    except OSError:
-        return None
-    matches = re.findall(pattern, source, flags=re.MULTILINE)
-    return matches[0] if len(matches) == 1 else None
-
-
-def read_cml_pin(repo_root: Path) -> str | None:
-    """Read the exact CML producer revision from contracts/cml.lock."""
-    return _read_pin(
-        repo_root / "contracts" / "cml.lock",
-        r'^\(cml-revision "([0-9a-f]{40})"\)$',
-    )
-
-
-def read_target_contract_pin(repo_root: Path) -> str | None:
-    """Read SHA-256 of the pinned neutral target projection."""
-    path = repo_root / "target-abi-pin.lisp"
+def _read_sexpr_string_pin(
+    path: Path, marker: str, prefix: str, suffix: str, length: int
+) -> str | None:
+    """Read exactly one lowercase-hex pin from a simple, owner-authored lock."""
     try:
         source = path.read_text(encoding="utf-8")
     except OSError:
@@ -203,18 +184,40 @@ def read_target_contract_pin(repo_root: Path) -> str | None:
 
     matches: list[str] = []
     for line in source.splitlines():
-        if "(projection-sha256" not in line:
+        stripped = line.strip()
+        if marker not in stripped:
             continue
-        _, first_quote, rest = line.partition('"')
-        value, second_quote, tail = rest.partition('"')
-        if not first_quote or not second_quote or tail.strip() != "))":
+        if not stripped.startswith(prefix) or not stripped.endswith(suffix):
             return None
-        if not _is_lower_hex(value, SHA256_LENGTH):
+        value = stripped[len(prefix) : -len(suffix)]
+        if not _is_lower_hex(value, length):
             return None
         matches.append(value)
     return matches[0] if len(matches) == 1 else None
 
 
+def read_cml_pin(repo_root: Path) -> str | None:
+    """Read the exact CML producer revision from contracts/cml.lock."""
+    return _read_sexpr_string_pin(
+        repo_root / "contracts" / "cml.lock",
+        "(cml-revision",
+        '(cml-revision "',
+        '")',
+        CML_REVISION_LENGTH,
+    )
+
+
+def read_target_contract_pin(repo_root: Path) -> str | None:
+    """Read SHA-256 of the pinned neutral target projection."""
+    return _read_sexpr_string_pin(
+        repo_root / "target-abi-pin.lisp",
+        "(projection-sha256",
+        '(projection-sha256 . "',
+        '"))',
+        SHA256_LENGTH,
+    )
+
+
 def _stage_case(
     root: Path,
     source_obj: Path,
@@ -250,23 +253,22 @@ def main() -> int:
 
     def report(name: str, verdict: Verdict, expected_code: str | None) -> None:
         nonlocal passed, failed
-        if (expected_code is None and verdict.ok) or (
-            expected_code is not None and not verdict.ok and verdict.code == expected_code
-        ):
+        matches = verdict.ok if expected_code is None else (
+            not verdict.ok and verdict.code == expected_code
+        )
+        if matches:
             print(f"PASS {name}: {verdict!r}")
             passed += 1
         else:
             print(f"FAIL {name}: expected={expected_code or 'OK'} actual={verdict!r}")
             failed += 1
 
-    # Current fixture is deliberately old. It must be rejected against the
-    # repository's independent CML pin, not accepted using its self-declared SHA.
+    # The committed fixture predates both active pins and must be rejected.
     report(
         "historical_fixture_rejected_by_current_producer_pin",
         validate(original_path, repo, cml_pin, target_pin),
         "producer-revision-mismatch",
     )
-
     report(
         "missing_producer_pin_rejected",
         validate(original_path, repo, None, target_pin),
@@ -278,17 +280,16 @@ def main() -> int:
         "missing-target-pin",
     )
 
-    # A synthetic policy-only positive case checks the matching-fields branch.
-    # It does not claim these bytes were emitted by the pinned CML revision.
+    # Policy-only positive case. It does not claim these bytes were emitted
+    # by the producer named in the synthetic envelope.
     with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
-        root = Path(temp)
         synthetic = dict(original)
         synthetic["cml_sha"] = cml_pin
         synthetic["target_contract_digest"] = target_pin
-        path = _stage_case(root, source_obj, source_asm, "matching", synthetic)
+        path = _stage_case(Path(temp), source_obj, source_asm, "matching", synthetic)
         report(
             "synthetic_matching_policy_fields",
-            validate(path, root, cml_pin, target_pin),
+            validate(path, Path(temp), cml_pin, target_pin),
             None,
         )
 
@@ -322,458 +323,35 @@ def main() -> int:
     )
     run_mutated_case(
         "object_digest_mismatch_rejected",
-        {"object_digest": "0" * SHA256_LENGTH, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
+        {
+            "object_digest": "0" * SHA256_LENGTH,
+            "cml_sha": cml_pin,
+            "target_contract_digest": target_pin,
+        },
         "object-digest-mismatch",
     )
     run_mutated_case(
         "unsupported_version_rejected",
-        {"schema_version": 99, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
+        {
+            "schema_version": 99,
+            "cml_sha": cml_pin,
+            "target_contract_digest": target_pin,
+        },
         "unsupported-version",
     )
     run_mutated_case(
         "unsupported_digest_algorithm_rejected",
-        {"digest_algorithm": "md5", "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
+        {
+            "digest_algorithm": "md5",
+            "cml_sha": cml_pin,
+            "target_contract_digest": target_pin,
+        },
         "unsupported-digest-algorithm",
     )
     run_mutated_case(
         "missing_field_rejected",
         {"target_contract_digest": ""},
         "missing-field",
-    )
-
-    print(f"\n{passed} passed, {failed} failed")
-    print(
-        "Pins: "
-        f"cml={'present' if cml_pin else 'MISSING'}; "
-        f"target-projection-sha256={'present' if target_pin else 'MISSING'}"
-    )
-    return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
-,
-    )
-
-
-def _stage_case(
-    root: Path,
-    source_obj: Path,
-    source_asm: Path,
-    name: str,
-    manifest: dict[str, Any],
-) -> Path:
-    artifact_dir = root / "artifacts"
-    artifact_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source_obj, artifact_dir / f"{name}.o")
-    shutil.copyfile(source_asm, artifact_dir / f"{name}.s")
-    path = artifact_dir / f"{name}-manifest.json"
-    path.write_text(json.dumps(manifest), encoding="utf-8")
-    return path
-
-
-def main() -> int:
-    repo = Path(__file__).resolve().parents[2]
-    original_path = repo / "artifacts" / "d0-virtio-identity-fixture-manifest.json"
-    source_obj = repo / "artifacts" / "d0-virtio-identity-fixture.o"
-    source_asm = repo / "artifacts" / "d0-virtio-identity-fixture.s"
-
-    try:
-        original = json.loads(original_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL cannot load committed D0 fixture: {exc}")
-        return 1
-
-    cml_pin = read_cml_pin(repo)
-    target_pin = read_target_contract_pin(repo)
-    passed = 0
-    failed = 0
-
-    def report(name: str, verdict: Verdict, expected_code: str | None) -> None:
-        nonlocal passed, failed
-        if (expected_code is None and verdict.ok) or (
-            expected_code is not None and not verdict.ok and verdict.code == expected_code
-        ):
-            print(f"PASS {name}: {verdict!r}")
-            passed += 1
-        else:
-            print(f"FAIL {name}: expected={expected_code or 'OK'} actual={verdict!r}")
-            failed += 1
-
-    # Current fixture is deliberately old. It must be rejected against the
-    # repository's independent CML pin, not accepted using its self-declared SHA.
-    report(
-        "historical_fixture_rejected_by_current_producer_pin",
-        validate(original_path, repo, cml_pin, target_pin),
-        "producer-revision-mismatch",
-    )
-
-    report(
-        "missing_producer_pin_rejected",
-        validate(original_path, repo, None, target_pin),
-        "missing-producer-pin",
-    )
-    report(
-        "missing_target_pin_rejected",
-        validate(original_path, repo, cml_pin, None),
-        "missing-target-pin",
-    )
-
-    # A synthetic policy-only positive case checks the matching-fields branch.
-    # It does not claim these bytes were emitted by the pinned CML revision.
-    with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
-        root = Path(temp)
-        synthetic = dict(original)
-        synthetic["cml_sha"] = cml_pin
-        synthetic["target_contract_digest"] = target_pin
-        path = _stage_case(root, source_obj, source_asm, "matching", synthetic)
-        report(
-            "synthetic_matching_policy_fields",
-            validate(path, root, cml_pin, target_pin),
-            None,
-        )
-
-    def run_mutated_case(name: str, change: dict[str, Any], expected: str) -> None:
-        with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
-            root = Path(temp)
-            mutated = dict(original)
-            mutated.update(change)
-            path = _stage_case(root, source_obj, source_asm, name, mutated)
-            report(name, validate(path, root, cml_pin, target_pin), expected)
-
-    run_mutated_case(
-        "unknown_wsm_prefixed_schema_rejected",
-        {"schema": "wsm-unknown-artifact-v2"},
-        "unknown-schema",
-    )
-    run_mutated_case(
-        "old_target_digest_rejected",
-        {"cml_sha": cml_pin},
-        "target-contract-mismatch",
-    )
-    run_mutated_case(
-        "invalid_revision_format_rejected",
-        {"cml_sha": "not-a-commit"},
-        "invalid-revision-format",
-    )
-    run_mutated_case(
-        "invalid_digest_format_rejected",
-        {"object_digest": "xyz"},
-        "invalid-digest-format",
-    )
-    run_mutated_case(
-        "object_digest_mismatch_rejected",
-        {"object_digest": "0" * SHA256_LENGTH, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "object-digest-mismatch",
-    )
-    run_mutated_case(
-        "unsupported_version_rejected",
-        {"schema_version": 99, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "unsupported-version",
-    )
-    run_mutated_case(
-        "unsupported_digest_algorithm_rejected",
-        {"digest_algorithm": "md5", "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "unsupported-digest-algorithm",
-    )
-    run_mutated_case(
-        "missing_field_rejected",
-        {"target_contract_digest": ""},
-        "invalid-digest-format",
-    )
-
-    print(f"\n{passed} passed, {failed} failed")
-    print(
-        "Pins: "
-        f"cml={'present' if cml_pin else 'MISSING'}; "
-        f"target-projection-sha256={'present' if target_pin else 'MISSING'}"
-    )
-    return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
-,
-    )
-
-
-def _stage_case(
-    root: Path,
-    source_obj: Path,
-    source_asm: Path,
-    name: str,
-    manifest: dict[str, Any],
-) -> Path:
-    artifact_dir = root / "artifacts"
-    artifact_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source_obj, artifact_dir / f"{name}.o")
-    shutil.copyfile(source_asm, artifact_dir / f"{name}.s")
-    path = artifact_dir / f"{name}-manifest.json"
-    path.write_text(json.dumps(manifest), encoding="utf-8")
-    return path
-
-
-def main() -> int:
-    repo = Path(__file__).resolve().parents[2]
-    original_path = repo / "artifacts" / "d0-virtio-identity-fixture-manifest.json"
-    source_obj = repo / "artifacts" / "d0-virtio-identity-fixture.o"
-    source_asm = repo / "artifacts" / "d0-virtio-identity-fixture.s"
-
-    try:
-        original = json.loads(original_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL cannot load committed D0 fixture: {exc}")
-        return 1
-
-    cml_pin = read_cml_pin(repo)
-    target_pin = read_target_contract_pin(repo)
-    passed = 0
-    failed = 0
-
-    def report(name: str, verdict: Verdict, expected_code: str | None) -> None:
-        nonlocal passed, failed
-        if (expected_code is None and verdict.ok) or (
-            expected_code is not None and not verdict.ok and verdict.code == expected_code
-        ):
-            print(f"PASS {name}: {verdict!r}")
-            passed += 1
-        else:
-            print(f"FAIL {name}: expected={expected_code or 'OK'} actual={verdict!r}")
-            failed += 1
-
-    # Current fixture is deliberately old. It must be rejected against the
-    # repository's independent CML pin, not accepted using its self-declared SHA.
-    report(
-        "historical_fixture_rejected_by_current_producer_pin",
-        validate(original_path, repo, cml_pin, target_pin),
-        "producer-revision-mismatch",
-    )
-
-    report(
-        "missing_producer_pin_rejected",
-        validate(original_path, repo, None, target_pin),
-        "missing-producer-pin",
-    )
-    report(
-        "missing_target_pin_rejected",
-        validate(original_path, repo, cml_pin, None),
-        "missing-target-pin",
-    )
-
-    # A synthetic policy-only positive case checks the matching-fields branch.
-    # It does not claim these bytes were emitted by the pinned CML revision.
-    with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
-        root = Path(temp)
-        synthetic = dict(original)
-        synthetic["cml_sha"] = cml_pin
-        synthetic["target_contract_digest"] = target_pin
-        path = _stage_case(root, source_obj, source_asm, "matching", synthetic)
-        report(
-            "synthetic_matching_policy_fields",
-            validate(path, root, cml_pin, target_pin),
-            None,
-        )
-
-    def run_mutated_case(name: str, change: dict[str, Any], expected: str) -> None:
-        with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
-            root = Path(temp)
-            mutated = dict(original)
-            mutated.update(change)
-            path = _stage_case(root, source_obj, source_asm, name, mutated)
-            report(name, validate(path, root, cml_pin, target_pin), expected)
-
-    run_mutated_case(
-        "unknown_wsm_prefixed_schema_rejected",
-        {"schema": "wsm-unknown-artifact-v2"},
-        "unknown-schema",
-    )
-    run_mutated_case(
-        "old_target_digest_rejected",
-        {"cml_sha": cml_pin},
-        "target-contract-mismatch",
-    )
-    run_mutated_case(
-        "invalid_revision_format_rejected",
-        {"cml_sha": "not-a-commit"},
-        "invalid-revision-format",
-    )
-    run_mutated_case(
-        "invalid_digest_format_rejected",
-        {"object_digest": "xyz"},
-        "invalid-digest-format",
-    )
-    run_mutated_case(
-        "object_digest_mismatch_rejected",
-        {"object_digest": "0" * SHA256_LENGTH, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "object-digest-mismatch",
-    )
-    run_mutated_case(
-        "unsupported_version_rejected",
-        {"schema_version": 99, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "unsupported-version",
-    )
-    run_mutated_case(
-        "unsupported_digest_algorithm_rejected",
-        {"digest_algorithm": "md5", "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "unsupported-digest-algorithm",
-    )
-    run_mutated_case(
-        "missing_field_rejected",
-        {"target_contract_digest": ""},
-        "missing-field",
-    )
-
-    print(f"\n{passed} passed, {failed} failed")
-    print(
-        "Pins: "
-        f"cml={'present' if cml_pin else 'MISSING'}; "
-        f"target-projection-sha256={'present' if target_pin else 'MISSING'}"
-    )
-    return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
-,
-    )
-
-
-def _stage_case(
-    root: Path,
-    source_obj: Path,
-    source_asm: Path,
-    name: str,
-    manifest: dict[str, Any],
-) -> Path:
-    artifact_dir = root / "artifacts"
-    artifact_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source_obj, artifact_dir / f"{name}.o")
-    shutil.copyfile(source_asm, artifact_dir / f"{name}.s")
-    path = artifact_dir / f"{name}-manifest.json"
-    path.write_text(json.dumps(manifest), encoding="utf-8")
-    return path
-
-
-def main() -> int:
-    repo = Path(__file__).resolve().parents[2]
-    original_path = repo / "artifacts" / "d0-virtio-identity-fixture-manifest.json"
-    source_obj = repo / "artifacts" / "d0-virtio-identity-fixture.o"
-    source_asm = repo / "artifacts" / "d0-virtio-identity-fixture.s"
-
-    try:
-        original = json.loads(original_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL cannot load committed D0 fixture: {exc}")
-        return 1
-
-    cml_pin = read_cml_pin(repo)
-    target_pin = read_target_contract_pin(repo)
-    passed = 0
-    failed = 0
-
-    def report(name: str, verdict: Verdict, expected_code: str | None) -> None:
-        nonlocal passed, failed
-        if (expected_code is None and verdict.ok) or (
-            expected_code is not None and not verdict.ok and verdict.code == expected_code
-        ):
-            print(f"PASS {name}: {verdict!r}")
-            passed += 1
-        else:
-            print(f"FAIL {name}: expected={expected_code or 'OK'} actual={verdict!r}")
-            failed += 1
-
-    # Current fixture is deliberately old. It must be rejected against the
-    # repository's independent CML pin, not accepted using its self-declared SHA.
-    report(
-        "historical_fixture_rejected_by_current_producer_pin",
-        validate(original_path, repo, cml_pin, target_pin),
-        "producer-revision-mismatch",
-    )
-
-    report(
-        "missing_producer_pin_rejected",
-        validate(original_path, repo, None, target_pin),
-        "missing-producer-pin",
-    )
-    report(
-        "missing_target_pin_rejected",
-        validate(original_path, repo, cml_pin, None),
-        "missing-target-pin",
-    )
-
-    # A synthetic policy-only positive case checks the matching-fields branch.
-    # It does not claim these bytes were emitted by the pinned CML revision.
-    with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
-        root = Path(temp)
-        synthetic = dict(original)
-        synthetic["cml_sha"] = cml_pin
-        synthetic["target_contract_digest"] = target_pin
-        path = _stage_case(root, source_obj, source_asm, "matching", synthetic)
-        report(
-            "synthetic_matching_policy_fields",
-            validate(path, root, cml_pin, target_pin),
-            None,
-        )
-
-    def run_mutated_case(name: str, change: dict[str, Any], expected: str) -> None:
-        with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
-            root = Path(temp)
-            mutated = dict(original)
-            mutated.update(change)
-            path = _stage_case(root, source_obj, source_asm, name, mutated)
-            report(name, validate(path, root, cml_pin, target_pin), expected)
-
-    run_mutated_case(
-        "unknown_wsm_prefixed_schema_rejected",
-        {"schema": "wsm-unknown-artifact-v2"},
-        "unknown-schema",
-    )
-    run_mutated_case(
-        "old_target_digest_rejected",
-        {"cml_sha": cml_pin},
-        "target-contract-mismatch",
-    )
-    run_mutated_case(
-        "invalid_revision_format_rejected",
-        {"cml_sha": "not-a-commit"},
-        "invalid-revision-format",
-    )
-    run_mutated_case(
-        "invalid_digest_format_rejected",
-        {"object_digest": "xyz"},
-        "invalid-digest-format",
-    )
-    run_mutated_case(
-        "object_digest_mismatch_rejected",
-        {"object_digest": "0" * SHA256_LENGTH, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "object-digest-mismatch",
-    )
-    run_mutated_case(
-        "unsupported_version_rejected",
-        {"schema_version": 99, "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "unsupported-version",
-    )
-    run_mutated_case(
-        "unsupported_digest_algorithm_rejected",
-        {"digest_algorithm": "md5", "cml_sha": cml_pin,
-         "target_contract_digest": target_pin},
-        "unsupported-digest-algorithm",
-    )
-    run_mutated_case(
-        "missing_field_rejected",
-        {"target_contract_digest": ""},
-        "invalid-digest-format",
     )
 
     print(f"\n{passed} passed, {failed} failed")
