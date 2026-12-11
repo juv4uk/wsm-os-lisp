@@ -26,6 +26,9 @@ on:
       - "docs/reference/uheap.pas"
       - "docs/reference/heap_test.pas"
       - "docs/reference/heap_ref.py"
+      - "docs/reference/uwindows.pas"
+      - "docs/reference/windows_test.pas"
+      - "docs/reference/windows_ref.py"
       - "docs/GUI-REGIONS-UK.md"
       - ".github/workflows/fpc-parity.yml"
   pull_request:
@@ -53,6 +56,9 @@ on:
       - "docs/reference/uheap.pas"
       - "docs/reference/heap_test.pas"
       - "docs/reference/heap_ref.py"
+      - "docs/reference/uwindows.pas"
+      - "docs/reference/windows_test.pas"
+      - "docs/reference/windows_ref.py"
       - "docs/GUI-REGIONS-UK.md"
       - ".github/workflows/fpc-parity.yml"
   workflow_dispatch:
@@ -92,6 +98,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Free Pascal
         run: |
+          # Раннер ubuntu-latest має зламаний репозиторій packages.microsoft.com
+          # («InRelease is no longer signed»), через який apt-get update падає
+          # з кодом 100. Він нам не потрібен — прибираємо перед оновленням.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* || true
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends fpc
           fpc -iV
@@ -100,11 +110,12 @@ jobs:
           python3 docs/reference/region_ref.py
           python3 docs/reference/menubar_ref.py
           python3 docs/reference/heap_ref.py
+          python3 docs/reference/windows_ref.py
       - name: Compile and run Pascal tests
         run: |
           set -euo pipefail
           mkdir -p target/gui
-          for t in region_test menubar_test heap_test; do
+          for t in region_test menubar_test heap_test windows_test; do
             echo "=== $t ==="
             fpc -Mobjfpc -Sh -vw -FEtarget/gui -FUtarget/gui \
               -Fudocs/reference "docs/reference/$t.pas"
