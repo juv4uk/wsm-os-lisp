@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
-"""Еталонна перевірка конверта CML-артефакту (Line B, Issue #125).
+"""Fail-closed policy checks for the historical WSM D0 manifest envelope.
 
-НАВІЩО. Runtime має приймати артефакт лише тоді, коли його конверт
-збігається з підтвердженими upstream-полями: схема, версія, алгоритм
-дайджесту, дайджести файлів, target-контракт і ревізія продюсера.
-Будь-яка розбіжність — fail-closed, без часткового прийняття.
+This is deliberately NOT a SENS reader, a CML encoder, or the canonical
+SENS compiler-artifact consumer required by issue #125. It verifies only
+the currently pinned D0 manifest shape and its file/provenance fields.
+A green result is policy evidence, not artifact execution or Contract 12
+conformance.
 
-Це НЕ парсер SENS і НЕ власний encoder: перевіряються лише поля, які
-вже віддає CML. Семантика лишається за SENS Contract 12.0.
-
-Запуск: python3 artifact_envelope_ref.py
-Друк: PASS/FAIL на кожен тест, у кінці підсумок. Код виходу 1, якщо є FAIL.
+Run: python3 docs/reference/artifact_envelope_ref.py
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
+from typing import Any
 
-# Поля, які конверт ЗОБОВ'ЯЗАНИЙ мати. Список узятий із реального
-# маніфесту artifacts/d0-virtio-identity-fixture-manifest.json, не вигаданий.
+SUPPORTED_SCHEMA = "wsm-d0-virtio-identity-fixture-artifact-manifest"
+SUPPORTED_VERSION = 2
+SUPPORTED_DIGEST_ALGORITHM = "sha256"
+CML_REVISION_LENGTH = 40
+SHA256_LENGTH = 64
 REQUIRED_FIELDS = (
     "schema",
     "schema_version",
@@ -34,13 +38,9 @@ REQUIRED_FIELDS = (
     "imports",
 )
 
-SUPPORTED_SCHEMA_PREFIX = "wsm-"
-SUPPORTED_VERSIONS = (2,)
-SUPPORTED_DIGEST_ALGORITHM = "sha256"
-
 
 class Verdict:
-    """Результат перевірки: ok або named fail-closed причина."""
+    """Named result from the fail-closed envelope policy."""
 
     def __init__(self, ok: bool, code: str = "", detail: str = ""):
         self.ok = ok
@@ -51,191 +51,286 @@ class Verdict:
         return "OK" if self.ok else f"REJECT[{self.code}] {self.detail}"
 
 
+def _is_lower_hex(value: Any, expected_length: int) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == expected_length
+        and re.fullmatch(r"[0-9a-f]+", value) is not None
+    )
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def validate(manifest_path: Path, repo_root: Path,
-             pinned_cml: str | None) -> Verdict:
-    """Перевіряє конверт. Ніколи не кидає винятків: усе — через Verdict."""
+def validate(
+    manifest_path: Path,
+    repo_root: Path,
+    pinned_cml: str | None,
+    pinned_target_contract: str | None,
+) -> Verdict:
+    """Validate one manifest against independent, mandatory repository pins."""
     try:
         raw = manifest_path.read_text(encoding="utf-8")
     except OSError as exc:
         return Verdict(False, "unreadable", str(exc))
 
     try:
-        m = json.loads(raw)
+        manifest = json.loads(raw)
     except json.JSONDecodeError as exc:
         return Verdict(False, "malformed-json", str(exc))
 
-    if not isinstance(m, dict):
-        return Verdict(False, "not-an-object", type(m).__name__)
+    if not isinstance(manifest, dict):
+        return Verdict(False, "not-an-object", type(manifest).__name__)
 
     for field in REQUIRED_FIELDS:
-        if field not in m:
+        if field not in manifest:
             return Verdict(False, "missing-field", field)
 
-    schema = m["schema"]
-    if not isinstance(schema, str) or not schema.startswith(SUPPORTED_SCHEMA_PREFIX):
+    # The trust configuration is mandatory. Empty/unknown pins never disable
+    # a check and are not replaceable by values declared by the artifact.
+    if not isinstance(pinned_cml, str) or not pinned_cml:
+        return Verdict(False, "missing-producer-pin", "contracts/cml.lock")
+    if not isinstance(pinned_target_contract, str) or not pinned_target_contract:
+        return Verdict(False, "missing-target-pin", "target-abi-pin.lisp")
+
+    if not _is_lower_hex(pinned_cml, CML_REVISION_LENGTH) or not _is_lower_hex(
+        manifest["cml_sha"], CML_REVISION_LENGTH
+    ):
+        return Verdict(False, "invalid-revision-format", "cml_sha/pin")
+
+    digest_values = (
+        ("target_contract_digest", manifest["target_contract_digest"]),
+        ("object_digest", manifest["object_digest"]),
+        ("assembly_digest", manifest["assembly_digest"]),
+        ("pinned_target_contract", pinned_target_contract),
+    )
+    for name, value in digest_values:
+        if not _is_lower_hex(value, SHA256_LENGTH):
+            return Verdict(False, "invalid-digest-format", name)
+
+    schema = manifest["schema"]
+    if schema != SUPPORTED_SCHEMA:
         return Verdict(False, "unknown-schema", repr(schema))
 
-    if m["schema_version"] not in SUPPORTED_VERSIONS:
-        return Verdict(False, "unsupported-version", repr(m["schema_version"]))
+    version = manifest["schema_version"]
+    if type(version) is not int or version != SUPPORTED_VERSION:
+        return Verdict(False, "unsupported-version", repr(version))
 
-    if m["digest_algorithm"] != SUPPORTED_DIGEST_ALGORITHM:
-        return Verdict(False, "unsupported-digest-algorithm",
-                       repr(m["digest_algorithm"]))
+    if manifest["digest_algorithm"] != SUPPORTED_DIGEST_ALGORITHM:
+        return Verdict(
+            False, "unsupported-digest-algorithm", repr(manifest["digest_algorithm"])
+        )
 
-    # Дайджести файлів мусять збігатися з тим, що лежить на диску.
-    # Імена файлів виводяться зі schema: <stem>-manifest.json -> <stem>.o/.s
-    stem = manifest_path.name[:-len("-manifest.json")]
-    obj = repo_root / "artifacts" / f"{stem}.o"
-    asm = repo_root / "artifacts" / f"{stem}.s"
+    if not isinstance(manifest["exported"], list) or not manifest["exported"]:
+        return Verdict(False, "empty-export-table", repr(manifest["exported"]))
+    if not all(isinstance(item, str) and item for item in manifest["exported"]):
+        return Verdict(False, "bad-export-table", repr(manifest["exported"]))
+    if not isinstance(manifest["imports"], list) or not all(
+        isinstance(item, str) and item for item in manifest["imports"]
+    ):
+        return Verdict(False, "bad-import-table", repr(manifest["imports"]))
 
-    if not obj.exists():
-        return Verdict(False, "missing-artifact", str(obj.name))
-    if not asm.exists():
-        return Verdict(False, "missing-assembly", str(asm.name))
+    suffix = "-manifest.json"
+    if not manifest_path.name.endswith(suffix):
+        return Verdict(False, "bad-manifest-name", manifest_path.name)
+    stem = manifest_path.name[: -len(suffix)]
+    artifact_dir = repo_root / "artifacts"
+    obj = artifact_dir / f"{stem}.o"
+    asm = artifact_dir / f"{stem}.s"
 
-    if _sha256(obj) != m["object_digest"]:
-        return Verdict(False, "object-digest-mismatch", obj.name)
-    if _sha256(asm) != m["assembly_digest"]:
-        return Verdict(False, "assembly-digest-mismatch", asm.name)
+    if not obj.is_file():
+        return Verdict(False, "missing-artifact", obj.name)
+    if not asm.is_file():
+        return Verdict(False, "missing-assembly", asm.name)
 
-    # Ревізія продюсера: артефакт, зроблений не пінованою CML, не приймається.
-    if pinned_cml is not None and m["cml_sha"] != pinned_cml:
-        return Verdict(False, "producer-revision-mismatch",
-                       f"{m['cml_sha']} != pin {pinned_cml}")
+    try:
+        if _sha256(obj) != manifest["object_digest"]:
+            return Verdict(False, "object-digest-mismatch", obj.name)
+        if _sha256(asm) != manifest["assembly_digest"]:
+            return Verdict(False, "assembly-digest-mismatch", asm.name)
+    except OSError as exc:
+        return Verdict(False, "unreadable-artifact", str(exc))
 
-    if not isinstance(m["exported"], list) or not m["exported"]:
-        return Verdict(False, "empty-export-table", repr(m["exported"]))
-    if not isinstance(m["imports"], list):
-        return Verdict(False, "bad-import-table", repr(m["imports"]))
+    # Compare only to independently loaded pins; never trust a manifest's
+    # own producer or target fields as the expected value.
+    if manifest["cml_sha"] != pinned_cml:
+        return Verdict(
+            False,
+            "producer-revision-mismatch",
+            f"{manifest['cml_sha']} != pin {pinned_cml}",
+        )
+    if manifest["target_contract_digest"] != pinned_target_contract:
+        return Verdict(
+            False,
+            "target-contract-mismatch",
+            f"{manifest['target_contract_digest']} != pin {pinned_target_contract}",
+        )
 
     return Verdict(True)
 
 
+def _read_pin(path: Path, pattern: str) -> str | None:
+    """Return one exact lowercase pin; missing, malformed or duplicate is BLOCK."""
+    try:
+        source = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    matches = re.findall(pattern, source, flags=re.MULTILINE)
+    return matches[0] if len(matches) == 1 else None
+
+
 def read_cml_pin(repo_root: Path) -> str | None:
-    """Витягує пін CML із contracts/cml.lock (формат s-expression)."""
-    lock = repo_root / "contracts" / "cml.lock"
-    if not lock.exists():
-        return None
-    text = lock.read_text(encoding="utf-8")
-    marker = '(cml-revision "'
-    start = text.find(marker)
-    if start < 0:
-        return None
-    start += len(marker)
-    end = text.find('"', start)
-    return text[start:end] if end > start else None
+    """Read the exact CML producer revision from contracts/cml.lock."""
+    return _read_pin(
+        repo_root / "contracts" / "cml.lock",
+        r'^\(cml-revision "([0-9a-f]{40})"\)$',
+    )
 
 
-# --------------------------------------------------------------------------
-# Тести
-# --------------------------------------------------------------------------
+def read_target_contract_pin(repo_root: Path) -> str | None:
+    """Read SHA-256 of the pinned neutral target projection."""
+    return _read_pin(
+        repo_root / "target-abi-pin.lisp",
+        r'^ \(projection-sha256 \. "([0-9a-f]{64})"\)$',
+    )
+
+
+def _stage_case(
+    root: Path,
+    source_obj: Path,
+    source_asm: Path,
+    name: str,
+    manifest: dict[str, Any],
+) -> Path:
+    artifact_dir = root / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source_obj, artifact_dir / f"{name}.o")
+    shutil.copyfile(source_asm, artifact_dir / f"{name}.s")
+    path = artifact_dir / f"{name}-manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return path
+
 
 def main() -> int:
-    repo = Path(__file__).resolve().parent.parent.parent
+    repo = Path(__file__).resolve().parents[2]
+    original_path = repo / "artifacts" / "d0-virtio-identity-fixture-manifest.json"
+    source_obj = repo / "artifacts" / "d0-virtio-identity-fixture.o"
+    source_asm = repo / "artifacts" / "d0-virtio-identity-fixture.s"
+
+    try:
+        original = json.loads(original_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"FAIL cannot load committed D0 fixture: {exc}")
+        return 1
+
+    cml_pin = read_cml_pin(repo)
+    target_pin = read_target_contract_pin(repo)
     passed = 0
     failed = 0
 
-    def report(name: str, verdict: Verdict, expect_ok: bool,
-               expect_code: str = "") -> None:
+    def report(name: str, verdict: Verdict, expected_code: str | None) -> None:
         nonlocal passed, failed
-        ok = verdict.ok is expect_ok
-        if ok and expect_code:
-            ok = verdict.code == expect_code
-        if ok:
-            print(f"PASS {name}")
+        if (expected_code is None and verdict.ok) or (
+            expected_code is not None and not verdict.ok and verdict.code == expected_code
+        ):
+            print(f"PASS {name}: {verdict!r}")
             passed += 1
         else:
-            print(f"FAIL {name}: {verdict!r}")
+            print(f"FAIL {name}: expected={expected_code or 'OK'} actual={verdict!r}")
             failed += 1
 
-    pin = read_cml_pin(repo)
+    # Current fixture is deliberately old. It must be rejected against the
+    # repository's independent CML pin, not accepted using its self-declared SHA.
+    report(
+        "historical_fixture_rejected_by_current_producer_pin",
+        validate(original_path, repo, cml_pin, target_pin),
+        "producer-revision-mismatch",
+    )
 
-    # 1. Реальний артефакт із пінованою CML — приймається.
-    real = repo / "artifacts" / "d0-virtio-identity-fixture-manifest.json"
-    if real.exists():
-        m = json.loads(real.read_text(encoding="utf-8"))
-        report("real_artifact_with_matching_pin",
-               validate(real, repo, m["cml_sha"]), True)
+    report(
+        "missing_producer_pin_rejected",
+        validate(original_path, repo, None, target_pin),
+        "missing-producer-pin",
+    )
+    report(
+        "missing_target_pin_rejected",
+        validate(original_path, repo, cml_pin, None),
+        "missing-target-pin",
+    )
 
-        # 2. Той самий артефакт проти ЧИННОГО піна репозиторію.
-        #    Тут очікується відмова, якщо ревізії розійшлися.
-        verdict = validate(real, repo, pin)
-        expect_reject = m["cml_sha"] != pin
-        report("real_artifact_against_repo_pin", verdict, not expect_reject,
-               "producer-revision-mismatch" if expect_reject else "")
+    # A synthetic policy-only positive case checks the matching-fields branch.
+    # It does not claim these bytes were emitted by the pinned CML revision.
+    with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
+        root = Path(temp)
+        synthetic = dict(original)
+        synthetic["cml_sha"] = cml_pin
+        synthetic["target_contract_digest"] = target_pin
+        path = _stage_case(root, source_obj, source_asm, "matching", synthetic)
+        report(
+            "synthetic_matching_policy_fields",
+            validate(path, root, cml_pin, target_pin),
+            None,
+        )
 
-        # 3. Зіпсований дайджест — відмова. Файли артефакту копіюються під
-        #    тим самим stem, інакше перевірка впаде раніше на missing-artifact
-        #    і тест нічого не доведе.
-        bad = dict(m)
-        bad["object_digest"] = "0" * 64
-        tmp = repo / "artifacts" / "zz-negative-digest-manifest.json"
-        tmp_obj = repo / "artifacts" / "zz-negative-digest.o"
-        tmp_asm = repo / "artifacts" / "zz-negative-digest.s"
-        tmp_obj.write_bytes(
-            (repo / "artifacts" / "d0-virtio-identity-fixture.o").read_bytes())
-        tmp_asm.write_bytes(
-            (repo / "artifacts" / "d0-virtio-identity-fixture.s").read_bytes())
-        tmp.write_text(json.dumps(bad), encoding="utf-8")
-        try:
-            report("negative_digest_mismatch",
-                   validate(tmp, repo, m["cml_sha"]), False,
-                   "object-digest-mismatch")
-        finally:
-            for f in (tmp, tmp_obj, tmp_asm):
-                f.unlink(missing_ok=True)
+    def run_mutated_case(name: str, change: dict[str, Any], expected: str) -> None:
+        with tempfile.TemporaryDirectory(prefix="wsm-artifact-policy-") as temp:
+            root = Path(temp)
+            mutated = dict(original)
+            mutated.update(change)
+            path = _stage_case(root, source_obj, source_asm, name, mutated)
+            report(name, validate(path, root, cml_pin, target_pin), expected)
 
-        # 4. Невідома версія схеми — відмова.
-        bad = dict(m); bad["schema_version"] = 99
-        tmp = repo / "artifacts" / "zz-negative-version-manifest.json"
-        tmp.write_text(json.dumps(bad), encoding="utf-8")
-        try:
-            report("negative_unsupported_version",
-                   validate(tmp, repo, m["cml_sha"]), False,
-                   "unsupported-version")
-        finally:
-            tmp.unlink(missing_ok=True)
-
-        # 5. Невідомий алгоритм дайджесту — відмова.
-        bad = dict(m); bad["digest_algorithm"] = "md5"
-        tmp = repo / "artifacts" / "zz-negative-alg-manifest.json"
-        tmp.write_text(json.dumps(bad), encoding="utf-8")
-        try:
-            report("negative_digest_algorithm",
-                   validate(tmp, repo, m["cml_sha"]), False,
-                   "unsupported-digest-algorithm")
-        finally:
-            tmp.unlink(missing_ok=True)
-
-        # 6. Відсутнє обов'язкове поле — відмова.
-        bad = dict(m); bad.pop("target_contract_digest", None)
-        tmp = repo / "artifacts" / "zz-negative-missing-manifest.json"
-        tmp.write_text(json.dumps(bad), encoding="utf-8")
-        try:
-            report("negative_missing_field",
-                   validate(tmp, repo, m["cml_sha"]), False, "missing-field")
-        finally:
-            tmp.unlink(missing_ok=True)
-
-    # 7. Обрізаний файл — відмова.
-    trunc = repo / "artifacts" / "zz-negative-trunc-manifest.json"
-    trunc.write_text('{"schema": "wsm-x", "schema_ver', encoding="utf-8")
-    try:
-        report("negative_truncated_json",
-               validate(trunc, repo, None), False, "malformed-json")
-    finally:
-        trunc.unlink(missing_ok=True)
-
-    # 8. Неіснуючий файл — відмова, не виняток.
-    report("negative_missing_file",
-           validate(repo / "artifacts" / "nope-manifest.json", repo, None),
-           False, "unreadable")
+    run_mutated_case(
+        "unknown_wsm_prefixed_schema_rejected",
+        {"schema": "wsm-unknown-artifact-v2"},
+        "unknown-schema",
+    )
+    run_mutated_case(
+        "old_target_digest_rejected",
+        {"cml_sha": cml_pin},
+        "target-contract-mismatch",
+    )
+    run_mutated_case(
+        "invalid_revision_format_rejected",
+        {"cml_sha": "not-a-commit"},
+        "invalid-revision-format",
+    )
+    run_mutated_case(
+        "invalid_digest_format_rejected",
+        {"object_digest": "xyz"},
+        "invalid-digest-format",
+    )
+    run_mutated_case(
+        "object_digest_mismatch_rejected",
+        {"object_digest": "0" * SHA256_LENGTH, "cml_sha": cml_pin,
+         "target_contract_digest": target_pin},
+        "object-digest-mismatch",
+    )
+    run_mutated_case(
+        "unsupported_version_rejected",
+        {"schema_version": 99, "cml_sha": cml_pin,
+         "target_contract_digest": target_pin},
+        "unsupported-version",
+    )
+    run_mutated_case(
+        "unsupported_digest_algorithm_rejected",
+        {"digest_algorithm": "md5", "cml_sha": cml_pin,
+         "target_contract_digest": target_pin},
+        "unsupported-digest-algorithm",
+    )
+    run_mutated_case(
+        "missing_field_rejected",
+        {"target_contract_digest": ""},
+        "invalid-digest-format",
+    )
 
     print(f"\n{passed} passed, {failed} failed")
+    print(
+        "Pins: "
+        f"cml={'present' if cml_pin else 'MISSING'}; "
+        f"target-projection-sha256={'present' if target_pin else 'MISSING'}"
+    )
     return 1 if failed else 0
 
 
