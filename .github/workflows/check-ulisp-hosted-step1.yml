@@ -1,0 +1,134 @@
+name: ULisp hosted Step 1 evidence
+
+on:
+  push:
+    paths:
+      - ".github/workflows/check-ulisp-hosted-step1.yml"
+      - "src/ulisp_core.pas"
+      - "src/uheap.pas"
+      - "tests/fpc/test_ulisp_core.pas"
+      - "docs/reference/ulisp_core_ref.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted-step1:
+    name: Hosted ULisp core Step 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify hosted ULisp core and create evidence digest
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p evidence
+          LOG="$RUNNER_TEMP/ulisp-hosted-step1.log"
+          exec > >(tee -a "$LOG") 2>&1
+
+          write_failure() {
+            local rc="$1"
+            trap - ERR
+            python3 - "$rc" <<'PY'
+          import hashlib, json, subprocess, sys
+          from pathlib import Path
+          paths = [
+              "src/ulisp_core.pas",
+              "src/uheap.pas",
+              "tests/fpc/test_ulisp_core.pas",
+              "docs/reference/ulisp_core_ref.py",
+          ]
+          def sha(path):
+              p = Path(path)
+              return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+          try:
+              commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          except Exception:
+              commit = "unknown"
+          data = {
+              "schema": "wsm-os-lisp/ulisp-hosted-step1/1",
+              "status": "FAIL",
+              "exit_code": int(sys.argv[1]),
+              "commit": commit,
+              "inputs": {p: sha(p) for p in paths},
+          }
+          Path("evidence/ulisp-hosted-step1.json").write_text(
+              json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+            sha256sum evidence/ulisp-hosted-step1.json > evidence/ulisp-hosted-step1.digest || true
+            echo "RESULT: FAIL exit_code_${rc}"
+            exit "$rc"
+          }
+          trap 'write_failure "$?"' ERR
+
+          FPC_ROOT="$RUNNER_TEMP/fpc"
+          mkdir -p "$FPC_ROOT"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-linux/fpc-3.3.1.x86_64-linux.tar.gz" \
+            --output "$RUNNER_TEMP/fpc.tar.gz"
+          tar -xzf "$RUNNER_TEMP/fpc.tar.gz" -C "$FPC_ROOT"
+          test -x "$FPC_ROOT/bin/fpc"
+          "$FPC_ROOT/bin/fpcmkcfg" \
+            -d "basepath=$FPC_ROOT/lib/fpc/\$fpcversion" \
+            -d "sharepath=$FPC_ROOT/share/fpc/\$fpcversion" \
+            -o "$HOME/.fpc.cfg"
+          PPCX64="$(find "$FPC_ROOT/lib" -type f -name ppcx64 -perm /111 -print -quit)"
+          test -n "$PPCX64"
+          export PATH="$FPC_ROOT/bin:$(dirname "$PPCX64"):$PATH"
+
+          echo "FPC_VERSION=$("$FPC_ROOT/bin/fpc" -iV)"
+          echo "=== Independent ULisp core Python reference ==="
+          python3 docs/reference/ulisp_core_ref.py
+
+          OUT="$RUNNER_TEMP/ulisp-hosted-step1"
+          mkdir -p "$OUT"
+          echo "=== Compile hosted ULisp core Pascal tests ==="
+          fpc -B -Mobjfpc -Sh -vw -FE"$OUT" -FU"$OUT" -Fusrc \
+            tests/fpc/test_ulisp_core.pas
+          echo "=== Execute hosted ULisp core Pascal tests ==="
+          "$OUT/test_ulisp_core"
+
+          trap - ERR
+          python3 - "$FPC_ROOT/bin/fpc" "$LOG" <<'PY'
+          import hashlib, json, subprocess, sys
+          from pathlib import Path
+          paths = [
+              "src/ulisp_core.pas",
+              "src/uheap.pas",
+              "tests/fpc/test_ulisp_core.pas",
+              "docs/reference/ulisp_core_ref.py",
+          ]
+          def sha(path):
+              return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+          data = {
+              "schema": "wsm-os-lisp/ulisp-hosted-step1/1",
+              "status": "PASS",
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "fpc_version": subprocess.check_output([sys.argv[1], "-iV"], text=True).strip(),
+              "inputs": {p: sha(p) for p in paths},
+              "log_sha256": hashlib.sha256(Path(sys.argv[2]).read_bytes()).hexdigest(),
+              "scope": "hosted ULisp core Step 1 only; not SENS artifact, UEFI, GUI integration or physical parity",
+          }
+          Path("evidence/ulisp-hosted-step1.json").write_text(
+              json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          sha256sum evidence/ulisp-hosted-step1.json > evidence/ulisp-hosted-step1.digest
+          echo "EVIDENCE_SHA256=$(cut -d ' ' -f1 evidence/ulisp-hosted-step1.digest)"
+          echo "RESULT: PASS"
+
+      - name: Upload ULisp hosted Step 1 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ulisp-hosted-step1-evidence
+          path: |
+            evidence/ulisp-hosted-step1.json
+            evidence/ulisp-hosted-step1.digest
+          if-no-files-found: warn
