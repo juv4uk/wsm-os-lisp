@@ -248,6 +248,28 @@ def main(verify_required=None):
         self.assertEqual(defined, ["verify_required"])
         self.assertEqual(missing, ["verify_required"])
 
+    def test_selftest_coverage_rejects_vararg_parameter_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main(*verify_required):
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_kwarg_parameter_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main(**verify_required):
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
     def test_selftest_coverage_rejects_named_expression_shadow(self):
         source = """def verify_required():
     return True
