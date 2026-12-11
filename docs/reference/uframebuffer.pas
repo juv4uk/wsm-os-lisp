@@ -2,9 +2,6 @@ unit uframebuffer;
 
 {$mode objfpc}{$H+}
 
-uses
-  uregion;
-
 {
   КОМПІЛЯЦІЯ: NOT_VERIFIED
   ------------------------------------------------------------------------
@@ -33,6 +30,9 @@ uses
 }
 
 interface
+
+uses
+  uregion;
 
 const
   { Верхні межі структур регіону: статичні масиви, без generics
