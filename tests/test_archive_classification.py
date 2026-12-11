@@ -113,6 +113,73 @@ class ArchiveClassificationTests(unittest.TestCase):
                 legacy,
             )
 
+    def test_workflow_run_commands_ignore_paths_comments_and_echo(self):
+        workflow = """on:
+  push:
+    paths:
+      - "tests/path-only.py"
+jobs:
+  verify:
+    steps:
+      - name: Test discovery
+        run: python3 -m unittest discover -s tests -p 'test-discovered.py'
+      - name: Direct run
+        run: |
+          python3 tests/test-direct.py
+          # python3 tests/commented.py
+          echo "python3 tests/echo.py"
+"""
+        commands = archive_scan.workflow_run_commands(workflow)
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "tests/test-discovered.py", commands
+            )
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "tests/test-direct.py", commands
+            )
+        )
+        for path in [
+            "tests/path-only.py",
+            "tests/commented.py",
+            "tests/echo.py",
+        ]:
+            self.assertFalse(
+                archive_scan.command_executes_path(path, commands),
+                path,
+            )
+
+    def test_run_blocks_from_multiple_workflows_are_combined(self):
+        first = """jobs:
+  first:
+    steps:
+      - run: python3 tests/first.py
+"""
+        second = """on:
+  push:
+    paths:
+      - "tests/second.py"
+jobs:
+  second:
+    steps:
+      - run: bash tests/second.sh
+"""
+        commands = (
+            archive_scan.workflow_run_commands(first)
+            + "\\n"
+            + archive_scan.workflow_run_commands(second)
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path("tests/first.py", commands)
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path("tests/second.sh", commands)
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path("tests/second.py", commands)
+        )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
