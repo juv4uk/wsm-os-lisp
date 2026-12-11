@@ -1,9 +1,10 @@
 # Перевикористання коду з wsm-lazarus
 
 **Джерело:** `external/wsm-lazarus`  
-**Точний upstream commit:** `f5f795ce095f301e987d74aed57948d1bc4e137c`  
+**Точний upstream commit:** `39c2943b4ccde48aa0ff8af493871a63d33fe732` (main, 2026-12-02)  
 **Ліцензія:** власний license notice «ВОЛЬНІСТЬ» (це не MIT).  
-**Правило:** зберігати notice, авторство, upstream SHA та локальні тести при кожному переносі. Файли, перелічені нижче, звірено з gitlink pin цього репозиторію.
+**Вкладені gitlink-и:** `external/sens` = `2c498b35af53c085450eac6f51b87facf7f9aa47`; `external/mccarthy-eval` = `1ae9745b66a1439c1929b0d9038c680567118a58`.  
+**Правило:** зберігати notice, авторство, upstream SHA та локальні тести при кожному переносі. Файли, перелічені нижче, звірено з новим gitlink pin цього репозиторію.
 
 ## Вже готові desktop/LCL компоненти
 
@@ -18,7 +19,7 @@
 | `gui/README.uk.md` | Інструкція до наявного desktop binary inspector, межі фізичного перегляду та запуск Lazarus/GTK2. | Документувати desktop profile та відділяти його від UEFI target. |
 | `scripts/test-lcl-formas.sh` | Hosted GUI regression: `lazbuild`, GTK2, запуск під `xvfb-run`, перевірка самоперевірки форми. | Взяти як основу окремого LCL regression gate для інтегрованої Lisp Machine оболонки. |
 
-Підтверджені blob SHA у pin `f5f795ce095f301e987d74aed57948d1bc4e137c`:
+Підтверджені blob SHA у pin `39c2943b4ccde48aa0ff8af493871a63d33fe732`. Ці самі SHA повторно звірені проти попереднього pin `f5f795ce095f301e987d74aed57948d1bc4e137c`: усі перелічені LCL-компоненти та їхній regression runner залишилися byte-identical.
 
 | Файл | SHA |
 |---|---|
@@ -28,6 +29,7 @@
 | `gui/wsm.gctimeline.pas` | `182e9f608968748a4886333720b86396bcdfb318` |
 | `gui/README.uk.md` | `24febccb0d9f2d9fff374881024856ccea2cc50e` |
 | `scripts/test-lcl-formas.sh` | `da34d29dffdec7de240ccf04b5c2c95b1a6b867e` |
+| `scripts/test-native-render.pas` | `cfd0c364b57dfe4c78622ca941dd4d0b4200f4f7` |
 | `src/wsm.image.pas` | `b2932024112f6c7381f4cede3214aea228f1ae0d` |
 
 ### Ще два корисні механізми
@@ -35,7 +37,9 @@
 - `src/wsm.image.pas` — приватний versioned snapshot binding frame через opaque handles. Його документація відмежовує його від канонічного `.sens`, образу системи, closure/GC serializer і мовної семантики. Не використовувати цей wire format як формат Lisp Machine image без окремого контракту.
 - `scripts/test-native-render.pas` — тест native rendering. Це кандидат на методологію pixel-render parity, але його наявність не доводить, що Lazarus painter уже під'єднаний до GOP поверхні `wsm-os-lisp`.
 
-Pin звірено за точними blob SHA; оновлювати submodule лише для повторного використання цих компонентів не потрібно.
+Оновлення gitlink зроблено, щоб `wsm-os-lisp` відстежував актуальний перевірений upstream tree та його вкладені provenance dependencies. При цьому саме перелічені LCL-компоненти не змінилися між двома pins — їхні blob SHA тотожні. У новішому tree додано вкладений `external/mccarthy-eval`; це не означає, що його runtime або семантику підключено до Lisp Machine.
+
+Історичний G3.2 physical witness у `evidence/lazarus-nativeeval-g3-2/` навмисно має окремий provenance pin `f5f795ce095f301e987d74aed57948d1bc4e137c`. `scripts/check-rust-lisp-fresh-fpc.sh` зберігає саме цей SHA, щоб відтворювати старий oracle; не підміняти його поточним source pin і не переписувати історичний witness під новий HEAD.
 
 ## Як стикувати desktop і bare-metal без змішування шарів
 
