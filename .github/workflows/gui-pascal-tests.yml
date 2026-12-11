@@ -55,7 +55,7 @@ jobs:
           # the fpc -iV invocation in this same step.
           export PATH="$FPC_ROOT/bin:$PATH"
           echo "$FPC_ROOT/bin" >> "$GITHUB_PATH"
-          fpc -iV
+          "$FPC_ROOT/bin/fpc" -iV
 
       - name: Run independent Python reference oracles
         shell: bash
