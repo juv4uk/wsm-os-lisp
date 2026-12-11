@@ -213,6 +213,52 @@ def main():
         )
         self.assertEqual(missing, [])
 
+    def test_selftest_coverage_rejects_local_assignment_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    verify_required = lambda: None
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_import_alias_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    from fake_module import noop as verify_required
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_main_parameter_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main(verify_required=None):
+    verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_named_expression_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    (verify_required := lambda: None)()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
     def test_dotted_pascal_unit_name_matches_documented_identifier(self):
         source = "unit wsm.bootinfo;\ninterface\n"
         names = archive_scan.source_documentation_names("src/wsm.bootinfo.pas", source)
