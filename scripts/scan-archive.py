@@ -364,19 +364,393 @@ def _unwrap_simple_execution_wrappers(tokens):
                 if index + 1 >= len(args):
                     return None
                 split_operand = args[index + 1]
-                trailing_args = args[index + 2:]
             elif index < len(args) and args[index].startswith("--split-string="):
                 split_operand = args[index].split("=", 1)[1]
-                trailing_args = args[index + 1:]
             else:
                 if index >= len(args) or args[index].startswith("-"):
                     return None
                 remaining = args[index:]
                 continue
 
-            # Do not evaluate shell syntax, variable expansion, substitutions,
-            # or command expressions. shlex only tokenizes a constrained
-            # quoted command string; malformed quotes fail closed.
+            # This is a command-witness parser, not a shell. Reject shell
+            # expansion/operators; arguments outside the split operand are data,
+            # not evidence that the named file itself was launched.
+            if re.search(r"[#!/usr/bin/env python3
+"""Read-only inventory of archive debt. Heuristic findings stay :unverified."""
+from __future__ import annotations
+import ast
+import json
+import re
+import fnmatch
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEXT = {".md", ".lisp", ".py", ".sh", ".s", ".pas", ".pp", ".rs", ".c", ".h", ".toml", ".yml", ".yaml", ".json", ".scm", ".txt"}
+SOURCE = {".s", ".pas", ".pp", ".lisp", ".rs", ".c", ".h"}
+MARKER = re.compile(r"^\s*(?:\*+\s*)?(TODO|FIXME|HACK|XXX)\b", re.I)
+DOC_LABEL = re.compile(
+    r"^\s*(?:#{1,6}\s*)?(?:(?:[-*+]\s+)|(?:>\s*))?"
+    r"(?:\[[ xX]\]\s*)?(?:\*\*)?(TODO|FIXME|HACK|XXX)\b(?:\*\*)?\s*:",
+    re.I,
+)
+
+LINE_COMMENTS = {
+    ".py": ("#",),
+    ".sh": ("#",),
+    ".toml": ("#",),
+    ".yml": ("#",),
+    ".yaml": ("#",),
+    ".s": ("#", "//"),
+    ".rs": ("//",),
+    ".c": ("//",),
+    ".h": ("//",),
+    ".pas": ("//",),
+    ".pp": ("//",),
+    ".lisp": (";",),
+    ".scm": (";",),
+}
+BLOCK_COMMENTS = {
+    ".s": (("/*", "*/"),),
+    ".rs": (("/*", "*/"),),
+    ".c": (("/*", "*/"),),
+    ".h": (("/*", "*/"),),
+    ".pas": (("{", "}"), ("(*", "*)")),
+    ".pp": (("{", "}"), ("(*", "*)")),
+    ".lisp": (("#|", "|#"),),
+    ".scm": (("#|", "|#"),),
+    ".md": (("<!--", "-->"),),
+    ".txt": (("<!--", "-->"),),
+}
+
+
+class ScanError(RuntimeError):
+    pass
+
+
+def git(*args):
+    p = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+    if p.returncode:
+        raise ScanError(f"git {' '.join(args)} exited {p.returncode}: {p.stderr.strip()[:400]}")
+    return p.stdout
+
+
+def read(rel):
+    data = (ROOT / rel).read_bytes()
+    return "" if b"\0" in data else data.decode("utf-8", errors="replace")
+
+
+
+def source_documentation_names(rel, source_text):
+    """Return file and declared Pascal unit identifiers for documentation lookup."""
+    path = Path(rel)
+    names = {path.name.casefold(), path.stem.casefold()}
+    if path.suffix.lower() in {".pas", ".pp"}:
+        unit = re.search(
+            r"(?im)^\s*unit\s+([a-z_][a-z0-9_.]*)\s*;",
+            source_text[:2048],
+        )
+        if unit:
+            names.add(unit.group(1).casefold())
+    return {name for name in names if name}
+
+
+def is_documented_source(rel, source_text, docs):
+    """Match a source only when its exact file/unit identifier occurs in docs."""
+    names = source_documentation_names(rel, source_text)
+    for doc in docs:
+        folded = doc.casefold()
+        for name in names:
+            pattern = r"(?<![\w.])" + re.escape(name) + r"(?![\w.])"
+            if re.search(pattern, folded):
+                return True
+    return False
+
+
+def has_legacy_inventory_row(rel, legacy_doc):
+    """Require an exact first-cell reference and a non-empty legacy reason."""
+    rel = Path(rel).as_posix()
+    basename = Path(rel).name
+    for line in legacy_doc.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        first_cell_refs = set(re.findall(r"\x60([^\x60]+)\x60", cells[0]))
+        reason = cells[1].strip()
+        if (
+            (rel in first_cell_refs or basename in first_cell_refs)
+            and reason
+            and reason not in {"-", "—", "N/A", "n/a"}
+        ):
+            return True
+    return False
+
+
+def workflow_run_commands(workflow_text):
+    """Extract command bodies from Actions run: keys, excluding trigger metadata."""
+    lines = workflow_text.splitlines()
+    commands = []
+    index = 0
+    block_indicators = {"|", "|-", "|+", ">", ">-", ">+"}
+    while index < len(lines):
+        match = re.match(r"^(\s*)run:\s*(.*)$", lines[index])
+        if not match:
+            index += 1
+            continue
+        base_indent = len(match.group(1))
+        body = match.group(2).strip()
+        if body and body not in block_indicators:
+            commands.append(body)
+            index += 1
+            continue
+        index += 1
+        while index < len(lines):
+            line = lines[index]
+            indent = len(line) - len(line.lstrip())
+            if line.strip() and indent <= base_indent:
+                break
+            commands.append(line)
+            index += 1
+    return "\n".join(commands)
+
+
+def _unittest_discovery_matches(path, tokens):
+    """Match direct files in unittest discover's start directory and filename pattern."""
+    try:
+        module_index = tokens.index("-m")
+    except ValueError:
+        return False
+    if (
+        module_index + 2 >= len(tokens)
+        or tokens[module_index + 1] != "unittest"
+        or tokens[module_index + 2] != "discover"
+    ):
+        return False
+
+    start_directory = None
+    pattern = None
+    top_level_directory = None
+    positional = []
+    seen_options = set()
+    value_options = {
+        "-s": "start",
+        "--start-directory": "start",
+        "-p": "pattern",
+        "--pattern": "pattern",
+        "-t": "top",
+        "--top-level-directory": "top",
+        "-k": "keyword",
+        "--keyword": "keyword",
+        "--durations": "durations",
+    }
+    flag_options = {
+        "-v", "--verbose", "-q", "--quiet", "-f", "--failfast",
+        "-c", "--catch", "-b", "--buffer", "-l", "--locals",
+    }
+
+    index = module_index + 3
+    while index < len(tokens):
+        token = tokens[index]
+
+        if token in flag_options:
+            index += 1
+            continue
+
+        if token in value_options:
+            kind = value_options[token]
+            if kind in seen_options or index + 1 >= len(tokens):
+                return False
+            value = tokens[index + 1]
+            if not value or value.startswith("-"):
+                return False
+            seen_options.add(kind)
+            if kind == "start":
+                start_directory = value
+            elif kind == "pattern":
+                pattern = value
+            elif kind == "top":
+                top_level_directory = value
+            index += 2
+            continue
+
+        if token.startswith("--start-directory="):
+            kind, value = "start", token.split("=", 1)[1]
+        elif token.startswith("--pattern="):
+            kind, value = "pattern", token.split("=", 1)[1]
+        elif token.startswith("--top-level-directory="):
+            kind, value = "top", token.split("=", 1)[1]
+        elif token.startswith("-"):
+            # Unknown discovery options are not parsed as positional paths.
+            return False
+        else:
+            positional.append(token)
+            if len(positional) > 3:
+                return False
+        if token.startswith("--start-directory=") or token.startswith("--pattern=") or token.startswith("--top-level-directory="):
+            if kind in seen_options or not value:
+                return False
+            seen_options.add(kind)
+            if kind == "start":
+                start_directory = value
+            elif kind == "pattern":
+                pattern = value
+            else:
+                top_level_directory = value
+        index += 1
+
+    # Python's unittest CLI permits the same -s/-p/-t values positionally,
+    # in that order. Mixing positional and option forms is ambiguous here.
+    if positional:
+        if seen_options or len(positional) > 3:
+            return False
+        start_directory = positional[0]
+        if len(positional) > 1:
+            pattern = positional[1]
+        if len(positional) > 2:
+            top_level_directory = positional[2]
+
+    start_directory = start_directory or "."
+    pattern = pattern or "test*.py"
+    if not start_directory or not pattern:
+        return False
+    if top_level_directory is not None and not top_level_directory:
+        return False
+
+    try:
+        relative = Path(path).relative_to(Path(start_directory))
+    except ValueError:
+        return False
+
+    # Discovery selects filename patterns beneath its start directory. Keep
+    # nested files unverified until package recursion/__init__.py is witnessed.
+    return len(relative.parts) == 1 and fnmatch.fnmatchcase(relative.name, pattern)
+
+
+def _execution_command_start(tokens, control_words):
+    """Resolve only a small, explicit set of shell prefixes; unknown options fail closed."""
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token in control_words or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", token):
+            index += 1
+            continue
+
+        if token in {"command", "exec"}:
+            if token == "command" and index + 1 < len(tokens) and tokens[index + 1] in {"-v", "-V"}:
+                return None
+            index += 1
+            continue
+
+        if token == "env":
+            index += 1
+            while index < len(tokens):
+                option = tokens[index]
+                if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", option):
+                    index += 1
+                elif option in {"-i", "--ignore-environment", "-0", "--null"}:
+                    index += 1
+                elif option in {"-S", "--split-string"}:
+                    if index + 1 >= len(tokens):
+                        return None
+                    try:
+                        split_tokens = shlex.split(tokens[index + 1], posix=True)
+                    except ValueError:
+                        return None
+                    if not split_tokens:
+                        return None
+                    tokens[index + 1:index + 2] = split_tokens
+                    index += 1
+                elif option in {"-u", "--unset", "-C", "--chdir"}:
+                    if index + 1 >= len(tokens):
+                        return None
+                    index += 2
+                elif option.startswith(("--unset=", "--chdir=")):
+                    index += 1
+                elif option.startswith("--split-string="):
+                    try:
+                        split_tokens = shlex.split(option.split("=", 1)[1], posix=True)
+                    except ValueError:
+                        return None
+                    if not split_tokens:
+                        return None
+                    tokens[index:index + 1] = split_tokens
+                elif option.startswith("-"):
+                    return None
+                else:
+                    break
+            continue
+
+        if token == "timeout":
+            index += 1
+            # Support common simple timeout forms; unknown option shapes remain unverified.
+            while index < len(tokens):
+                option = tokens[index]
+                if option == "--":
+                    index += 1
+                    break
+                if option in {"-k", "--kill-after", "-s", "--signal"}:
+                    if index + 1 >= len(tokens):
+                        return None
+                    index += 2
+                elif option in {"--foreground", "--preserve-status", "--verbose", "-v"}:
+                    index += 1
+                elif option.startswith("-"):
+                    return None
+                else:
+                    index += 1  # duration argument
+                    break
+            continue
+
+        if token == "sudo":
+            index += 1
+            # Deliberately accept only no-option sudo; authorization/user options are unverified.
+            if index < len(tokens) and tokens[index].startswith("-"):
+                return None
+            continue
+
+        break
+
+    return index if index < len(tokens) else None
+
+
+def _unwrap_simple_execution_wrappers(tokens):
+    """Unwrap only simple, explicit command wrappers; ambiguous options fail closed."""
+    remaining = list(tokens)
+    assignment = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$")
+    duration = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")
+
+    # Bound nesting so malformed or adversarial command chains stay unverified.
+    for _ in range(6):
+        if not remaining:
+            return None
+
+        wrapper = Path(remaining[0]).name.casefold()
+        args = remaining[1:]
+
+        if wrapper == "env":
+            index = 0
+            while index < len(args) and assignment.fullmatch(args[index]):
+                index += 1
+
+            if index < len(args) and args[index] in {"-S", "--split-string"}:
+                if index + 1 >= len(args):
+                    return None
+                split_operand = args[index + 1]
+            elif index < len(args) and args[index].startswith("--split-string="):
+                split_operand = args[index].split("=", 1)[1]
+            else:
+                if index >= len(args) or args[index].startswith("-"):
+                    return None
+                remaining = args[index:]
+                continue
+
+;&|<>()]", split_operand):
+                return None
             try:
                 split_tokens = shlex.split(split_operand, posix=True)
             except ValueError:
@@ -390,7 +764,7 @@ def _unwrap_simple_execution_wrappers(tokens):
             if split_index >= len(split_tokens):
                 return None
 
-            remaining = split_tokens[split_index:] + trailing_args
+            remaining = split_tokens[split_index:]
             continue
 
         if wrapper == "timeout":
@@ -852,36 +1226,46 @@ def verify_marker_parser():
 
 
 def verify_env_split_string_execution():
-    """Exercise supported env split strings and fail-closed negative cases."""
+    """Exercise literal env split strings and fail closed on shell/data ambiguity."""
     commands = """env -S 'CI=1 python3 tests/test-env-short.py'
 env --split-string='python3 tests/test-env-long.py'
 env -S 'bash scripts/test-env-shell.sh'
+env -S 'CI=1 python3 "tests/test-env-space path.py"'
 env -S 'test -f tests/probe-env-test.py'
 env --split-string='command -v tests/probe-env-command.py'
 env -S 'python3 -c code tests/probe-env-inline.py'
 env -S 'python3 "tests/test-malformed.py'
 env -S 'ONLY_ASSIGNMENT=1'
+env -S 'python3 $SCRIPT' tests/probe-env-trailing-variable.py
+env -S 'python3 $(printf script.py)' tests/probe-env-trailing-substitution.py
+env -S 'python3 \`printf script.py\`' tests/probe-env-trailing-backtick.py
+env -S 'python3 tests/probe-env-operator.py; echo ignored'
 """
     paths = [
         "tests/test-env-short.py",
         "tests/test-env-long.py",
         "scripts/test-env-shell.sh",
+        "tests/test-env-space path.py",
         "tests/probe-env-test.py",
         "tests/probe-env-command.py",
         "tests/probe-env-inline.py",
         "tests/test-malformed.py",
         "tests/probe-commandless.py",
+        "tests/probe-env-trailing-variable.py",
+        "tests/probe-env-trailing-substitution.py",
+        "tests/probe-env-trailing-backtick.py",
+        "tests/probe-env-operator.py",
     ]
     wired, legacy, candidates = classify_test_wiring(paths, commands, "")
     wired_paths = [item["path"] for item in wired]
     candidate_paths = [item["path"] for item in candidates]
-    if wired_paths != paths[:3]:
+    if wired_paths != paths[:4]:
         raise ScanError(f"env split-string positive fixture mismatch: {wired_paths!r}")
     if legacy:
         raise ScanError(f"unexpected legacy env split-string findings: {legacy!r}")
-    if candidate_paths != paths[3:]:
+    if candidate_paths != paths[4:]:
         raise ScanError(f"env split-string fail-closed fixture mismatch: {candidate_paths!r}")
-    print("ARCHIVE-SCANNER-ENV-SPLIT-TESTS-PASS: 8/8")
+    print("ARCHIVE-SCANNER-ENV-SPLIT-TESTS-PASS: 13/13")
 
 
 def uncovered_verify_functions(source: str) -> list[str]:
