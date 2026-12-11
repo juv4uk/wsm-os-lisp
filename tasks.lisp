@@ -229,8 +229,8 @@ gin . wsm-os-lisp)
       (evidence-plan . "Update visit_For and visit_AsyncFor to visit target bindings before any body traversal; add a guaranteed-nonempty loop target shadow test, an empty-loop control and an unrelated-target direct-call positive test; run archive-scanner.yml.")
       (fail-safely . (("loop target binds a verify_* name" . "mark that verifier shadowed and fail the coverage gate") ("loop target is unrelated and a guaranteed nonempty body calls verify_*" . "count the direct call") ("loop execution cannot be proven" . "do not count body calls as a witness")))
       (origin . wsm-os-lisp)
-      (runner-workplan . (:agent A8 :step 16 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-      (status . :queued)
+      (runner-workplan . (:agent A8 :step 16 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+      (status . :in-progress)
       (description . "Prevent loop target variables from shadowing top-level verifier bindings before scanner main calls them.")))
 
 ("A8-ARCHIVE-SCANNER" .
