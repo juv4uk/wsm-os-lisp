@@ -256,6 +256,25 @@ jobs:
             )
         )
 
+    def test_unittest_discovery_duplicate_selector_aliases_fail_closed(self):
+        commands = "\\n".join(
+            [
+                "python3 -m unittest discover -s tests --start-directory=tests/unit",
+                "python3 -m unittest discover -p 'test_*.py' --pattern='check_*.py'",
+                "python3 -m unittest discover -t . --top-level-directory=tests",
+            ]
+        )
+        for path in (
+            "tests/unit/test_contract.py",
+            "tests/check_contract.py",
+            "tests/test_contract.py",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    "duplicate option aliases must remain unverified",
+                )
+
     def test_unittest_discovery_missing_selector_values_fail_closed(self):
         commands = "\\n".join(
             [
