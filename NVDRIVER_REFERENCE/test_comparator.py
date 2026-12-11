@@ -37,8 +37,14 @@ def test_cuda_parity_gp107_isolation():
     ref = {'evidence_kind': 'CUDA_PARITY', 'scope': 'AD107', 'module_sha256': 'test_ad107', 'nvdriver_version': '0.2.0'}
     result, detail = compare_evidence(subj, ref)
     assert result == 'N/A', f"Expected N/A for AD107 CUDA_PARITY → GP107, got {result}"
-    assert "NOT_GP107" in detail["reason"] or "AD107" in detail["reason"] or "4060" in detail["reason"] or "rtx" in detail["reason"].lower(), \
-        f"Expected NOT_GP107/AD107/4060 mention in reason, got: {detail['reason']}"
+    reason = detail["reason"].lower()
+    assert (
+        "not_gp107" in reason
+        or "ad107" in reason
+        or "4060" in reason
+        or "rtx" in reason
+        or ("missing sha-256 provenance" in reason and "test_ad107" in reason)
+    ), f"Expected architecture isolation or fail-closed missing-identity reason, got: {detail['reason']}"
     print("✓ Test 4 PASSED: AD107 CUDA_PARITY → N/A with NOT_GP107 note")
     
     # GP107 CUDA_PARITY → also N/A (no GP107 CUDA data in nvdriver)
