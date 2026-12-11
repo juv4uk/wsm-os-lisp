@@ -281,6 +281,58 @@ def main():
         self.assertEqual(defined, ["verify_required"])
         self.assertEqual(missing, ["verify_required"])
 
+    def test_selftest_coverage_rejects_match_as_capture_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main(subject):
+    match subject:
+        case verify_required:
+            verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_match_star_capture_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main(subject):
+    match subject:
+        case [*verify_required]:
+            verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_rejects_match_mapping_rest_shadow(self):
+        source = """def verify_required():
+    return True
+
+def main(subject):
+    match subject:
+        case {"payload": value, **verify_required}:
+            verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_counts_direct_call_with_unrelated_match_capture(self):
+        source = """def verify_required():
+    return True
+
+def main(subject):
+    match subject:
+        case {"payload": captured}:
+            verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, [])
+
     def test_dotted_pascal_unit_name_matches_documented_identifier(self):
         source = "unit wsm.bootinfo;\ninterface\n"
         names = archive_scan.source_documentation_names("src/wsm.bootinfo.pas", source)
