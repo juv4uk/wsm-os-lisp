@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
+# A14 — validate NVDRIVER comparator's negative architectural-separation cases.
 set -euo pipefail
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT_DIR"
-python3 scripts/lisp-machine-audit-agent.py A14
+cd "$(dirname "$0")/.."
+python3 NVDRIVER_REFERENCE/test_comparator.py
