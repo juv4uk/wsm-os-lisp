@@ -22,6 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test A15 witness schema and historical-evidence exclusion
+        run: python3 -m unittest tests.test_a15_graduation_gate
+
       - name: Verify both QEMU witnesses and exact shared source pins
         shell: bash
         run: |
