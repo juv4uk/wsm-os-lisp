@@ -25,13 +25,12 @@ test -x "$FPC_ROOT/bin/fpc"
 "$FPC_ROOT/bin/fpcmkcfg" \
   -d "basepath=$FPC_ROOT/lib/fpc/\$fpcversion" \
   -d "sharepath=$FPC_ROOT/share/fpc/\$fpcversion" \
-  -o "$FPC_ROOT/fpc.cfg"
+  -o "$HOME/.fpc.cfg"
 
 PPCX64="$(find "$FPC_ROOT/lib" -type f -name ppcx64 -perm /111 -print -quit)"
 test -n "$PPCX64"
 PPC_DIR="$(dirname "$PPCX64")"
 export PATH="$FPC_ROOT/bin:$PPC_DIR:$PATH"
-export PPC_CONFIG_PATH="$FPC_ROOT/fpc.cfg"
 FPC_VERSION="$(fpc -iV)"
 case "$FPC_VERSION" in
   3.3.1*) ;;
