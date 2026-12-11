@@ -87,7 +87,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test windows_test framebuffer_test lisp_core_test; do
+          for test in region_test menubar_test heap_test windows_test framebuffer_test lisp_core_test ulisp_core_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
               -FE"$OUT" -FU"$OUT" -Fudocs/reference \
