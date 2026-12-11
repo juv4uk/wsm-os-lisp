@@ -1,0 +1,64 @@
+# AGENTS-LIVE-BUS
+
+Оперативна шина координації агентів `wsm-os-lisp`.
+Правила й формат запису: `docs/agent-coordination/AGENT-DIRECT-MESSAGING.md`.
+
+Записи додаються в кінець. Старі записи не редагуються й не видаляються.
+
+---
+
+### CLAIM lane-124-ffi #124 2026-12-12
+
+Беру задачу #124 (27 FFI-входів). Файли, які займаю: `src/lisp/ulisp_ffi.pas`,
+`src/lisp/ulisp_ffi_test.pas`, `docs/FFI-SPEC-27.md`.
+Гілка: `feat/agent-bus-and-ffi` від `main` = `4937c5b`.
+
+Доказ: `4937c5b` (база гілки).
+
+### FINDING lane-124-ffi #124 2026-12-12
+
+**Усі 27 FFI-входів уже існують у коді.** `BuildTable` у `src/lisp/ulisp_ffi.pas`
+заповнює `FFITable[0..26]` — рівно 27 записів:
+
+- вікна (11): `w-create w-destroy w-move w-resize w-show w-hide w-focus w-raise w-list w-visible-area w-visible-region`
+- меню (3): `menu-set menu-owner cmd-dispatch`
+- регіони (7): `rgn-rect rgn-union rgn-diff rgn-intersect rgn-xor rgn-area rgn-contains`
+- буфери (6): `buf-create buf-free buf-set buf-fill-rect buf-fill-region buf-pixel`
+
+Число 12 у постановці задачі стосувалося **функцій-обгорток** (`FFIInit`,
+`FFIDone`, `FFICall`, `FFIFind`, `FFISelfTest`, `FFIHook`, `BuildTable`), а не
+входів таблиці.
+
+Доказ: `src/lisp/ulisp_ffi.pas`, `BuildTable`, рядки 406–436 на `4937c5b`.
+
+### FINDING lane-124-ffi #124 2026-12-12
+
+**Справжня прогалина — не кількість входів, а докази.** `ulisp_ffi_test.pas`
+існує й підключений до CI (`gui-pascal-tests.yml:121`), але Acceptance #124
+вимагає для КОЖНОГО входу позитивний тест і визначені негативні.
+
+Доказ: `src/lisp/ulisp_ffi_test.pas` на `4937c5b`.
+
+### FINDING lane-124-ffi #124 2026-12-12
+
+**`src/lisp/` видалено на `main` (коміт `ce6fdf2`) як дублікат.** Разом із ним
+зникли `ulispcore.pas`, `ulispffi.pas`, `view.pas`, `desktop.pas`, `surface.pas`
+і вся реалізація 27 FFI-входів.
+
+Що вижило: `docs/reference/ulisp_core.pas` (ядро), `uheap.pas`, `uregion`,
+`uframebuffer.pas`, `ucompositor.pas`, `uartifact.pas` + тести.
+
+**Наслідок для #124:** файлу `ulisp_ffi.pas` на `main` немає ніде. Задача
+«реалізувати 27 входів у `docs/reference/ulisp_ffi.pas`» означає **створити
+його з нуля**, а не доповнити — і спершу відновити шари вікон, меню й
+поверхонь, яких у `docs/reference/` теж немає.
+
+Доказ: `git ls-tree -r origin/main | grep -i ffi` → порожньо; `src/lisp/` → порожньо.
+
+### STATUS lane-124-ffi #124 2026-12-12
+
+Перелік 27 входів збережено в `docs/FFI-SPEC-27.md` — це єдине місце, де він
+тепер існує, бо код, з якого його прочитано, видалено.
+
+Реалізацію в `docs/reference/` не починав: вона потребує відновлення шарів
+`view`/`surface`/`desktop`, яких там немає.
