@@ -190,8 +190,8 @@ gin . wsm-os-lisp)
       (evidence-plan . "Refine scanner_self_test_coverage() to ignore bodies of nested function, async-function and lambda definitions while retaining executable calls in main control flow; add negative/positive AST tests and run archive-scanner.yml.")
       (fail-safely . (("a verifier is referenced only inside an uncalled nested definition" . "report it as missing from main()") ("a direct verifier call in if/try/loop control flow is present" . "count it as called") ("AST shape or source syntax is unsupported" . "fail closed with ScanError")))
       (origin . wsm-os-lisp)
-      (runner-workplan . (:agent A8 :step 13 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-      (status . :queued)
+      (runner-workplan . (:agent A8 :step 13 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+      (status . :in-progress)
       (description . "Prevent nested but unexecuted definitions from satisfying scanner self-test coverage.")))
 
 ("A8-ARCHIVE-SCANNER" .
