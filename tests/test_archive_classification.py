@@ -457,7 +457,7 @@ jobs:
         )
 
     def test_source_and_dot_invocations_are_direct_only(self):
-        commands = "\\n".join(
+        commands = "\n".join(
             [
                 ". scripts/test-dot.sh",
                 "source scripts/test-source.sh",
