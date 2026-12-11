@@ -44,6 +44,68 @@ def main():
                 "def verify_orphan():\\n    pass\\n"
             )
 
+    def test_selftest_coverage_ignores_uninvoked_nested_function(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    def helper():
+        verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_ignores_uninvoked_lambda_body(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    callback = lambda: verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_ignores_nested_class_method_body(self):
+        source = """def verify_required():
+    return True
+
+def main():
+    class Helper:
+        def run(self):
+            verify_required()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_required"])
+        self.assertEqual(missing, ["verify_required"])
+
+    def test_selftest_coverage_counts_direct_control_flow_calls(self):
+        source = """def verify_if():
+    pass
+
+def verify_try():
+    pass
+
+def verify_loop():
+    pass
+
+def main():
+    if True:
+        verify_if()
+    try:
+        verify_try()
+    except RuntimeError:
+        pass
+    for _ in range(1):
+        verify_loop()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(
+            defined, ["verify_if", "verify_loop", "verify_try"]
+        )
+        self.assertEqual(missing, [])
+
     def test_dotted_pascal_unit_name_matches_documented_identifier(self):
         source = "unit wsm.bootinfo;\ninterface\n"
         names = archive_scan.source_documentation_names("src/wsm.bootinfo.pas", source)
