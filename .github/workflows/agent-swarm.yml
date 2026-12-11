@@ -81,3 +81,52 @@ jobs:
         if: always()
         shell: bash
         run: echo "ARTIFACT_ARCHIVE_SHA256=${{ steps.upload.outputs.artifact-digest }}"
+
+  coordinator:
+    name: "A15 — verify all lanes and final QEMU graduation"
+    needs: [agent]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all fifteen raw lane logs and SHA-256 sidecars
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "wsm-A*-${{ github.run_id }}"
+          path: target/agent-swarm/downloaded
+          merge-multiple: true
+
+      - name: Verify all lane evidence and run final QEMU only after 15 PASS
+        id: aggregate
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          python3 scripts/summarize-agent-swarm.py target/agent-swarm/downloaded target/agent-swarm/summary.json
+
+      - name: Upload aggregate audit and final QEMU evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "wsm-A15-aggregate-${{ github.run_id }}"
+          path: |
+            target/agent-swarm/summary.json
+            target/agent-swarm/summary.sha256
+            target/agent-swarm/final-qemu.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Fail closed unless every role and final QEMU PASS
+        if: always()
+        shell: bash
+        env:
+          ALL_PASS: ${{ steps.aggregate.outputs.all_pass }}
+        run: |
+          if [ "$ALL_PASS" != "true" ]; then
+            echo "A15-NOT-GRADUATED: at least one lane is missing, blocked, failed, errored, or final QEMU did not pass."
+            exit 1
+          fi
+          echo "A15-GRADUATED-QEMU-PASS"
