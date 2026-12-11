@@ -167,7 +167,7 @@ jobs:
 """
         commands = (
             archive_scan.workflow_run_commands(first)
-            + "\\n"
+            + "\n"
             + archive_scan.workflow_run_commands(second)
         )
         self.assertTrue(
@@ -226,7 +226,7 @@ jobs:
         )
 
     def test_filesystem_and_path_probes_are_not_execution(self):
-        commands = "\\n".join(
+        commands = "\n".join(
             [
                 "test -f scripts/test-probe.py",
                 "[ -f tests/test-bracket-probe.py ]",
@@ -257,8 +257,8 @@ jobs:
 
     def test_actual_interpreter_and_shell_invocations_are_execution(self):
         commands = (
-            "python3 tests/test-actually-ran.py\\n"
-            "bash scripts/test-shell-ran.sh\\n"
+            "python3 tests/test-actually-ran.py\n"
+            "bash scripts/test-shell-ran.sh\n"
             "./tests/test-direct-run.sh"
         )
         for path in [
