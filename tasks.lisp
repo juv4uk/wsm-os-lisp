@@ -3,7 +3,17 @@
 
 ((kind . tasks-my)
  (tasks .
-  (   ("BILINGUAL-DOCUMENTATION-AUDIT" .
+  (
+   ("LISP-MACHINE-HOSTED-STEP1-RUNNER-GATE" .
+    ((priority . 10.0)
+     (level . pascal)
+     (user-journey . (owner))
+     (evidence-plan . "Run the current hosted ULisp core Step 1 against the pinned FPC 3.3.1 runner toolchain and independent Python reference; preserve raw log plus JSON manifest and SHA-256 digest under evidence/.")
+     (fail-safely . ("FPC download/toolchain failure is a runner error, not a semantic PASS." "Pascal compile or core test failure must emit RESULT: FAIL and preserve the failing command/log." "Python reference failure must block the gate; never regenerate expected behavior from the Pascal output."))
+     (origin . wsm-os-lisp)
+     (runner-workplan . (:agent A2 :step 1 :workflow ".github/workflows/check-ulisp-hosted-step1.yml" :expected "PASS|FAIL" :artifact "evidence/ulisp-hosted-step1.digest" :status :planned))
+     (description . "Establish an isolated, manually dispatchable and push-triggered Actions witness for the hosted ULisp Step 1 core only. This does not claim SENS artifact integration, UEFI parity, GUI completion or physical boot.")))
+   ("BILINGUAL-DOCUMENTATION-AUDIT" .
     ((priority . 9.0)
      (capabilities . (documentation translation audit policy))
      (origin . ecosystem)
