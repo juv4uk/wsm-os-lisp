@@ -1014,11 +1014,16 @@ def scanner_self_test_coverage(source_text):
 
         def visit_FunctionDef(self, node):
             if node is self.main_node:
-                for argument in (
+                arguments = (
                     list(node.args.posonlyargs)
                     + list(node.args.args)
                     + list(node.args.kwonlyargs)
-                ):
+                )
+                if node.args.vararg is not None:
+                    arguments.append(node.args.vararg)
+                if node.args.kwarg is not None:
+                    arguments.append(node.args.kwarg)
+                for argument in arguments:
                     if argument.arg in self.verifier_names:
                         self.shadowed.add(argument.arg)
                 for statement in node.body:
@@ -1036,11 +1041,16 @@ def scanner_self_test_coverage(source_text):
 
         def visit_AsyncFunctionDef(self, node):
             if node is self.main_node:
-                for argument in (
+                arguments = (
                     list(node.args.posonlyargs)
                     + list(node.args.args)
                     + list(node.args.kwonlyargs)
-                ):
+                )
+                if node.args.vararg is not None:
+                    arguments.append(node.args.vararg)
+                if node.args.kwarg is not None:
+                    arguments.append(node.args.kwarg)
+                for argument in arguments:
                     if argument.arg in self.verifier_names:
                         self.shadowed.add(argument.arg)
                 for statement in node.body:
