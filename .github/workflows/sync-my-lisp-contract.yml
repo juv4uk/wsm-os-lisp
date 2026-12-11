@@ -12,8 +12,7 @@ on:
     paths:
       - "contracts/my-lisp/**"
 
-# Superseded runs on the same ref are cancelled: a queue of stale witness
-# runs on main tells you nothing that the newest run does not.
+# Each push is an independent witness run; preserve earlier results as evidence.
 jobs:
   # Exact upstream SHA, not a floating @main: the synced contract must be
   # attributable to a fixed sens revision. This is the same revision recorded
