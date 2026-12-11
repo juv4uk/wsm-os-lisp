@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/agent-swarm.yml"
       - "scripts/check-A*.sh"
+      - "scripts/summarize-agent-swarm.py"
   workflow_dispatch:
 
 permissions:
@@ -56,6 +57,10 @@ jobs:
             reason="$(tail -n 1 "$log" | tr '\r\n' ' ' | cut -c1-180)"
             [ -n "$reason" ] || reason="infrastructure exit 75"
             printf 'RESULT: ERROR %s\n' "$reason" | tee -a "$log"
+          elif grep -Eq 'A2-CML-MIGRATION-FAIL|PROBE_FATAL=archive_checksum_mismatch' "$log"; then
+            reason="$(tail -n 1 "$log" | tr '\r\n' ' ' | cut -c1-180)"
+            [ -n "$reason" ] || reason="upstream dependency is blocked"
+            printf 'RESULT: BLOCKED %s\n' "$reason" | tee -a "$log"
           else
             reason="$(tail -n 1 "$log" | tr '\r\n' ' ' | cut -c1-180)"
             [ -n "$reason" ] || reason="exit=$rc"
