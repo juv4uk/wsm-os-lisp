@@ -1,0 +1,88 @@
+name: A8 Policy Enforcement
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/a8-policy-enforcement.yml"
+      - "scripts/check-policy-enforcement.py"
+      - "policy-enforcement.lisp"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-enforcement:
+    name: A8 policy registry gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run only the ADR-005 policy enforcement gate and seal evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          LOG="evidence/A8-policy-enforcement.log"
+          if python3 scripts/check-policy-enforcement.py > "$LOG" 2>&1; then
+            rc=0
+          else
+            rc=$?
+          fi
+          cat "$LOG"
+          python3 - "$rc" "$LOG" <<'PY'
+          import hashlib
+          import json
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          rc = int(sys.argv[1])
+          log_path = Path(sys.argv[2])
+          inputs = [
+              ".github/workflows/a8-policy-enforcement.yml",
+              "scripts/check-policy-enforcement.py",
+              "policy-enforcement.lisp",
+          ]
+          sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          manifest = {
+              "schema": "wsm-os-lisp/a8-policy-enforcement/1",
+              "agent": "A8",
+              "quest": "Політика без зубів",
+              "commit": subprocess.check_output(
+                  ["git", "rev-parse", "HEAD"], text=True
+              ).strip(),
+              "gate": "PASS" if rc == 0 else "FAIL",
+              "exit_code": rc,
+              "inputs_sha256": {p: sha(p) for p in inputs},
+              "raw_log_sha256": hashlib.sha256(log_path.read_bytes()).hexdigest(),
+          }
+          Path("evidence/A8-policy-enforcement.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+          PY
+          sha256sum evidence/A8-policy-enforcement.json > evidence/A8-policy-enforcement.digest
+          DIGEST="$(cut -d ' ' -f1 evidence/A8-policy-enforcement.digest)"
+          echo "EVIDENCE_SHA256=$DIGEST"
+          if [ "$rc" -eq 0 ]; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL policy-enforcement-exit-$rc"
+          fi
+          exit "$rc"
+
+      - name: Upload A8 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A8-policy-enforcement-${{ github.sha }}
+          path: |
+            evidence/A8-policy-enforcement.log
+            evidence/A8-policy-enforcement.json
+            evidence/A8-policy-enforcement.digest
+          if-no-files-found: warn
+          retention-days: 30

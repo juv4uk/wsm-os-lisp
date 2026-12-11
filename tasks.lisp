@@ -10,7 +10,7 @@
     (:agent A5 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A5.sh" :expected "PASS|FAIL" :artifact "evidence/A5.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A6 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A6.sh" :expected "PASS|FAIL" :artifact "evidence/A6.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A7 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A7.sh" :expected "PASS|FAIL" :artifact "evidence/A7.digest" :run_id nil :sha256 nil :status :planned)
-    (:agent A8 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A8.sh" :expected "PASS|FAIL" :artifact "evidence/A8.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A8 :step 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :script "scripts/check-policy-enforcement.py" :expected "PASS|FAIL" :artifact "evidence/A8-policy-enforcement.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A9 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/A9.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A10 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A10.sh" :expected "PASS|FAIL" :artifact "evidence/A10.digest" :run_id nil :sha256 nil :status :planned)
     (:agent A11 :step 1 :workflow ".github/workflows/agent-swarm.yml" :script "scripts/check-A11.sh" :expected "PASS|FAIL" :artifact "evidence/A11.digest" :run_id nil :sha256 nil :status :planned)
@@ -21,6 +21,15 @@
  ))
  (tasks .
   (
+   ("A8-POLICY-ENFORCEMENT" .
+    ((priority . 10.0)
+     (level . lisp)
+     (user-journey . ("оператор системних політик" "перед прийняттям зміни політики" "бачить перевірку enforcement, witness, gate та резервів механізмів" "невідповідність блокує gate із конкретним поясненням"))
+     (evidence-plan . "Run scripts/check-policy-enforcement.py on GitHub Actions; retain its raw output, JSON input/log manifest, and SHA-256 digest in the run artifact.")
+     (fail-safely . (("missing enforcement point" . "fail closed with the offending policy ID") ("missing refusal witness" . "fail closed; do not infer a witness") ("gate not wired into workflows" . "fail closed; add a separately evidenced workflow") ("runner/toolchain failure" . "classify as ERROR, retry once, then hand off")))
+     (origin . wsm-os-lisp)
+     (runner-workplan . (:agent A8 :step 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :expected "PASS|FAIL" :artifact "evidence/A8-policy-enforcement.digest" :run_id nil :sha256 nil :status :planned))
+     (description . "A8 first quest: execute only the existing ADR-005 policy-enforcement checker on a hosted runner. Do not change policy claims or pins until the gate identifies a concrete missing enforcement/witness/gate.")))
    ("LISP-MACHINE-HOSTED-STEP1-RUNNER-GATE" .
     ((priority . 10.0)
      (level . pascal)
