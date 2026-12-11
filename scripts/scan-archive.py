@@ -2,8 +2,6 @@
 """Read-only inventory of archive debt. Heuristic findings stay :unverified."""
 from __future__ import annotations
 import ast
-
-import ast
 import json
 import re
 import fnmatch
