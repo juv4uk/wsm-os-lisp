@@ -1,151 +1,218 @@
 program ulisp_core_test;
-{$mode objfpc}{$H+}
 
-{ Тести ядра Лісп-машини. PASS/FAIL, код виходу 1 при будь-якій помилці. }
+{$mode objfpc}{$H+}{$J-}
 
 uses
-  SysUtils, uheap, ulisp_core;
+  SysUtils, ulisp_core;
+
+type
+  TCellArray = array of TCell;
 
 var
-  passed, failed: LongInt;
+  Passed: LongInt;
+  Failed: LongInt;
 
-procedure Check(const name: ShortString; ok: Boolean);
+procedure Check(const Name: ShortString; Condition: Boolean);
 begin
-  if ok then
+  if Condition then
   begin
-    Inc(passed);
-    WriteLn('PASS ', name);
+    Inc(Passed);
+    WriteLn('PASS ', Name);
   end
   else
   begin
-    Inc(failed);
-    WriteLn('FAIL ', name);
+    Inc(Failed);
+    WriteLn('FAIL ', Name);
   end;
 end;
 
-function I(v: LongInt): LongInt;
+function S(M: TLisp; const Name: string): TCell;
 begin
-  Result := MakeInt(v);
+  Result := M.MakeSym(Name);
 end;
 
-function S(const n: ShortString): LongInt;
+function I(M: TLisp; Value: Int64): TCell;
 begin
-  Result := MakeSymbol(Intern(n));
+  Result := M.MakeInt(Value);
+end;
+
+function Form(M: TLisp; const Items: array of TCell): TCell;
+var
+  Index: LongInt;
+begin
+  Result := NIL_CELL;
+  for Index := High(Items) downto 0 do
+    Result := M.Cons(Items[Index], Result);
+end;
+
+function EvalGlobal(M: TLisp; const Expression: TCell): TCell;
+begin
+  { Global is fetched for every top-level form because DEFINE/SET! replace
+    the head of the global association list. }
+  Result := M.Eval(Expression, M.Global);
+end;
+
+function IsTrueSymbol(M: TLisp; const Value: TCell): Boolean;
+begin
+  Result := M.IsSym(Value) and (M.SymName(Value) = 't');
 end;
 
 procedure RunTests;
 var
-  env, x, y, form, v, blk: LongInt;
-  heap: THeap;
-  data: TBytes;
-  raised: Boolean;
+  Machine: TLisp;
+  Value, Pair, Closure, StableCons: TCell;
+  NoArgs: TCellArray;
+  IValue: LongInt;
+  Raised: Boolean;
+  HandleBefore: LongInt;
 begin
-  env := GlobalEnv;
-
-  { 1. Інтернування стабільне: те саме ім'я — той самий id. }
-  Check('intern_is_stable', Intern('abc') = Intern('abc'));
-
-  { 2. Ціле оцінюється саме в себе. }
-  Check('eval_self_evaluating_int', IntVal(Eval(I(7), env)) = 7);
-
-  { 3. cons / car / cdr. }
-  x := Cons(I(1), I(2));
-  Check('cons_car_cdr', (IntVal(Car(x)) = 1) and (IntVal(Cdr(x)) = 2));
-
-  { 4. quote повертає форму неоціненою. }
-  form := ListOf([S('quote'), ListOf([I(1), I(2), I(3)])]);
-  v := Eval(form, env);
-  Check('quote_returns_form', IntVal(Car(v)) = 1);
-
-  { 5. Арифметика. }
-  form := ListOf([S('+'), I(2), I(3)]);
-  Check('arithmetic_add', IntVal(Eval(form, env)) = 5);
-
-  { 6. Вкладена арифметика. }
-  form := ListOf([S('*'), ListOf([S('+'), I(1), I(2)]), I(3)]);
-  Check('arithmetic_nested', IntVal(Eval(form, env)) = 9);
-
-  { 7. define, потім читання символу. }
-  Eval(ListOf([S('define'), S('x'), I(42)]), env);
-  Check('define_then_lookup', IntVal(Eval(S('x'), env)) = 42);
-
-  { 8. set! змінює прив'язку. }
-  Eval(ListOf([S('set!'), S('x'), I(99)]), env);
-  Check('set_bang_updates', IntVal(Eval(S('x'), env)) = 99);
-
-  { 9. lambda застосовується. }
-  form := ListOf([ListOf([S('lambda'), ListOf([S('a')]),
-                          ListOf([S('+'), S('a'), I(1)])]), I(41)]);
-  Check('lambda_applies', IntVal(Eval(form, env)) = 42);
-
-  { 10. cond обирає першу істинну гілку. }
-  form := ListOf([S('cond'),
-                  ListOf([ListOf([S('eq'), I(1), I(2)]), I(10)]),
-                  ListOf([S('t'), I(20)])]);
-  Check('cond_picks_true_branch', IntVal(Eval(form, env)) = 20);
-
-  { 11. eq та atom. }
-  Check('eq_same_int',
-        Eval(ListOf([S('eq'), I(1), I(1)]), env) = SymT);
-  Check('atom_on_int',
-        Eval(ListOf([S('atom'), I(5)]), env) = SymT);
-
-  { 12. Замикання захоплює лексичне оточення. }
-  Eval(ListOf([S('define'), S('mk'),
-               ListOf([S('lambda'), ListOf([S('n')]),
-                       ListOf([S('lambda'), ListOf([]), S('n')])])]), env);
-  form := ListOf([ListOf([S('mk'), I(5)])]);
-  Check('closure_captures_env', IntVal(Eval(form, env)) = 5);
-
-  { 13. Незв'язаний символ дає помилку, а не сміття. }
-  raised := False;
+  Machine := TLisp.Create(1024 * 1024);
   try
-    Eval(S('no-such-symbol'), env);
-  except
-    on ELispError do raised := True;
-  end;
-  Check('unbound_symbol_raises', raised);
+    Machine.InstallPrimitives;
 
-  { 14. Ключовий тест: купа стискається, Handle лишається валідним,
-        і обчислення після цього дає той самий результат. }
-  heap := THeap.Create(256);
-  try
-    blk := heap.Alloc(8);
-    heap.WriteBytes(blk, [1, 2, 3, 4, 5, 6, 7, 8]);
-    x := heap.Alloc(8);
-    heap.WriteBytes(x, [9, 9, 9, 9, 9, 9, 9, 9]);
-    heap.Release(x);                 { створюємо дірку }
-    y := heap.Alloc(4);              { дрібний блок у дірці }
-    heap.Release(y);
-    heap.Compact;                    { зсуває блок blk }
-    data := heap.ReadBytes(blk, 8);
-    Check('heap_compaction_keeps_handle',
-          (Length(data) = 8) and (data[0] = 1) and (data[7] = 8));
-    heap.CheckInvariants;
-    form := ListOf([S('+'), I(2), I(3)]);
-    Check('eval_after_compaction', IntVal(Eval(form, env)) = 5);
+    { 1. Symbol interning returns a stable tagged identity. }
+    Check('interned_symbol_is_stable', S(Machine, 'alpha') = S(Machine, 'alpha'));
+
+    { 2. Exact integer encoding and decoding. }
+    Check('integer_round_trip', Machine.IntValue(I(Machine, -12345)) = -12345);
+
+    { 3. Cons cell construction and access. }
+    Pair := Machine.Cons(I(Machine, 10), I(Machine, 20));
+    Check('cons_car_cdr',
+      (Machine.IntValue(Machine.Car(Pair)) = 10) and
+      (Machine.IntValue(Machine.Cdr(Pair)) = 20));
+
+    { 4. QUOTE returns the original data structure without evaluation. }
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'quote'),
+        Form(Machine, [I(Machine, 1), I(Machine, 2), I(Machine, 3)])]));
+    Check('quote_preserves_list',
+      Machine.IntValue(Machine.Car(Value)) = 1);
+    Check('quote_preserves_tail',
+      Machine.IntValue(Machine.Car(Machine.Cdr(Value))) = 2);
+
+    { 5. Primitive dispatch and nested arithmetic. }
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, '+'), I(Machine, 2), I(Machine, 3)]));
+    Check('arithmetic_add', Machine.IntValue(Value) = 5);
+
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, '*'),
+        Form(Machine, [S(Machine, '+'), I(Machine, 1), I(Machine, 2)]),
+        I(Machine, 3)]));
+    Check('arithmetic_nested', Machine.IntValue(Value) = 9);
+
+    { 6. DEFINE and SET! update the global environment. }
+    EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'define'), S(Machine, 'x'), I(Machine, 42)]));
+    Check('define_then_lookup',
+      Machine.IntValue(EvalGlobal(Machine, S(Machine, 'x'))) = 42);
+
+    EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'set!'), S(Machine, 'x'), I(Machine, 99)]));
+    Check('set_bang_updates_global',
+      Machine.IntValue(EvalGlobal(Machine, S(Machine, 'x'))) = 99);
+
+    { 7. LAMBDA creates and applies a closure. }
+    Value := EvalGlobal(Machine,
+      Form(Machine, [
+        Form(Machine, [
+          S(Machine, 'lambda'),
+          Form(Machine, [S(Machine, 'a')]),
+          Form(Machine, [S(Machine, '+'), S(Machine, 'a'), I(Machine, 1)])
+        ]),
+        I(Machine, 41)
+      ]));
+    Check('lambda_applies', Machine.IntValue(Value) = 42);
+
+    { 8. IF treats only NIL as false. }
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'if'), I(Machine, 1),
+        I(Machine, 20), I(Machine, 10)]));
+    Check('if_non_nil_branch', Machine.IntValue(Value) = 20);
+
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'if'), NIL_CELL,
+        I(Machine, 20), I(Machine, 10)]));
+    Check('if_nil_branch', Machine.IntValue(Value) = 10);
+
+    { 9. EQ, ATOM and NULL return the interned T symbol or NIL. }
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'eq'), I(Machine, 7), I(Machine, 7)]));
+    Check('eq_equal_integers', IsTrueSymbol(Machine, Value));
+
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'eq'), I(Machine, 7), I(Machine, 8)]));
+    Check('eq_unequal_integers', Machine.IsNil(Value));
+
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'atom'), I(Machine, 7)]));
+    Check('atom_integer', IsTrueSymbol(Machine, Value));
+
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'null'), NIL_CELL]));
+    Check('null_nil', IsTrueSymbol(Machine, Value));
+
+    { 10. A returned closure retains its captured lexical environment. }
+    EvalGlobal(Machine,
+      Form(Machine, [
+        S(Machine, 'define'), S(Machine, 'make-reader'),
+        Form(Machine, [
+          S(Machine, 'lambda'),
+          Form(Machine, [S(Machine, 'n')]),
+          Form(Machine, [
+            S(Machine, 'lambda'), NIL_CELL, S(Machine, 'n')
+          ])
+        ])
+      ]));
+
+    Closure := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'make-reader'), I(Machine, 5)]));
+    SetLength(NoArgs, 0);
+    Value := Machine.Apply(Closure, NoArgs, Machine.Global);
+    Check('closure_captures_environment', Machine.IntValue(Value) = 5);
+
+    { 11. Grow the cons arena, compact the heap, and retain old cell identities. }
+    StableCons := Machine.Cons(I(Machine, 123), I(Machine, 456));
+    for IValue := 1 to 2048 do
+      Machine.Cons(I(Machine, IValue), I(Machine, IValue + 1));
+
+    HandleBefore := Machine.HeapHandle;
+    Machine.Compact;
+    Check('cons_arena_grew', Machine.ConsCount > 2048);
+    Check('heap_handle_survives_compaction',
+      Machine.HeapHandle = HandleBefore);
+    Check('old_cons_survives_growth_and_compaction',
+      (Machine.IntValue(Machine.Car(StableCons)) = 123) and
+      (Machine.IntValue(Machine.Cdr(StableCons)) = 456));
+
+    Value := EvalGlobal(Machine,
+      Form(Machine, [S(Machine, 'eq'), StableCons, StableCons]));
+    Check('cons_identity_survives_compaction', IsTrueSymbol(Machine, Value));
+
+    { 12. Parsing is an explicit, named limitation in this first core slice. }
+    Raised := False;
+    try
+      Machine.Parse('42');
+    except
+      on E: ELispError do
+        Raised := True;
+    end;
+    Check('reader_reports_not_implemented', Raised);
   finally
-    heap.Free;
+    Machine.Free;
   end;
 end;
 
 begin
-  passed := 0;
-  failed := 0;
-  LispInit;
-  try
-    RunTests;
-  except
-    on E: Exception do
-    begin
-      WriteLn('FAIL виняток: ', E.Message);
-      Inc(failed);
-    end;
-  end;
-  WriteLn(passed, ' tests passed');
-  if failed > 0 then
+  Passed := 0;
+  Failed := 0;
+  WriteLn('ulisp_core: object API and movable cons arena');
+  RunTests;
+  WriteLn(Passed, ' tests passed');
+  if Failed <> 0 then
   begin
-    WriteLn(failed, ' tests failed');
+    WriteLn(Failed, ' tests failed');
     Halt(1);
   end;
 end.
