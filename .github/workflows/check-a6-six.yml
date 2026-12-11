@@ -1,0 +1,45 @@
+name: A6 three of six
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/check-a6-six.yml"
+      - "docs/research/**"
+permissions:
+  contents: read
+jobs:
+  a6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which Pascal RTOS names are actually cited in docs/research
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/a6-six.txt
+          echo "sha=$(git rev-parse HEAD)" >"$OUT"
+          confirmed=0; missing=0
+          for n in FPOS Toro Ultibo FP-RTOS Asuro Jacqueline; do
+            f=$(grep -rli --include='*.md' -- "$n" docs/research 2>/dev/null | head -1)
+            c=$(grep -ric --include='*.md' -- "$n" docs/research 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')
+            if [ -n "$f" ]; then
+              echo "$n: cited file=$f hits=$c" >>"$OUT"
+            else
+              echo "$n: NOT CITED in docs/research" >>"$OUT"
+            fi
+          done
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+          cat "$OUT"
+          absent=$(grep -c "NOT CITED" "$OUT")
+          if [ "$absent" -gt 0 ]; then
+            echo "RESULT: FAIL $absent of 6 names not cited in docs/research"
+          else
+            echo "RESULT: PASS"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a6-six
+          path: evidence/a6-six.txt
