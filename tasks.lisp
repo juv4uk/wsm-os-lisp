@@ -281,8 +281,8 @@ gin . wsm-os-lisp)
       (user-journey . ("maintainer" "reviews calls in boolean and conditional expressions" "does not count a verifier call in a skipped short-circuit or ternary branch as executed" "only expressions guaranteed to be evaluated satisfy scanner self-test coverage"))
       (evidence-plan . "Implement explicit BoolOp, IfExp and chained Compare visitors: always visit mandatory first/test operands, do not count calls in conditionally evaluated operands/branches, but still detect verifier binding side effects fail-closed. Add true/false and branch-order regression cases.")
       (fail-safely . (("call occurs in an operand that may be skipped by and/or" . "do not count it as execution evidence") ("call occurs in a non-selected conditional-expression branch" . "do not count it") ("first operand/test directly calls verifier" . "count the call because evaluation is mandatory")))
-      (runner-workplan . (:agent A8 :step 20 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-      (status . :queued)
+      (runner-workplan . (:agent A8 :step 20 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+      (status . :in-progress)
       (description . "Prevent potentially skipped boolean, ternary and chained-comparison operands from satisfying scanner self-test execution coverage.")))
 
 ("A8-ARCHIVE-SCANNER" .
