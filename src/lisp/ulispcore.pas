@@ -670,6 +670,7 @@ begin
       prAdd, prSub, prMul, prDiv, prLt:
         begin
           Acc := 0;
+          P := Args;
           if Id = prMul then
             Acc := 1
           else if Id = prSub then
@@ -678,9 +679,8 @@ begin
             A := CarOf(M, Args);
             if IsInt(A) then
               Acc := A.Payload;
-            Args := CdrOf(M, Args);
+            P := CdrOf(M, Args);
           end;
-          P := Args;
           Sum := MakeInt(0);
           while IsCons(P) do
           begin
