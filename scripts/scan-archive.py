@@ -954,31 +954,6 @@ def classify_test_wiring(test_paths, run_commands, legacy_doc):
     return wired_tests, legacy_tests, test_candidates
 
 
-class _MainVerifyCallVisitor(ast.NodeVisitor):
-    """Collect verify_* calls in main control flow, excluding dormant bodies."""
-
-    def __init__(self):
-        self.calls = set()
-
-    def visit_Call(self, node):
-        if isinstance(node.func, ast.Name) and node.func.id.startswith("verify_"):
-            self.calls.add(node.func.id)
-        self.generic_visit(node)
-
-    def visit_FunctionDef(self, node):
-        # Nested functions are definitions, not executions in main().
-        return
-
-    def visit_AsyncFunctionDef(self, node):
-        return
-
-    def visit_Lambda(self, node):
-        return
-
-    def visit_ClassDef(self, node):
-        return
-
-
 def scanner_self_test_coverage(source_text):
     """Return top-level verify_* helpers not proven to execute from main()."""
     try:
@@ -1254,9 +1229,27 @@ def scanner_self_test_coverage(source_text):
                     self.visit(item.optional_vars)
             return self._visit_block(node.body)
 
+        def visit_MatchAs(self, node):
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+            if node.pattern is not None:
+                self.visit(node.pattern)
+
+        def visit_MatchStar(self, node):
+            if node.name in self.verifier_names:
+                self.shadowed.add(node.name)
+
+        def visit_MatchMapping(self, node):
+            if node.rest in self.verifier_names:
+                self.shadowed.add(node.rest)
+            self.generic_visit(node)
+
         def visit_Match(self, node):
             self.visit(node.subject)
             for case in node.cases:
+                # Pattern captures are local bindings even when the case is
+                # not selected; case bodies are conditional and not evidence.
+                self.visit(case.pattern)
                 self._visit_binding_only(case.body)
             return False
 
