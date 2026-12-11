@@ -77,8 +77,6 @@ begin
     ceRegionOverflow: Result := 'region-overflow';
     cePainterFailed: Result := 'painter-failed';
     ceWindowStateChanged: Result := 'window-state-changed';
-  else
-    Result := 'unknown';
   end;
 end;
 
