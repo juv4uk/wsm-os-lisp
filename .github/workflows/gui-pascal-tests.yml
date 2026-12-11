@@ -86,6 +86,7 @@ jobs:
           python3 docs/reference/heap_ref.py
           python3 docs/reference/windows_ref.py
           python3 docs/reference/framebuffer_ref.py
+          python3 docs/reference/compositor_ref.py
           python3 docs/reference/ulisp_core_ref.py | tee "$RUNNER_TEMP/ulisp_core_ref.log"
           python3 docs/reference/artifact_envelope_ref.py | tee "$RUNNER_TEMP/artifact_envelope_ref.log"
 
@@ -95,7 +96,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test windows_test framebuffer_test artifact_test; do
+          for test in region_test menubar_test heap_test windows_test framebuffer_test compositor_test artifact_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
               -FE"$OUT" -FU"$OUT" -Fudocs/reference \
