@@ -253,7 +253,8 @@ def primitive(name: str, args: list[Any], true_value: Symbol) -> Any:
             raise LispError("division by zero")
         if left == -(1 << 63) and right == -1:
             raise LispError("Int64 overflow")
-        return left // right
+        quotient = abs(left) // abs(right)
+        return -quotient if (left < 0) != (right < 0) else quotient
     if name == "<":
         return true_value if checked_i64_arg(args[0]) < checked_i64_arg(args[1]) else None
     if name == ">":
@@ -472,6 +473,7 @@ def main() -> int:
         ("unary_subtract", -7, machine.run("(- 7)")),
         ("multiply", 42, machine.run("(* 6 7)")),
         ("divide", 4, machine.run("(/ 20 5)")),
+        ("divide_truncates_toward_zero", -3, machine.run("(/ -7 2)")),
         ("empty_sum", 0, machine.run("(+)")),
         ("empty_product", 1, machine.run("(*)")),
         ("cond", 21, machine.run("(cond ((eq 1 2) 10) ((eq 3 3) 21) (t 30))")),
@@ -513,7 +515,7 @@ def main() -> int:
         raise AssertionError("buffer generation did not change")
     print("PASS buffer_generation")
 
-    print(f"ULISP_REFERENCE_TESTS={len(checks) + 8} passed, 0 failed")
+    print(f"ULISP_REFERENCE_TESTS={len(checks) + 12} passed, 0 failed")
     print("ULISP_REFERENCE=PASS")
     return 0
 
