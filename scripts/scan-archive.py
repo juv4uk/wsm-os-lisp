@@ -143,7 +143,7 @@ def workflow_run_commands(workflow_text):
 
 
 def _unittest_discovery_matches(path, tokens):
-    """Match only files under the declared unittest start directory and pattern."""
+    """Match direct files in unittest discover's start directory and filename pattern."""
     try:
         module_index = tokens.index("-m")
     except ValueError:
@@ -155,33 +155,102 @@ def _unittest_discovery_matches(path, tokens):
     ):
         return False
 
-    start_directory = "."
-    pattern = "test*.py"
+    start_directory = None
+    pattern = None
+    top_level_directory = None
+    positional = []
+    seen_options = set()
+    value_options = {
+        "-s": "start",
+        "--start-directory": "start",
+        "-p": "pattern",
+        "--pattern": "pattern",
+        "-t": "top",
+        "--top-level-directory": "top",
+        "-k": "keyword",
+        "--keyword": "keyword",
+        "--durations": "durations",
+    }
+    flag_options = {
+        "-v", "--verbose", "-q", "--quiet", "-f", "--failfast",
+        "-c", "--catch", "-b", "--buffer", "-l", "--locals",
+    }
+
     index = module_index + 3
     while index < len(tokens):
         token = tokens[index]
-        if token in {"-s", "--start-directory"} and index + 1 < len(tokens):
-            start_directory = tokens[index + 1]
+
+        if token in flag_options:
+            index += 1
+            continue
+
+        if token in value_options:
+            if token in seen_options or index + 1 >= len(tokens):
+                return False
+            value = tokens[index + 1]
+            if not value or value.startswith("-"):
+                return False
+            seen_options.add(token)
+            kind = value_options[token]
+            if kind == "start":
+                start_directory = value
+            elif kind == "pattern":
+                pattern = value
+            elif kind == "top":
+                top_level_directory = value
             index += 2
             continue
+
         if token.startswith("--start-directory="):
-            start_directory = token.split("=", 1)[1]
-        elif token in {"-p", "--pattern"} and index + 1 < len(tokens):
-            pattern = tokens[index + 1]
-            index += 2
-            continue
+            kind, value = "start", token.split("=", 1)[1]
         elif token.startswith("--pattern="):
-            pattern = token.split("=", 1)[1]
+            kind, value = "pattern", token.split("=", 1)[1]
+        elif token.startswith("--top-level-directory="):
+            kind, value = "top", token.split("=", 1)[1]
+        elif token.startswith("-"):
+            # Unknown discovery options are not parsed as positional paths.
+            return False
+        else:
+            positional.append(token)
+            if len(positional) > 3:
+                return False
+        if token.startswith("--start-directory=") or token.startswith("--pattern=") or token.startswith("--top-level-directory="):
+            if kind in seen_options or not value:
+                return False
+            seen_options.add(kind)
+            if kind == "start":
+                start_directory = value
+            elif kind == "pattern":
+                pattern = value
+            else:
+                top_level_directory = value
         index += 1
+
+    # Python's unittest CLI permits the same -s/-p/-t values positionally,
+    # in that order. Mixing positional and option forms is ambiguous here.
+    if positional:
+        if seen_options or len(positional) > 3:
+            return False
+        start_directory = positional[0]
+        if len(positional) > 1:
+            pattern = positional[1]
+        if len(positional) > 2:
+            top_level_directory = positional[2]
+
+    start_directory = start_directory or "."
+    pattern = pattern or "test*.py"
+    if not start_directory or not pattern:
+        return False
+    if top_level_directory is not None and not top_level_directory:
+        return False
 
     try:
         relative = Path(path).relative_to(Path(start_directory))
     except ValueError:
         return False
 
-    # unittest discovery selects filename patterns, not arbitrary repository
-    # paths. Keep nested files unverified unless a future parser proves package
-    # recursion and the corresponding __init__.py chain.
+    # Discovery selects filename patterns beneath its start directory. Keep
+    # nested files unverified until package recursion/__init__.py is witnessed.
     return len(relative.parts) == 1 and fnmatch.fnmatchcase(relative.name, pattern)
 
 
