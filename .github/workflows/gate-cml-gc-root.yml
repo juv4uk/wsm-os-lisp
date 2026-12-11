@@ -1,0 +1,45 @@
+# A8-3 «Політика без зубів», частина 3 — один workflow, один gate.
+# Закриває другу з п'яти перевірок без гейта: check-cml-gc-root-producer-consumer.sh
+name: GATE cml gc-root producer-consumer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/gate-cml-gc-root.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Прогнати check-cml-gc-root-producer-consumer.sh
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          bash scripts/check-cml-gc-root-producer-consumer.sh > gc.log 2>&1
+          code=$?
+          tail -5 gc.log
+          sha=$(sha256sum scripts/check-cml-gc-root-producer-consumer.sh | awk '{print $1}')
+          echo "DIGEST: $sha"
+          if [ $code -eq 0 ]; then
+            echo "RESULT: PASS check-cml-gc-root-producer-consumer.sh exit=0"
+            echo "RESULT: PASS check-cml-gc-root-producer-consumer.sh exit=0" > evidence/result.txt
+          else
+            why=$(grep -vE '^\s*$' gc.log | tail -1)
+            echo "RESULT: FAIL exit=$code :: $why"
+            echo "RESULT: FAIL exit=$code :: $why" > evidence/result.txt
+          fi
+          echo "$sha  scripts/check-cml-gc-root-producer-consumer.sh" > evidence/digests.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-cml-gc-root
+          path: evidence/
