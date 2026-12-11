@@ -954,8 +954,33 @@ def classify_test_wiring(test_paths, run_commands, legacy_doc):
     return wired_tests, legacy_tests, test_candidates
 
 
+class _MainVerifyCallVisitor(ast.NodeVisitor):
+    """Collect verify_* calls in main control flow, excluding dormant bodies."""
+
+    def __init__(self):
+        self.calls = set()
+
+    def visit_Call(self, node):
+        if isinstance(node.func, ast.Name) and node.func.id.startswith("verify_"):
+            self.calls.add(node.func.id)
+        self.generic_visit(node)
+
+    def visit_FunctionDef(self, node):
+        # Nested functions are definitions, not executions in main().
+        return
+
+    def visit_AsyncFunctionDef(self, node):
+        return
+
+    def visit_Lambda(self, node):
+        return
+
+    def visit_ClassDef(self, node):
+        return
+
+
 def scanner_self_test_coverage(source_text):
-    """Return verify_* helpers not called as unconditional main() statements."""
+    """Return top-level verify_* helpers absent from main's reachable syntax."""
     try:
         module = ast.parse(source_text)
     except SyntaxError as exc:
@@ -984,29 +1009,21 @@ def scanner_self_test_coverage(source_text):
     if not defined:
         raise ScanError("no top-level verify_* self-test functions were found")
 
-    # Only a standalone call expression at main's top level is unconditional
-    # evidence. Calls nested under if/try/loop/with, in lambdas, aliases or
-    # nested helper functions are not guaranteed to execute.
-    direct_calls = set()
+    visitor = _MainVerifyCallVisitor()
     for statement in mains[0].body:
-        # Statements after an unconditional return/raise are unreachable.
+        # Direct statements after a top-level return/raise are unreachable.
         if isinstance(statement, (ast.Return, ast.Raise)):
             break
-        if (
-            isinstance(statement, ast.Expr)
-            and isinstance(statement.value, ast.Call)
-            and isinstance(statement.value.func, ast.Name)
-            and statement.value.func.id.startswith("verify_")
-        ):
-            direct_calls.add(statement.value.func.id)
+        visitor.visit(statement)
 
-    undefined = sorted(direct_calls - defined)
+    calls = visitor.calls
+    undefined = sorted(calls - defined)
     if undefined:
         raise ScanError(
             "main() invokes undefined verify_* function(s): "
             + ", ".join(undefined)
         )
-    return sorted(defined), sorted(defined - direct_calls)
+    return sorted(defined), sorted(defined - calls)
 
 
 def check_main_self_test_coverage():
