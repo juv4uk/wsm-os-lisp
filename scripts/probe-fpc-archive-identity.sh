@@ -114,7 +114,7 @@ record = {
 }
 with open("a6-archive-identity.json", "w", encoding="utf-8") as f:
     json.dump(record, f, sort_keys=True, separators=(",", ":"))
-    f.write("\\n")
+    f.write("\n")
 PY
 echo "A6_ARCHIVE_IDENTITY=PASS"
 
