@@ -72,28 +72,6 @@ jobs:
         run: timeout 300s bash scripts/probe-fpc-embedded.sh
       - name: Compare ASM and Pascal value/OOM paths on embedded target
         run: WSM_P2_REPEATS=3 timeout 300s bash scripts/check-fpc-embedded-parity.sh
-      - name: Compile and run GUI region algebra test
-        run: |
-          mkdir -p target/region
-          fpc -Mobjfpc -Sh -vw -FEtarget/region -FUtarget/region \
-            docs/reference/region_test.pas
-          ./target/region/region_test
-      - name: Run GUI menu-bar reference tests
-        run: python3 docs/reference/menubar_ref.py
-      - name: Compile and run GUI menu-bar test
-        run: |
-          mkdir -p target/menubar
-          fpc -Mobjfpc -Sh -vw -FEtarget/menubar -FUtarget/menubar \
-            docs/reference/menubar_test.pas
-          ./target/menubar/menubar_test
-      - name: Run GUI heap reference tests
-        run: python3 docs/reference/heap_ref.py
-      - name: Compile and run GUI heap test
-        run: |
-          mkdir -p target/heap
-          fpc -Mobjfpc -Sh -vw -FEtarget/heap -FUtarget/heap \
-            docs/reference/heap_test.pas
-          ./target/heap/heap_test
       - name: Upload embedded parity and cycle records
         if: always()
         uses: actions/upload-artifact@v4
@@ -103,3 +81,32 @@ jobs:
             target/fpc-embedded-probe/
             target/fpc-embedded-parity/
           if-no-files-found: error
+
+  gui-reference-tests:
+    # Окремий job навмисно: embedded-probe качає знімок FPC і падає на
+    # перевірці його SHA (archive_checksum_mismatch) ще до наших кроків.
+    # GUI-шари не залежать від embedded-таргета, тож перевіряємо їх тут.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Free Pascal
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fpc
+          fpc -iV
+      - name: Run reference implementations (Python)
+        run: |
+          python3 docs/reference/region_ref.py
+          python3 docs/reference/menubar_ref.py
+          python3 docs/reference/heap_ref.py
+      - name: Compile and run Pascal tests
+        run: |
+          set -euo pipefail
+          mkdir -p target/gui
+          for t in region_test menubar_test heap_test; do
+            echo "=== $t ==="
+            fpc -Mobjfpc -Sh -vw -FEtarget/gui -FUtarget/gui \
+              -Fudocs/reference "docs/reference/$t.pas"
+            "./target/gui/$t"
+          done
