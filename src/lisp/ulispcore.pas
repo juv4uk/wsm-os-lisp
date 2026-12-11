@@ -79,6 +79,10 @@ function IsCons(const V: TValue): Boolean;
 { Ініціалізація машини. }
 procedure MachineInit(var M: TMachine);
 
+{ Встановлює вбудовані примітиви в глобальне середовище.
+  Оголошено тут, бо нею користується і сам юніт, і міст FFI. }
+procedure InstallGlobals(var M: TMachine);
+
 { Інтернування: повертає індекс символа, створюючи його за потреби. }
 function Intern(var M: TMachine; const Name: string): Integer;
 
