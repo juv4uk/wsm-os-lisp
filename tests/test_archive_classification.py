@@ -1129,6 +1129,62 @@ def main():
 """
         self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
 
+    def test_ast_coverage_rejects_nonempty_loop_target_shadow(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    for verify_alpha in [None]:
+        verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
+    def test_ast_coverage_does_not_shadow_on_guaranteed_empty_loop(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    for verify_alpha in []:
+        pass
+    verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            [],
+        )
+
+    def test_ast_coverage_counts_direct_call_for_unrelated_loop_target(self):
+        source = """def verify_alpha():
+    pass
+
+def main():
+    for item in [None]:
+        verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            [],
+        )
+
+    def test_ast_coverage_shadows_target_for_unknown_iterable_without_counting_body(self):
+        source = """def verify_alpha():
+    pass
+
+def values():
+    return []
+
+def main():
+    for verify_alpha in values():
+        verify_alpha()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_alpha"],
+        )
+
     def test_ast_coverage_ignores_nested_defs_async_defs_and_lambdas(self):
         source = """def verify_nested():
     pass
