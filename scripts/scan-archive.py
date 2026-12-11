@@ -3,6 +3,7 @@
 from __future__ import annotations
 import ast
 
+import ast
 import json
 import re
 import fnmatch
@@ -864,6 +865,65 @@ env -S 'ONLY_ASSIGNMENT=1'
     print("ARCHIVE-SCANNER-ENV-SPLIT-TESTS-PASS: 8/8")
 
 
+def uncovered_verify_functions(source: str) -> list[str]:
+    """Return top-level verify_* functions not directly called by main()."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        raise ScanError(f"cannot parse scanner self-tests: {exc}") from exc
+
+    functions = [
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
+    verify_names = {
+        node.name for node in functions if node.name.startswith("verify_")
+    }
+    main_nodes = [node for node in functions if node.name == "main"]
+    if len(main_nodes) != 1:
+        raise ScanError(
+            f"expected exactly one top-level main(), found {len(main_nodes)}"
+        )
+    if not verify_names:
+        raise ScanError("no top-level verify_* self-test functions were found")
+
+    direct_calls = set()
+    for statement in main_nodes[0].body:
+        if (
+            isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Call)
+            and isinstance(statement.value.func, ast.Name)
+            and statement.value.func.id.startswith("verify_")
+        ):
+            direct_calls.add(statement.value.func.id)
+
+    undefined = sorted(direct_calls - verify_names)
+    if undefined:
+        raise ScanError(
+            "main() invokes undefined verify_* function(s): "
+            + ", ".join(undefined)
+        )
+    return sorted(verify_names - direct_calls)
+
+
+def verify_main_selftest_coverage() -> None:
+    """Fail closed if any top-level verify_* self-test is not called by main()."""
+    source = Path(__file__).read_text(encoding="utf-8")
+    missing = uncovered_verify_functions(source)
+    if missing:
+        raise ScanError(
+            "main() does not directly invoke verify_* self-test(s): "
+            + ", ".join(missing)
+        )
+    tree = ast.parse(source)
+    count = sum(
+        1 for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name.startswith("verify_")
+    )
+    print(f"ARCHIVE-SCANNER-VERIFY-COVERAGE-PASS: {count}/{count} verify_* function(s) called by main()")
+
+
 def verify_source_dot_execution():
     """Recognize exact direct source/dot invocations without transitive inference."""
     commands = """ . scripts/test-dot.sh
@@ -940,6 +1000,7 @@ def main():
     verify_inline_probe_wiring()
     verify_source_dot_execution()
     verify_env_split_string_execution()
+    verify_main_selftest_coverage()
 
     paths = [x for x in git("ls-files", "-z").split("\0") if x and not x.startswith(("external/", "artifacts/", "target/"))]
     todos = []
