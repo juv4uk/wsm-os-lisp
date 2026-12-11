@@ -290,9 +290,38 @@ def _unwrap_simple_execution_wrappers(tokens):
             index = 0
             while index < len(args) and assignment.fullmatch(args[index]):
                 index += 1
-            if index >= len(args) or args[index].startswith("-"):
+
+            if index < len(args) and args[index] in {"-S", "--split-string"}:
+                if index + 1 >= len(args):
+                    return None
+                split_operand = args[index + 1]
+                trailing_args = args[index + 2:]
+            elif index < len(args) and args[index].startswith("--split-string="):
+                split_operand = args[index].split("=", 1)[1]
+                trailing_args = args[index + 1:]
+            else:
+                if index >= len(args) or args[index].startswith("-"):
+                    return None
+                remaining = args[index:]
+                continue
+
+            # Do not evaluate shell syntax, variable expansion, substitutions,
+            # or command expressions. shlex only tokenizes a constrained
+            # quoted command string; malformed quotes fail closed.
+            try:
+                split_tokens = shlex.split(split_operand, posix=True)
+            except ValueError:
                 return None
-            remaining = args[index:]
+            if not split_tokens:
+                return None
+
+            split_index = 0
+            while split_index < len(split_tokens) and assignment.fullmatch(split_tokens[split_index]):
+                split_index += 1
+            if split_index >= len(split_tokens):
+                return None
+
+            remaining = split_tokens[split_index:] + trailing_args
             continue
 
         if wrapper == "timeout":
