@@ -1259,6 +1259,76 @@ def main():
             ["verify_alpha"],
         )
 
+    def test_ast_coverage_counts_eager_outer_iterable_calls(self):
+        sources = {
+            "list": """def verify_list_iter():
+    return [1]
+
+def main():
+    [item for item in verify_list_iter()]
+""",
+            "set": """def verify_set_iter():
+    return [1]
+
+def main():
+    {item for item in verify_set_iter()}
+""",
+            "dict": """def verify_dict_iter():
+    return [1]
+
+def main():
+    {item: item for item in verify_dict_iter()}
+""",
+            "generator": """def verify_generator_iter():
+    return [1]
+
+def main():
+    (item for item in verify_generator_iter())
+""",
+        }
+        for label, source in sources.items():
+            with self.subTest(comprehension=label):
+                self.assertEqual(archive_scan.uncovered_verify_functions(source), [])
+
+    def test_ast_coverage_does_not_count_deferred_comprehension_calls(self):
+        sources = {
+            "element": """def verify_element():
+    return 1
+
+def main():
+    [verify_element() for item in [1]]
+""",
+            "filter": """def verify_filter():
+    return True
+
+def main():
+    [item for item in [1] if verify_filter()]
+""",
+            "nested-iterable": """def verify_nested_iter():
+    return [1]
+
+def main():
+    [inner for outer in [1] for inner in verify_nested_iter()]
+""",
+            "generator-element": """def verify_deferred_element():
+    return 1
+
+def main():
+    (verify_deferred_element() for item in [1])
+""",
+        }
+        for label, source in sources.items():
+            with self.subTest(comprehension=label):
+                expected = next(
+                    line.split("def ", 1)[1].split("(", 1)[0]
+                    for line in source.splitlines()
+                    if line.startswith("def verify_")
+                )
+                self.assertEqual(
+                    archive_scan.uncovered_verify_functions(source),
+                    [expected],
+                )
+
     def test_ast_coverage_ignores_comprehension_local_target_shadow(self):
         source = """def verify_alpha():
     pass
