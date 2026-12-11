@@ -195,10 +195,24 @@ def read_cml_pin(repo_root: Path) -> str | None:
 
 def read_target_contract_pin(repo_root: Path) -> str | None:
     """Read SHA-256 of the pinned neutral target projection."""
-    return _read_pin(
-        repo_root / "target-abi-pin.lisp",
-        r'^[ ]+[(]projection-sha256 [.] "([0-9a-f]{64})"[)][)]
-    )
+    path = repo_root / "target-abi-pin.lisp"
+    try:
+        source = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+    matches: list[str] = []
+    for line in source.splitlines():
+        if "(projection-sha256" not in line:
+            continue
+        _, first_quote, rest = line.partition('"')
+        value, second_quote, tail = rest.partition('"')
+        if not first_quote or not second_quote or tail.strip() != "))":
+            return None
+        if not _is_lower_hex(value, SHA256_LENGTH):
+            return None
+        matches.append(value)
+    return matches[0] if len(matches) == 1 else None
 
 
 def _stage_case(
