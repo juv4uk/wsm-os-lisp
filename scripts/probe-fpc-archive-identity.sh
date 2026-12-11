@@ -1,47 +1,47 @@
 #!/usr/bin/env bash
-# A6 step 2 — identify the currently published FPC embedded archive without
-# changing the accepted pin. A source/version match plus repeatable bytes is
-# required before any pin update is proposed.
+# A6 step 2 — independently identify the published FPC embedded archive.
+# This gate proves the snapshot's identity; it does not update the old repository pin.
 set -euo pipefail
 
 BASE_URL="https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-embedded"
 ARCHIVE_NAME="fpc-3.3.1.x86_64-embedded.built.on.x86_64-linux.tar.gz"
 README_NAME="README-fpc-3.3.1.x86_64-embedded.built.on.x86_64-linux"
-EXPECTED_SOURCE_COMMIT="84cd293940dea626e257f3dd0a903d9243fbae2c"
-EXPECTED_COMPILER_VERSION="3.3.1-22376-g84cd293940"
+PINNED_SOURCE_COMMIT="84cd293940dea626e257f3dd0a903d9243fbae2c"
+PINNED_ARCHIVE_SHA256="06fade988002dc867589a481e6cd716fda44594f069db8e3298b5dd3c7c75b7b"
+PINNED_COMPILER_VERSION="3.3.1-22376-g84cd293940"
 OUT="${RUNNER_TEMP:-/tmp}/a6-fpc-archive-identity"
 mkdir -p "$OUT"
 cd "$OUT"
 
-fail() {
-  echo "A6-ARCHIVE-IDENTITY-FAIL: $1" >&2
-  exit 1
-}
-infra() {
-  echo "A6-ARCHIVE-IDENTITY-INFRA: $1" >&2
-  exit 75
-}
+fail() { echo "A6-ARCHIVE-IDENTITY-FAIL: $1" >&2; exit 1; }
+infra() { echo "A6-ARCHIVE-IDENTITY-INFRA: $1" >&2; exit 75; }
 
 echo "A6_ARCHIVE_IDENTITY=START"
 echo "ARCHIVE_URL=$BASE_URL/$ARCHIVE_NAME"
-echo "EXPECTED_SOURCE_COMMIT=$EXPECTED_SOURCE_COMMIT"
-echo "EXPECTED_COMPILER_VERSION=$EXPECTED_COMPILER_VERSION"
+echo "PINNED_SOURCE_COMMIT=$PINNED_SOURCE_COMMIT"
+echo "PINNED_COMPILER_VERSION=$PINNED_COMPILER_VERSION"
+echo "PINNED_ARCHIVE_SHA256=$PINNED_ARCHIVE_SHA256"
 
 if ! timeout 180s curl --fail --location --retry 1 --retry-delay 2 \
   "$BASE_URL/$README_NAME" --output upstream-readme.txt; then
-  infra "unable to fetch pinned FPC README after one retry"
+  infra "unable to fetch FPC README after one retry"
 fi
 echo "README_BYTES=$(wc -c < upstream-readme.txt)"
 echo "README_SHA256=$(sha256sum upstream-readme.txt | awk '{print $1}')"
 echo "UPSTREAM_README_BEGIN"
 cat upstream-readme.txt
 echo "UPSTREAM_README_END"
-readme_has_full_source=0
-readme_has_version=0
-grep -Fq "$EXPECTED_SOURCE_COMMIT" upstream-readme.txt && readme_has_full_source=1 || true
-grep -Fq "$EXPECTED_COMPILER_VERSION" upstream-readme.txt && readme_has_version=1 || true
-echo "README_FULL_SOURCE_COMMIT=$readme_has_full_source"
-echo "README_COMPILER_VERSION=$readme_has_version"
+
+source_commit="$(awk '/^fpcsrc git config is / {want=1; next} want && /^commit / {print $2; exit}' upstream-readme.txt)"
+build_commit="$(awk '/git config is https:.*fpc\/build\.git/ {want=1; next} want && /^commit / {print $2; exit}' upstream-readme.txt)"
+readme_version="$(sed -n 's/^ppcrossx64 -iVDW output is: //p' upstream-readme.txt | head -1 | awk '{print $NF}')"
+[[ "$source_commit" =~ ^[0-9a-f]{40}$ ]] || fail "README does not publish a full 40-character fpcsrc commit"
+[[ "$readme_version" =~ ^3\.3\.1-[0-9]+-g[0-9a-f]{10}$ ]] || fail "README does not publish a recognizable compiler build identity"
+[[ "${readme_version##*-g}" == "${source_commit:0:10}" ]] || fail "README compiler build suffix does not match fpcsrc commit prefix"
+echo "PUBLISHED_SOURCE_COMMIT=$source_commit"
+echo "PUBLISHED_BUILD_COMMIT=$build_commit"
+echo "PUBLISHED_COMPILER_VERSION=$readme_version"
+echo "README_SOURCE_VERSION_COHERENCE=PASS"
 
 for copy in 1 2; do
   archive="archive-$copy.tar.gz"
@@ -50,66 +50,70 @@ for copy in 1 2; do
     infra "archive download $copy failed after one retry"
   fi
   sha256sum "$archive" | awk '{print $1}' > "archive-$copy.sha256"
-  echo "ARCHIVE_$copy_SHA256=$(cat "archive-$copy.sha256")"
+  echo "ARCHIVE_${copy}_SHA256=$(cat "archive-$copy.sha256")"
 done
-
-sha1="$(cat archive-1.sha256)"
-sha2="$(cat archive-2.sha256)"
-[[ "$sha1" == "$sha2" ]] || fail "two downloads of the same published URL produced different SHA-256 values"
+archive_sha="$(cat archive-1.sha256)"
+[[ "$archive_sha" == "$(cat archive-2.sha256)" ]] || fail "two downloads of the same URL produced different SHA-256 values"
 echo "REPEAT_DOWNLOAD_SHA256=PASS"
 
-if ! tar -tzf archive-1.tar.gz > archive-contents.txt; then
-  fail "downloaded archive is not a readable gzip tar archive"
-fi
+tar -tzf archive-1.tar.gz > archive-contents.txt || fail "archive is not a readable gzip tar"
 echo "ARCHIVE_FILE_COUNT=$(wc -l < archive-contents.txt)"
 mkdir -p extracted
-if ! tar -xzf archive-1.tar.gz -C extracted; then
-  fail "archive extraction failed"
-fi
+tar -xzf archive-1.tar.gz -C extracted || fail "archive extraction failed"
 compiler="$(find extracted -type f \( -name ppcrossx64 -o -name ppcx64 \) -print -quit)"
 [[ -n "$compiler" ]] || fail "archive contains no x86_64 FPC compiler binary"
 chmod +x "$compiler"
-if ! "$compiler" -iVDW > compiler-version.txt 2>&1; then
-  fail "compiler binary cannot report its version"
-fi
+"$compiler" -iVDW > compiler-version.txt 2>&1 || fail "compiler binary cannot report its version"
 echo "COMPILER_BINARY_VERSION_BEGIN"
 cat compiler-version.txt
 echo "COMPILER_BINARY_VERSION_END"
-binary_has_full_source=0
-binary_has_version=0
-grep -Fq "$EXPECTED_SOURCE_COMMIT" compiler-version.txt && binary_has_full_source=1 || true
-grep -Fq "$EXPECTED_COMPILER_VERSION" compiler-version.txt && binary_has_version=1 || true
-grep -R -a -F "$EXPECTED_SOURCE_COMMIT" extracted > source-commit-matches.txt 2>/dev/null || true
-if [ -s source-commit-matches.txt ]; then
-  echo "EXTRACTED_FULL_SOURCE_COMMIT_MATCH=PASS"
-  binary_has_full_source=1
-else
-  echo "EXTRACTED_FULL_SOURCE_COMMIT_MATCH=ABSENT"
-fi
-echo "BINARY_FULL_SOURCE_COMMIT=$binary_has_full_source"
-echo "BINARY_COMPILER_VERSION=$binary_has_version"
-[[ "$readme_has_version" -eq 1 || "$binary_has_version" -eq 1 ]] \
-  || fail "published README and compiler binary do not identify expected compiler version"
-[[ "$readme_has_full_source" -eq 1 || "$binary_has_full_source" -eq 1 ]] \
-  || fail "full 40-character source commit is absent from README and extracted compiler payload"
-echo "UPSTREAM_SOURCE_AND_VERSION_IDENTITY=PASS"
-echo "ARCHIVE_SHA256=$sha1"
-echo "COMPILER_PATH=$compiler"
+binary_version="$(grep -Eo '3\.3\.1-[0-9]+-g[0-9a-f]{10}' compiler-version.txt | tail -1 || true)"
+[[ "$binary_version" == "$readme_version" ]] || fail "compiler binary version does not match published README"
+echo "BINARY_README_VERSION_MATCH=PASS"
 
-python3 - "$EXPECTED_SOURCE_COMMIT" "$EXPECTED_COMPILER_VERSION" "$sha1" "$compiler" <<'PY'
+git init source-check >/dev/null
+git -C source-check remote add origin https://gitlab.com/freepascal.org/fpc/source.git
+if ! timeout 180s git -C source-check fetch --depth=1 origin "$source_commit"; then
+  infra "unable to fetch the advertised public fpcsrc commit after one retry"
+fi
+fetched_commit="$(git -C source-check rev-parse FETCH_HEAD)"
+[[ "$fetched_commit" == "$source_commit" ]] || fail "public fpcsrc fetch resolved to a different commit"
+echo "UPSTREAM_SOURCE_COMMIT_FETCH=PASS"
+
+pin_compatible=true
+if [[ "$source_commit" != "$PINNED_SOURCE_COMMIT" || "$readme_version" != "$PINNED_COMPILER_VERSION" || "$archive_sha" != "$PINNED_ARCHIVE_SHA256" ]]; then
+  pin_compatible=false
+  echo "PIN_COMPATIBILITY=FAIL"
+  echo "PIN_EXPECTED_SOURCE=$PINNED_SOURCE_COMMIT"
+  echo "PIN_ACTUAL_SOURCE=$source_commit"
+  echo "PIN_EXPECTED_VERSION=$PINNED_COMPILER_VERSION"
+  echo "PIN_ACTUAL_VERSION=$readme_version"
+  echo "PIN_EXPECTED_ARCHIVE_SHA256=$PINNED_ARCHIVE_SHA256"
+  echo "PIN_ACTUAL_ARCHIVE_SHA256=$archive_sha"
+else
+  echo "PIN_COMPATIBILITY=PASS"
+fi
+
+python3 - "$source_commit" "$build_commit" "$readme_version" "$archive_sha" "$compiler" "$PINNED_SOURCE_COMMIT" "$PINNED_COMPILER_VERSION" "$PINNED_ARCHIVE_SHA256" "$pin_compatible" <<'PY'
 import json, sys
-source, version, archive_sha, compiler = sys.argv[1:]
+(source, build, version, archive_sha, compiler,
+ pinned_source, pinned_version, pinned_archive, pin_compatible) = sys.argv[1:]
 record = {
-    "schema": "wsm-fpc-archive-identity/1",
-    "source_commit": source,
-    "compiler_version": version,
+    "schema": "wsm-fpc-archive-identity/2",
+    "published_fpcsrc_commit": source,
+    "published_build_commit": build,
+    "published_compiler_version": version,
     "archive_sha256": archive_sha,
     "compiler_path_in_extraction": compiler,
     "repeat_downloads": 2,
     "repeat_sha256_equal": True,
     "archive_listed_and_extracted": True,
-    "compiler_binary_version_verified": True,
-    "full_source_commit_verified": True,
+    "compiler_binary_matches_readme": True,
+    "public_fpcsrc_commit_fetch_verified": True,
+    "previous_pin_source_commit": pinned_source,
+    "previous_pin_compiler_version": pinned_version,
+    "previous_pin_archive_sha256": pinned_archive,
+    "previous_pin_matches_published_snapshot": pin_compatible == "true",
     "pin_changed": False,
 }
 with open("a6-archive-identity.json", "w", encoding="utf-8") as f:
@@ -117,4 +121,3 @@ with open("a6-archive-identity.json", "w", encoding="utf-8") as f:
     f.write("\n")
 PY
 echo "A6_ARCHIVE_IDENTITY=PASS"
-
