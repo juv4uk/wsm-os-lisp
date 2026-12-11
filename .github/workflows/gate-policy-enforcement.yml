@@ -1,0 +1,47 @@
+# A8 «Політика без зубів» — один workflow, один gate.
+name: GATE policy-enforcement
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/gate-policy-enforcement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Прогнати check-policy-enforcement.py
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          python3 scripts/check-policy-enforcement.py > policy.log 2>&1
+          code=$?
+          echo "--- raw tail ---"
+          tail -6 policy.log
+          echo "--- end ---"
+          if [ $code -eq 0 ] && grep -q 'POLICY-ENFORCEMENT-PASS' policy.log; then
+            line=$(grep 'POLICY-ENFORCEMENT-PASS' policy.log | tail -1)
+            echo "RESULT: PASS $line"
+            echo "RESULT: PASS $line" > evidence/result.txt
+          else
+            why=$(grep -vE '^\s*$' policy.log | tail -1)
+            echo "RESULT: FAIL exit=$code :: $why"
+            echo "RESULT: FAIL exit=$code :: $why" > evidence/result.txt
+          fi
+          sha256sum scripts/check-policy-enforcement.py policy-enforcement.lisp \
+            > evidence/digests.txt 2>/dev/null || sha256sum scripts/check-policy-enforcement.py > evidence/digests.txt
+          cat evidence/digests.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-policy-enforcement
+          path: evidence/
