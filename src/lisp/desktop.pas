@@ -15,8 +15,8 @@ unit Desktop;
 
 interface
 
-uses, SysUtils;
-  Region, Surface, ViewTree;
+uses
+  SysUtils, Region, Surface, ViewTree;
 
 type
   TEventKind = (ekNone, ekMouseDown, ekMouseUp, ekMouseMove,
