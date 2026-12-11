@@ -776,6 +776,31 @@ def main():
             ["verify_conditional"],
         )
 
+    def test_ast_coverage_ignores_calls_inside_dormant_nested_helpers(self):
+        source = """def verify_nested():
+    pass
+
+def main():
+    def dormant_helper():
+        verify_nested()
+"""
+        self.assertEqual(
+            archive_scan.uncovered_verify_functions(source),
+            ["verify_nested"],
+        )
+
+    def test_ast_coverage_accepts_unconditional_main_call_with_nested_decoy(self):
+        source = """def verify_live():
+    pass
+
+def main():
+    verify_live()
+    def dormant_helper():
+        verify_missing()
+"""
+        with self.assertRaises(archive_scan.ScanError):
+            archive_scan.uncovered_verify_functions(source)
+
     def test_ast_coverage_fails_closed_for_syntax_error_or_missing_main(self):
         with self.assertRaises(archive_scan.ScanError):
             archive_scan.uncovered_verify_functions("def verify_bad(:\n")
