@@ -8,6 +8,8 @@ on:
       - ".github/workflows/a8-policy-enforcement.yml"
       - "scripts/check-policy-enforcement.py"
       - "policy-enforcement.lisp"
+      - "scripts/check-language-policy.sh"
+      - "repo.lisp"
 
 permissions:
   contents: read
@@ -36,6 +38,7 @@ jobs:
           python3 - "$rc" "$LOG" <<'PY'
           import hashlib
           import json
+          import os
           import subprocess
           import sys
           from pathlib import Path
@@ -46,6 +49,8 @@ jobs:
               ".github/workflows/a8-policy-enforcement.yml",
               "scripts/check-policy-enforcement.py",
               "policy-enforcement.lisp",
+              "scripts/check-language-policy.sh",
+              "repo.lisp",
           ]
           sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
           manifest = {
@@ -55,6 +60,12 @@ jobs:
               "commit": subprocess.check_output(
                   ["git", "rev-parse", "HEAD"], text=True
               ).strip(),
+              "run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "run_url": (
+                  f"{os.environ['GITHUB_SERVER_URL']}/"
+                  f"{os.environ['GITHUB_REPOSITORY']}/actions/runs/"
+                  f"{os.environ['GITHUB_RUN_ID']}"
+              ),
               "gate": "PASS" if rc == 0 else "FAIL",
               "exit_code": rc,
               "inputs_sha256": {p: sha(p) for p in inputs},

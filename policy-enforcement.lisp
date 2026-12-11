@@ -202,7 +202,7 @@
   (policy
    (id open-language-policy)
    (claim "No programming language is prohibited by name or source directory.")
-   (enforcement literal "docs/ADR-009-OPEN-LANGUAGE-AND-CODE-REUSE.md" "No blanket language bans")
+   (enforcement literal "scripts/check-language-policy.sh" "grep -Fq \"(production-languages unrestricted)\" repo.lisp")
    (witness runtime)
    (gate "scripts/check-language-policy.sh")
    (status proved))
