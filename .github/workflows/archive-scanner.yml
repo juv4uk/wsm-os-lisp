@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/archive-scanner.yml"
       - "scripts/scan-archive.py"
+      - "tests/test_archive_scan.py"
       - "tests/test_archive_scanner.py"
 
 permissions:
@@ -20,6 +21,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Run archive marker regression tests
+        run: python3 -m unittest discover -s tests -p 'test_archive_scan.py' -v
 
       - name: Test archive scanner marker recognition
         run: python3 -m unittest discover -s tests -p 'test_archive_scanner.py'
