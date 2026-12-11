@@ -84,7 +84,8 @@ jobs:
           python3 docs/reference/heap_ref.py
           python3 docs/reference/windows_ref.py
           python3 docs/reference/framebuffer_ref.py
-          python3 docs/reference/ulisp_core_ref.py | tee "$RUNNER_TEMP/ulisp_core_ref.log"
+          python3 docs/reference/ulisp_core_ref.py
+          python3 docs/reference/ulisp_ffi_ref.py | tee "$RUNNER_TEMP/ulisp_core_ref.log"
 
       - name: Compile and run all Pascal GUI reference tests
         shell: bash
