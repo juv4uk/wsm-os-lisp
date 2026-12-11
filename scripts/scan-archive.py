@@ -112,20 +112,79 @@ def has_legacy_inventory_row(rel, legacy_doc):
     return False
 
 
-def classify_test_wiring(test_paths, workflows, legacy_doc):
-    """Separate statically wired, explicitly legacy, and still-unverified tests."""
+def workflow_run_commands(workflow_text):
+    """Extract command bodies from Actions run: keys, excluding trigger metadata."""
+    lines = workflow_text.splitlines()
+    commands = []
+    index = 0
+    block_indicators = {"|", "|-", "|+", ">", ">-", ">+"}
+    while index < len(lines):
+        match = re.match(r"^(\s*)run:\s*(.*)$", lines[index])
+        if not match:
+            index += 1
+            continue
+        base_indent = len(match.group(1))
+        body = match.group(2).strip()
+        if body and body not in block_indicators:
+            commands.append(body)
+            index += 1
+            continue
+        index += 1
+        while index < len(lines):
+            line = lines[index]
+            indent = len(line) - len(line.lstrip())
+            if line.strip() and indent <= base_indent:
+                break
+            commands.append(line)
+            index += 1
+    return "\n".join(commands)
+
+
+def command_executes_path(path, commands):
+    """Treat only executable-looking run: command references as direct witnesses."""
+    path = Path(path).as_posix()
+    token = re.compile(
+        r"(?<![A-Za-z0-9_./-])" + re.escape(path) + r"(?![A-Za-z0-9_./-])"
+    )
+    non_execution = {
+        "echo", "printf", "cat", "grep", "rg", "sed", "awk", "sha256sum",
+        "cp", "mv", "mkdir", "rm", "ls", "pwd", "find", "head", "tail",
+    }
+    for line in commands.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or not token.search(stripped):
+            continue
+        segments = re.split(r"(?<!\\)(?:&&|\|\||[;|])", stripped)
+        for segment in segments:
+            segment = segment.strip()
+            if not segment or segment.startswith("#") or not token.search(segment):
+                continue
+            command = segment.split(None, 1)[0].lstrip("([{").rsplit("/", 1)[-1].strip("'\"")
+            if command not in non_execution:
+                return True
+    return False
+
+
+def classify_test_wiring(test_paths, run_commands, legacy_doc):
+    """Separate directly executed, explicitly legacy, and still-unverified tests."""
+    wired_tests = []
     legacy_tests = []
     test_candidates = []
     for path in test_paths:
-        wired = path in workflows
+        wired = command_executes_path(path, run_commands)
         legacy = has_legacy_inventory_row(path, legacy_doc)
         if wired and legacy:
             raise ScanError(
-                f"{path} is both statically wired in a workflow and marked legacy"
+                f"{path} is both directly invoked by a workflow run command and marked legacy"
             )
         if wired:
-            continue
-        if legacy:
+            wired_tests.append({
+                "kind": "test-wiring",
+                "status": ":verified-workflow-run",
+                "path": path,
+                "evidence": "exact path occurs in a GitHub Actions run: command",
+            })
+        elif legacy:
             legacy_tests.append({
                 "kind": "test-wiring-disposition",
                 "status": ":verified-legacy",
@@ -137,42 +196,53 @@ def classify_test_wiring(test_paths, workflows, legacy_doc):
                 "kind": "test-wiring",
                 "status": ":unverified",
                 "path": path,
-                "reason": "not statically named in workflow and no exact legacy inventory row; indirect invocation may exist",
+                "reason": "not invoked in a workflow run: command and no exact legacy inventory row; indirect invocation may exist",
             })
-    return legacy_tests, test_candidates
+    return wired_tests, legacy_tests, test_candidates
 
 
 def verify_test_wiring_classifier():
-    """Prove legacy rows are exact first-cell dispositions, not loose mentions."""
+    """Prove trigger paths, comments and prose are not execution witnesses."""
+    workflow = """on:
+  push:
+    paths:
+      - "tests/path-only.py"
+jobs:
+  verify:
+    steps:
+      - name: Run tests
+        run: |
+          python3 tests/test-active.py
+          bash scripts/test-wired.sh
+          # python3 tests/commented.py
+          echo "python3 tests/echo.py"
+"""
     legacy_doc = (
         "| Script | Legacy reason | Successor |\n"
         "|---|---|---|\n"
-        "| `test-repl-serial.py` | old REPL runtime | — (історія) |\n"
-        "| `old-runner.sh` | mentions `test-active.py` in a later cell | — |\n"
+        "| \x60test-repl-serial.py\x60 | old REPL runtime | — (історія) |\n"
+        "| \x60old-runner.sh\x60 | mentions \x60test-active.py\x60 in a later cell | — |\n"
     )
     paths = [
         "scripts/test-repl-serial.py",
-        "scripts/test-active.py",
-        "scripts/test-wired.py",
+        "tests/path-only.py",
+        "tests/test-active.py",
+        "scripts/test-wired.sh",
+        "tests/commented.py",
+        "tests/echo.py",
     ]
-    legacy, candidates = classify_test_wiring(
-        paths,
-        "name: fixture workflow\n  - scripts/test-wired.py\n",
-        legacy_doc,
-    )
+    commands = workflow_run_commands(workflow)
+    wired, legacy, candidates = classify_test_wiring(paths, commands, legacy_doc)
+    wired_paths = [item["path"] for item in wired]
     legacy_paths = [item["path"] for item in legacy]
     candidate_paths = [item["path"] for item in candidates]
+    if wired_paths != ["tests/test-active.py", "scripts/test-wired.sh"]:
+        raise ScanError(f"workflow execution fixture mismatch: {wired_paths!r}")
     if legacy_paths != ["scripts/test-repl-serial.py"]:
-        raise ScanError(
-            "legacy test disposition fixture failed: "
-            f"expected ['scripts/test-repl-serial.py'], got {legacy_paths!r}"
-        )
-    if candidate_paths != ["scripts/test-active.py"]:
-        raise ScanError(
-            "test wiring candidate fixture failed: "
-            f"expected ['scripts/test-active.py'], got {candidate_paths!r}"
-        )
-    print("ARCHIVE-SCANNER-TEST-WIRING-TESTS-PASS: 3/3")
+        raise ScanError(f"legacy test disposition fixture mismatch: {legacy_paths!r}")
+    if candidate_paths != ["tests/path-only.py", "tests/commented.py", "tests/echo.py"]:
+        raise ScanError(f"unverified test fixture mismatch: {candidate_paths!r}")
+    print("ARCHIVE-SCANNER-WORKFLOW-WIRING-TESTS-PASS: 3/3")
 
 
 def comment_segments(rel, source):
@@ -382,6 +452,7 @@ def main():
             pin_findings.append({"kind": "pin-match", "status": ":verified", "path": path, "manifest": manifest, "commit": sha})
 
     workflows = "\n".join(read(p) for p in paths if p.startswith(".github/workflows/") and Path(p).suffix.lower() in {".yml", ".yaml"})
+    run_commands = workflow_run_commands(workflows)
     test_paths = [
         p for p in paths
         if (p.startswith("tests/") or (p.startswith("scripts/test-") and Path(p).suffix.lower() in {".sh", ".py"}))
@@ -389,7 +460,7 @@ def main():
     ]
     legacy_doc_path = "docs/LEGACY-PRE-ADR004-SCRIPTS.md"
     legacy_doc = read(legacy_doc_path) if (ROOT / legacy_doc_path).is_file() else ""
-    legacy_tests, test_candidates = classify_test_wiring(test_paths, workflows, legacy_doc)
+    wired_tests, legacy_tests, test_candidates = classify_test_wiring(test_paths, run_commands, legacy_doc)
 
     head = git("rev-parse", "HEAD").strip()
     report = {
@@ -400,12 +471,14 @@ def main():
         "documentation_candidates": doc_candidates,
         "pin_findings": pin_findings,
         "pin_integrity_errors": pin_errors,
+        "workflow_wired_tests": wired_tests,
         "test_wiring_candidates": test_candidates,
         "legacy_test_dispositions": legacy_tests,
         "summary": {
             "todo_markers": len(todos),
             "documentation_candidates_unverified": len(doc_candidates),
             "pin_integrity_errors": len(pin_errors),
+            "workflow_wired_tests_verified": len(wired_tests),
             "test_wiring_candidates_unverified": len(test_candidates),
             "legacy_test_dispositions_verified": len(legacy_tests),
         },
@@ -417,7 +490,7 @@ def main():
     print("ARCHIVE-SCAN-SUMMARY: " + " ".join(f"{key}={value}" for key, value in report["summary"].items()))
     for error in pin_errors:
         print("PIN-INTEGRITY-FAIL: " + error)
-    for item in (todos + doc_candidates + pin_findings + legacy_tests + test_candidates)[:60]:
+    for item in (todos + doc_candidates + pin_findings + wired_tests + legacy_tests + test_candidates)[:60]:
         print("FINDING: " + json.dumps(item, ensure_ascii=False, sort_keys=True))
     result = "FAIL" if pin_errors else "PASS"
     print("RESULT: " + result)
