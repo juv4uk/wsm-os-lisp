@@ -21,6 +21,16 @@
  ))
  (tasks .
   (
+   ("LISP-MACHINE-15-AGENT-READINESS-AUDIT" .
+    ((priority . 10.0)
+     (level . lisp)
+     (user-journey . (owner maintainer machine-user))
+     (evidence-plan . "Run fifteen independent GitHub Actions matrix lanes A1-A15. Each lane inventories one machine subsystem, records source/evidence paths and SHA-256 values, and uploads a lane report; the coordinator validates all fifteen reports and emits an aggregate digest.")
+     (fail-safely . ("This is a static readiness inventory, not a runtime PASS for the whole Lisp machine." "A missing file or evidence reference must be recorded as missing/NOT_VERIFIED, never inferred as implemented." "A failed/missing matrix lane must fail the aggregate gate; do not cancel sibling lanes."))
+     (origin . wsm-os-lisp)
+     (runner-workplan . (:agent A15 :agents (A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 A14 A15) :step 1 :workflow ".github/workflows/lisp-machine-15-agent-audit.yml" :expected "PASS|FAIL" :artifact "evidence/lisp-machine-audit/aggregate.digest" :status :planned))
+     (description . "Execute a 15-lane runner-based readiness inventory of the Lisp Machine. RESULT: PASS means all audit lanes produced and aggregated evidence; each subsystem's own maturity remains separately classified in the reports.")))
+
    ("LISP-MACHINE-HOSTED-STEP1-RUNNER-GATE" .
     ((priority . 10.0)
      (level . pascal)
