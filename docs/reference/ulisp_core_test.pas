@@ -1,214 +1,205 @@
 program ulisp_core_test;
 
-{$mode objfpc}{$H+}{$J-}
+{$mode objfpc}{$H+}
 
 uses
   SysUtils, ulisp_core;
 
-type
-  TCellArray = array of TCell;
-
 var
-  Passed: LongInt;
-  Failed: LongInt;
+  Passed: LongInt = 0;
+  Failed: LongInt = 0;
 
-procedure Check(const Name: ShortString; Condition: Boolean);
+procedure Check(const AName: string; ACondition: Boolean);
 begin
-  if Condition then
+  if ACondition then
   begin
     Inc(Passed);
-    WriteLn('PASS ', Name);
+    WriteLn('PASS ', AName);
   end
   else
   begin
     Inc(Failed);
-    WriteLn('FAIL ', Name);
+    WriteLn('FAIL ', AName);
   end;
 end;
 
-function S(M: TLisp; const Name: string): TCell;
+function RaisesEval(M: TLisp; AExpression, AEnvironment: TCell): Boolean;
 begin
-  Result := M.MakeSym(Name);
-end;
-
-function I(M: TLisp; Value: Int64): TCell;
-begin
-  Result := M.MakeInt(Value);
-end;
-
-function Form(M: TLisp; const Items: array of TCell): TCell;
-var
-  Index: LongInt;
-begin
-  Result := NIL_CELL;
-  for Index := High(Items) downto 0 do
-    Result := M.Cons(Items[Index], Result);
-end;
-
-function EvalGlobal(M: TLisp; const Expression: TCell): TCell;
-begin
-  { Global is fetched for every top-level form because DEFINE/SET! replace
-    the head of the global association list. }
-  Result := M.Eval(Expression, M.Global);
-end;
-
-function IsTrueSymbol(M: TLisp; const Value: TCell): Boolean;
-begin
-  Result := M.IsSym(Value) and (M.SymName(Value) = 't');
-end;
-
-procedure RunTests;
-var
-  Machine: TLisp;
-  Value, Pair, Closure, StableCons: TCell;
-  NoArgs: TCellArray;
-  IValue: LongInt;
-  Raised: Boolean;
-  HandleBefore: LongInt;
-begin
-  Machine := TLisp.Create(1024 * 1024);
+  Result := False;
   try
-    Machine.InstallPrimitives;
-
-    { 1. Symbol interning returns a stable tagged identity. }
-    Check('interned_symbol_is_stable', S(Machine, 'alpha') = S(Machine, 'alpha'));
-
-    { 2. Exact integer encoding and decoding. }
-    Check('integer_round_trip', Machine.IntValue(I(Machine, -12345)) = -12345);
-
-    { 3. Cons cell construction and access. }
-    Pair := Machine.Cons(I(Machine, 10), I(Machine, 20));
-    Check('cons_car_cdr',
-      (Machine.IntValue(Machine.Car(Pair)) = 10) and
-      (Machine.IntValue(Machine.Cdr(Pair)) = 20));
-
-    { 4. QUOTE returns the original data structure without evaluation. }
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'quote'),
-        Form(Machine, [I(Machine, 1), I(Machine, 2), I(Machine, 3)])]));
-    Check('quote_preserves_list',
-      Machine.IntValue(Machine.Car(Value)) = 1);
-    Check('quote_preserves_tail',
-      Machine.IntValue(Machine.Car(Machine.Cdr(Value))) = 2);
-
-    { 5. Primitive dispatch and nested arithmetic. }
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, '+'), I(Machine, 2), I(Machine, 3)]));
-    Check('arithmetic_add', Machine.IntValue(Value) = 5);
-
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, '*'),
-        Form(Machine, [S(Machine, '+'), I(Machine, 1), I(Machine, 2)]),
-        I(Machine, 3)]));
-    Check('arithmetic_nested', Machine.IntValue(Value) = 9);
-
-    { 6. DEFINE and SET! update the global environment. }
-    EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'define'), S(Machine, 'x'), I(Machine, 42)]));
-    Check('define_then_lookup',
-      Machine.IntValue(EvalGlobal(Machine, S(Machine, 'x'))) = 42);
-
-    EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'set!'), S(Machine, 'x'), I(Machine, 99)]));
-    Check('set_bang_updates_global',
-      Machine.IntValue(EvalGlobal(Machine, S(Machine, 'x'))) = 99);
-
-    { 7. LAMBDA creates and applies a closure. }
-    Value := EvalGlobal(Machine,
-      Form(Machine, [
-        Form(Machine, [
-          S(Machine, 'lambda'),
-          Form(Machine, [S(Machine, 'a')]),
-          Form(Machine, [S(Machine, '+'), S(Machine, 'a'), I(Machine, 1)])
-        ]),
-        I(Machine, 41)
-      ]));
-    Check('lambda_applies', Machine.IntValue(Value) = 42);
-
-    { 8. IF treats only NIL as false. }
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'if'), I(Machine, 1),
-        I(Machine, 20), I(Machine, 10)]));
-    Check('if_non_nil_branch', Machine.IntValue(Value) = 20);
-
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'if'), NIL_CELL,
-        I(Machine, 20), I(Machine, 10)]));
-    Check('if_nil_branch', Machine.IntValue(Value) = 10);
-
-    { 9. EQ, ATOM and NULL return the interned T symbol or NIL. }
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'eq'), I(Machine, 7), I(Machine, 7)]));
-    Check('eq_equal_integers', IsTrueSymbol(Machine, Value));
-
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'eq'), I(Machine, 7), I(Machine, 8)]));
-    Check('eq_unequal_integers', Machine.IsNil(Value));
-
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'atom'), I(Machine, 7)]));
-    Check('atom_integer', IsTrueSymbol(Machine, Value));
-
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'null'), NIL_CELL]));
-    Check('null_nil', IsTrueSymbol(Machine, Value));
-
-    { 10. A returned closure retains its captured lexical environment. }
-    EvalGlobal(Machine,
-      Form(Machine, [
-        S(Machine, 'define'), S(Machine, 'make-reader'),
-        Form(Machine, [
-          S(Machine, 'lambda'),
-          Form(Machine, [S(Machine, 'n')]),
-          Form(Machine, [
-            S(Machine, 'lambda'), NIL_CELL, S(Machine, 'n')
-          ])
-        ])
-      ]));
-
-    Closure := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'make-reader'), I(Machine, 5)]));
-    SetLength(NoArgs, 0);
-    Value := Machine.Apply(Closure, NoArgs, Machine.Global);
-    Check('closure_captures_environment', Machine.IntValue(Value) = 5);
-
-    { 11. Grow the cons arena, compact the heap, and retain old cell identities. }
-    StableCons := Machine.Cons(I(Machine, 123), I(Machine, 456));
-    for IValue := 1 to 2048 do
-      Machine.Cons(I(Machine, IValue), I(Machine, IValue + 1));
-
-    HandleBefore := Machine.HeapHandle;
-    Machine.Compact;
-    Check('cons_arena_grew', Machine.ConsCount > 2048);
-    Check('heap_handle_survives_compaction',
-      Machine.HeapHandle = HandleBefore);
-    Check('old_cons_survives_growth_and_compaction',
-      (Machine.IntValue(Machine.Car(StableCons)) = 123) and
-      (Machine.IntValue(Machine.Cdr(StableCons)) = 456));
-
-    Value := EvalGlobal(Machine,
-      Form(Machine, [S(Machine, 'eq'), StableCons, StableCons]));
-    Check('cons_identity_survives_compaction', IsTrueSymbol(Machine, Value));
-
-    { 12. Parsing is an explicit, named limitation in this first core slice. }
-    Raised := False;
-    try
-      Machine.Parse('42');
-    except
-      on E: ELispError do
-        Raised := True;
-    end;
-    Check('reader_reports_not_implemented', Raised);
-  finally
-    Machine.Free;
+    M.Eval(AExpression, AEnvironment);
+  except
+    on ELispError do
+      Result := True;
   end;
 end;
 
+function RaisesBadBufferWrite(M: TLisp; ABuffer: TCell): Boolean;
 begin
-  Passed := 0;
-  Failed := 0;
-  WriteLn('ulisp_core: object API and movable cons arena');
-  RunTests;
+  Result := False;
+  try
+    M.HandleBufWrite(ABuffer, 15, [1, 2]);
+  except
+    on ELispError do
+      Result := True;
+  end;
+end;
+
+var
+  M: TLisp;
+  Env: TCell;
+  A, B, C, Form, Value, Quoted, ClosureMaker, Adder, Scratch, Buffer: TCell;
+  Data: TBytes;
+  MoveCount: LongInt;
+begin
+  M := TLisp.Create(2 * 1024 * 1024);
+  try
+    M.InstallPrimitives;
+    Env := M.Global;
+
+    { Tagged immediates and canonical symbols. }
+    Check('nil_tag', M.IsNil(M.MakeNil));
+    Check('small_integer_positive', M.IntValue(M.MakeInt(12345)) = 12345);
+    Check('small_integer_negative', M.IntValue(M.MakeInt(-12345)) = -12345);
+    Check('small_integer_min', M.IntValue(M.MakeInt(LISP_INT_MIN)) = LISP_INT_MIN);
+    Check('small_integer_max', M.IntValue(M.MakeInt(LISP_INT_MAX)) = LISP_INT_MAX);
+    A := M.MakeSym('alpha');
+    B := M.MakeSym('alpha');
+    C := M.MakeSym('beta');
+    Check('symbols_are_interned', A = B);
+    Check('different_symbols_are_distinct', A <> C);
+    Check('symbol_name_roundtrip', M.SymName(A) = 'alpha');
+
+    { Cons cells and the direct S-expression constructors. }
+    C := M.Cons(M.MakeInt(11), M.MakeInt(22));
+    Check('cons_car', M.IntValue(M.Car(C)) = 11);
+    Check('cons_cdr', M.IntValue(M.Cdr(C)) = 22);
+    Check('nil_car_is_nil', M.IsNil(M.Car(M.MakeNil)));
+    Check('nil_cdr_is_nil', M.IsNil(M.Cdr(M.MakeNil)));
+
+    { quote returns the original unevaluated object. }
+    Quoted := M.Cons(M.MakeInt(7), M.Cons(M.MakeInt(8), M.MakeNil));
+    Form := M.ListOf([M.MakeSym('quote'), Quoted]);
+    Value := M.Eval(Form, Env);
+    Check('quote_preserves_identity', Value = Quoted);
+    Check('quote_preserves_data', M.IntValue(M.Car(Value)) = 7);
+
+    { Primitive application and checked integer arithmetic. }
+    Form := M.ListOf([M.MakeSym('+'), M.MakeInt(2), M.MakeInt(3), M.MakeInt(4)]);
+    Check('arithmetic_add_variadic', M.IntValue(M.Eval(Form, Env)) = 9);
+    Form := M.ListOf([M.MakeSym('-'), M.MakeInt(20), M.MakeInt(5), M.MakeInt(3)]);
+    Check('arithmetic_subtract', M.IntValue(M.Eval(Form, Env)) = 12);
+    Form := M.ListOf([M.MakeSym('*'), M.MakeInt(3), M.MakeInt(4), M.MakeInt(5)]);
+    Check('arithmetic_multiply', M.IntValue(M.Eval(Form, Env)) = 60);
+    Form := M.ListOf([M.MakeSym('/'), M.MakeInt(81), M.MakeInt(3), M.MakeInt(3)]);
+    Check('arithmetic_divide', M.IntValue(M.Eval(Form, Env)) = 9);
+    Form := M.ListOf([M.MakeSym('<'), M.MakeInt(2), M.MakeInt(3)]);
+    Check('arithmetic_less_than', M.SymName(M.Eval(Form, Env)) = 't');
+    Form := M.ListOf([M.MakeSym('='), M.MakeInt(3), M.MakeInt(3)]);
+    Check('arithmetic_numeric_equal', M.SymName(M.Eval(Form, Env)) = 't');
+    Form := M.ListOf([M.MakeSym('car'),
+      M.ListOf([M.MakeSym('cons'), M.MakeInt(31), M.MakeInt(32)])]);
+    Check('cons_car_via_eval_apply', M.IntValue(M.Eval(Form, Env)) = 31);
+
+    { cond: first true clause wins, multiple body forms run in order. }
+    Form := M.ListOf([
+      M.MakeSym('cond'),
+      M.ListOf([
+        M.ListOf([M.MakeSym('<'), M.MakeInt(2), M.MakeInt(1)]),
+        M.MakeInt(100)]),
+      M.ListOf([
+        M.ListOf([M.MakeSym('<'), M.MakeInt(1), M.MakeInt(2)]),
+        M.ListOf([M.MakeSym('+'), M.MakeInt(10), M.MakeInt(5)]),
+        M.ListOf([M.MakeSym('*'), M.MakeInt(3), M.MakeInt(5)])]),
+      M.ListOf([M.MakeSym('else'), M.MakeInt(0)])
+    ]);
+    Check('cond_selects_and_evaluates_body', M.IntValue(M.Eval(Form, Env)) = 15);
+
+    { define and set! mutate the intended lexical frame. }
+    Form := M.ListOf([M.MakeSym('define'), M.MakeSym('answer'), M.MakeInt(42)]);
+    M.Eval(Form, Env);
+    Check('define_binds_global', M.IntValue(M.Eval(M.MakeSym('answer'), Env)) = 42);
+    Form := M.ListOf([M.MakeSym('set!'), M.MakeSym('answer'), M.MakeInt(99)]);
+    M.Eval(Form, Env);
+    Check('set_updates_existing_binding', M.IntValue(M.Eval(M.MakeSym('answer'), Env)) = 99);
+
+    { Lambda evaluates every body expression and set! updates its local frame. }
+    Form := M.ListOf([
+      M.ListOf([
+        M.MakeSym('lambda'),
+        M.ListOf([M.MakeSym('x')]),
+        M.ListOf([M.MakeSym('set!'), M.MakeSym('x'),
+          M.ListOf([M.MakeSym('+'), M.MakeSym('x'), M.MakeInt(1)])]),
+        M.ListOf([M.MakeSym('+'), M.MakeSym('x'), M.MakeInt(1)])]),
+      M.MakeInt(40)
+    ]);
+    Check('lambda_multi_form_body_and_local_set', M.IntValue(M.Eval(Form, Env)) = 42);
+
+    { Lexical closure captures a heap-resident environment frame. }
+    ClosureMaker := M.ListOf([
+      M.MakeSym('lambda'),
+      M.ListOf([M.MakeSym('base')]),
+      M.ListOf([
+        M.MakeSym('lambda'),
+        M.ListOf([M.MakeSym('x')]),
+        M.ListOf([M.MakeSym('+'), M.MakeSym('base'), M.MakeSym('x')])
+      ])
+    ]);
+    M.Eval(M.ListOf([M.MakeSym('define'), M.MakeSym('make-adder'), ClosureMaker]), Env);
+    Adder := M.Eval(M.ListOf([M.MakeSym('make-adder'), M.MakeInt(10)]), Env);
+    Check('lambda_returns_closure', M.IsClosure(Adder));
+    Check('closure_captures_lexical_environment',
+      M.IntValue(M.Eval(M.ListOf([Adder, M.MakeInt(5)]), Env)) = 15);
+
+    { Error paths: no accidental success or unchecked division by zero. }
+    Check('unbound_symbol_raises',
+      RaisesEval(M, M.MakeSym('not-bound'), Env));
+    Check('set_unbound_symbol_raises',
+      RaisesEval(M, M.ListOf([M.MakeSym('set!'), M.MakeSym('missing'), M.MakeInt(1)]), Env));
+    Check('wrong_primitive_arity_raises',
+      RaisesEval(M, M.ListOf([M.MakeSym('car'), M.MakeInt(1), M.MakeInt(2)]), Env));
+    Check('division_by_zero_raises',
+      RaisesEval(M, M.ListOf([M.MakeSym('/'), M.MakeInt(10), M.MakeInt(0)]), Env));
+    Check('out_of_range_integer_raises',
+      RaisesEval(M, M.ListOf([M.MakeSym('+'), M.MakeInt(LISP_INT_MAX), M.MakeInt(1)]), Env));
+
+    { Opaque HandleBuf: bounded copies only, no pointer-returning API. }
+    Buffer := M.MakeHandleBuf(16);
+    Check('handlebuf_tag_and_size', M.IsHandleBuf(Buffer) and (M.HandleBufSize(Buffer) = 16));
+    M.HandleBufWrite(Buffer, 3, [4, 5, 6, 7]);
+    Data := M.HandleBufRead(Buffer, 3, 4);
+    Check('handlebuf_roundtrip',
+      (Length(Data) = 4) and (Data[0] = 4) and (Data[3] = 7));
+    Check('handlebuf_bounds_checked', RaisesBadBufferWrite(M, Buffer));
+
+    { Compaction witness. A disposable block is freed before later cons,
+      closure, lexical-frame and buffer allocations. Compact must move the
+      later blocks while all TCell words remain byte-for-byte unchanged. }
+    Scratch := M.MakeHandleBuf(64);
+    A := M.Cons(M.MakeInt(701), M.MakeInt(702));
+    M.HandleBufWrite(Buffer, 8, [8, 9, 10, 11]);
+    M.ReleaseHandleBuf(Scratch);
+    Check('released_buffer_word_cleared', M.IsNil(Scratch));
+    MoveCount := M.Compact;
+    Check('compact_moved_live_blocks', MoveCount > 0);
+    Check('cons_references_survive_compaction',
+      (M.IntValue(M.Car(A)) = 701) and (M.IntValue(M.Cdr(A)) = 702));
+    Check('closure_environment_survives_compaction',
+      M.IntValue(M.Eval(M.ListOf([Adder, M.MakeInt(7)]), Env)) = 17);
+    Data := M.HandleBufRead(Buffer, 8, 4);
+    Check('handlebuf_survives_compaction',
+      (Length(Data) = 4) and (Data[0] = 8) and (Data[3] = 11));
+    Check('eq_identity_survives_compaction',
+      M.SymName(M.Apply(M.MakePrim(PR_EQ), [A, A], Env)) = 't');
+    M.CheckHeap;
+    Check('heap_invariants_after_compaction', True);
+    Check('live_heap_has_objects', M.HeapUsed > 0);
+
+  finally
+    M.Free;
+  end;
+
+  WriteLn('----------------------------------------');
   WriteLn(Passed, ' tests passed');
   if Failed <> 0 then
   begin
