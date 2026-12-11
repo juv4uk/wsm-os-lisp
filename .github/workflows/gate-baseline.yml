@@ -42,8 +42,11 @@ jobs:
               *) echo "SKIP  $f (unknown type)" >> "$OUT"; continue ;;
             esac
             log="$RUNNER_TEMP/g.log"
-            timeout 180 "$runner" "$f" >"$log" 2>&1
-            rc=$?
+            if timeout 180 "$runner" "$f" >"$log" 2>&1; then
+              rc=0
+            else
+              rc=$?
+            fi
             if [ $rc -eq 0 ]; then
               st="PASS"; pass=$((pass+1))
             elif [ $rc -eq 124 ]; then
