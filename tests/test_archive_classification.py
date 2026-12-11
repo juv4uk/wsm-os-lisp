@@ -391,6 +391,71 @@ jobs:
                     f"{path} must remain unverified",
                 )
 
+    def test_exact_posix_dot_and_bash_source_invocations_are_execution(self):
+        commands = "\n".join(
+            [
+                ". scripts/test-dot.sh",
+                "source ./scripts/test-source.sh",
+                "# source scripts/test-commented.sh",
+                "echo 'source scripts/test-echo.sh'",
+                "bash -c 'source scripts/test-inline.sh' scripts/test-inline.sh",
+                "source scripts/test-helper.sh",
+            ]
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path("scripts/test-dot.sh", commands)
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path("scripts/test-source.sh", commands)
+        )
+        for path in (
+            "scripts/test-commented.sh",
+            "scripts/test-echo.sh",
+            "scripts/test-inline.sh",
+        ):
+            with self.subTest(unexecuted=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} is not a direct source target",
+                )
+
+    def test_source_helper_does_not_imply_transitive_test_execution(self):
+        commands = ". scripts/test-helper.sh"
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "scripts/test-helper.sh", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "tests/test-called-from-helper.py", commands
+            )
+        )
+
+    def test_wrapped_source_command_is_supported_but_inline_source_is_not(self):
+        commands = "\n".join(
+            [
+                "env CI=1 source scripts/test-env-source.sh",
+                "timeout 10s source scripts/test-timeout-source.sh",
+                "bash -c 'source scripts/test-inline-source.sh' scripts/test-inline-source.sh",
+            ]
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "scripts/test-env-source.sh", commands
+            )
+        )
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "scripts/test-timeout-source.sh", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "scripts/test-inline-source.sh", commands
+            )
+        )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
