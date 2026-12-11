@@ -62,3 +62,8 @@
 
 Реалізацію в `docs/reference/` не починав: вона потребує відновлення шарів
 `view`/`surface`/`desktop`, яких там немає.
+
+
+### CLAIM lane-A6-fpc-archive #109 2026-12-12
+Веду тільки A6 archive identity probe: `scripts/probe-fpc-archive-identity.sh` і `.github/workflows/fpc-archive-identity.yml`, з відповідним A6 S-expression у `tasks.lisp`. Не змінюю FPC toolchain pins, `scripts/probe-fpc-embedded.sh` або parity contract без окремого source/version + compile/QEMU witness.
+Доказ: runner log [48886056386](https://github.com/juv4uk/wsm-os-lisp/actions/runs/48886056386) виявив published README source/version drift; наступний крок — repeatable archive/source identity gate.
