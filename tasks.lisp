@@ -203,8 +203,8 @@ gin . wsm-os-lisp)
       (evidence-plan . "Extend scanner_self_test_coverage() to fail closed when main() rebinds or imports a top-level verify_* name before calling it; add assignment, named-expression and import-alias negative tests plus a direct-call positive test.")
       (fail-safely . (("verify_* name is assigned, parameterized or imported in main()" . "do not count calls resolving to the shadowed binding") ("no shadowing exists and the direct call is in main control flow" . "count the call") ("binding analysis is ambiguous" . "report the verifier missing rather than infer a call")))
       (origin . wsm-os-lisp)
-      (runner-workplan . (:agent A8 :step 14 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-      (status . :queued)
+      (runner-workplan . (:agent A8 :step 14 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+      (status . :in-progress)
       (description . "Prevent local name rebinding from impersonating execution of the top-level scanner self-test function.")))
 
 ("A8-ARCHIVE-SCANNER" .
