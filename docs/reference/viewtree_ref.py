@@ -344,6 +344,8 @@ def test_bubbling_stop_and_focus_key_route() -> None:
     seen: list[int] = []
 
     def handler(ident: int, event: Event) -> Response:
+        if event.kind.startswith("focus-"):
+            return Response()
         seen.append(ident)
         return Response(stop=(event.kind == "pointer-down" and ident == 2))
 
