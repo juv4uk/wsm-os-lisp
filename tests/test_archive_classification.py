@@ -225,6 +225,53 @@ jobs:
             archive_scan.command_executes_path("tests/test-echo.py", commands)
         )
 
+    def test_filesystem_and_path_probes_are_not_execution(self):
+        commands = "\\n".join(
+            [
+                "test -f scripts/test-probe.py",
+                "[ -f tests/test-bracket-probe.py ]",
+                "[[ -e tests/test-double-bracket-probe.py ]]",
+                "if test -e tests/test-if-probe.py; then echo present; fi",
+                "command -v scripts/test-command-v.py",
+                "which scripts/test-which.py",
+                "type -P scripts/test-type.py",
+                "test -x scripts/test-executable-probe.sh",
+            ]
+        )
+        candidates = [
+            "scripts/test-probe.py",
+            "tests/test-bracket-probe.py",
+            "tests/test-double-bracket-probe.py",
+            "tests/test-if-probe.py",
+            "scripts/test-command-v.py",
+            "scripts/test-which.py",
+            "scripts/test-type.py",
+            "scripts/test-executable-probe.sh",
+        ]
+        for path in candidates:
+            with self.subTest(path=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} was only probed, not executed",
+                )
+
+    def test_actual_interpreter_and_shell_invocations_are_execution(self):
+        commands = (
+            "python3 tests/test-actually-ran.py\\n"
+            "bash scripts/test-shell-ran.sh\\n"
+            "./tests/test-direct-run.sh"
+        )
+        for path in [
+            "tests/test-actually-ran.py",
+            "scripts/test-shell-ran.sh",
+            "tests/test-direct-run.sh",
+        ]:
+            with self.subTest(path=path):
+                self.assertTrue(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} is an actual run-step invocation",
+                )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
