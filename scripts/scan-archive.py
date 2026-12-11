@@ -131,6 +131,39 @@ def classify_test_wiring(test_paths, workflows, legacy_doc):
     return legacy_tests, test_candidates
 
 
+def verify_test_wiring_classifier():
+    """Prove legacy rows are exact first-cell dispositions, not loose mentions."""
+    legacy_doc = (
+        "| Script | Legacy reason | Successor |\n"
+        "|---|---|---|\n"
+        "| `test-repl-serial.py` | old REPL runtime | — (історія) |\n"
+        "| `old-runner.sh` | mentions `test-active.py` in a later cell | — |\n"
+    )
+    paths = [
+        "scripts/test-repl-serial.py",
+        "scripts/test-active.py",
+        "scripts/test-wired.py",
+    ]
+    legacy, candidates = classify_test_wiring(
+        paths,
+        "name: fixture workflow\n  - scripts/test-wired.py\n",
+        legacy_doc,
+    )
+    legacy_paths = [item["path"] for item in legacy]
+    candidate_paths = [item["path"] for item in candidates]
+    if legacy_paths != ["scripts/test-repl-serial.py"]:
+        raise ScanError(
+            "legacy test disposition fixture failed: "
+            f"expected ['scripts/test-repl-serial.py'], got {legacy_paths!r}"
+        )
+    if candidate_paths != ["scripts/test-active.py"]:
+        raise ScanError(
+            "test wiring candidate fixture failed: "
+            f"expected ['scripts/test-active.py'], got {candidate_paths!r}"
+        )
+    print("ARCHIVE-SCANNER-TEST-WIRING-TESTS-PASS: 3/3")
+
+
 def comment_segments(rel, source):
     """Yield (line number, comment text) without treating quoted strings as comments."""
     suffix = Path(rel).suffix.lower()
@@ -282,6 +315,7 @@ def verify_marker_parser():
 
 def main():
     verify_marker_parser()
+    verify_test_wiring_classifier()
 
     paths = [x for x in git("ls-files", "-z").split("\0") if x and not x.startswith(("external/", "artifacts/", "target/"))]
     todos = []
