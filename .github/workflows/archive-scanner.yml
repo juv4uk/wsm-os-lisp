@@ -1,0 +1,58 @@
+name: Archive Scanner
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/archive-scanner.yml"
+      - "scripts/scan-archive.py"
+      - "tasks.lisp"
+
+permissions:
+  contents: read
+
+jobs:
+  archive-scan:
+    name: Read-only archive inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Scan TODOs, documentation candidates, pins and test wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          LOG="evidence/archive-scan.log"
+          REPORT="evidence/archive-scan.json"
+          if python3 scripts/scan-archive.py > "$LOG" 2>&1; then
+            rc=0
+          else
+            rc=$?
+          fi
+          cat "$LOG"
+          if [ -s "$REPORT" ]; then
+            sha256sum "$REPORT" > evidence/archive-scan.digest
+            echo "REPORT_SHA256=$(cut -d ' ' -f1 evidence/archive-scan.digest)"
+          fi
+          if [ "$rc" -eq 0 ]; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL scanner-exit-$rc"
+          fi
+          exit "$rc"
+
+      - name: Upload scanner report, raw log and digest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-scan-${{ github.sha }}
+          path: |
+            evidence/archive-scan.json
+            evidence/archive-scan.log
+            evidence/archive-scan.digest
+          if-no-files-found: warn
+          retention-days: 30
