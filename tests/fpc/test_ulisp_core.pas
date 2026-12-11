@@ -3,7 +3,7 @@ program test_ulisp_core;
 {$mode objfpc}{$H+}
 
 uses
-  SysUtils, ulisp_core;
+  SysUtils, ulisp_core, uheap;
 
 var
   Passed: LongInt = 0;
@@ -45,11 +45,50 @@ begin
   end;
 end;
 
+function RaisesStaleBufferRead(M: TLisp; ABuffer: TCell): Boolean;
+begin
+  Result := False;
+  try
+    M.HandleBufSize(ABuffer);
+  except
+    on ELispError do
+      Result := True;
+  end;
+end;
+
+function RejectsHeapRead(AHeap: THeap; AHandle: Integer): Boolean;
+begin
+  Result := False;
+  try
+    AHeap.ReadBytes(AHandle, 0);
+  except
+    on EInvalidHandle do
+      Result := True;
+  end;
+end;
+
+function RejectsHeapRelease(AHeap: THeap; AHandle: Integer): Boolean;
+begin
+  Result := False;
+  try
+    AHeap.Release(AHandle);
+  except
+    on EInvalidHandle do
+      Result := True;
+  end;
+end;
+
 var
   M: TLisp;
   Env: TCell;
   A, B, C, Form, Value, Quoted, ClosureMaker, Adder, Scratch, Buffer: TCell;
+  StaleScratch, FreshScratch: TCell;
   Data: TBytes;
+  HeapProbe: THeap;
+  StaleHandles: array of Integer;
+  StaleHandle, FreshHandle: Integer;
+  I: Integer;
+  AllStaleRejected: Boolean;
   MoveCount: LongInt;
 begin
   M := TLisp.Create(2 * 1024 * 1024);
@@ -178,8 +217,13 @@ begin
     Scratch := M.MakeHandleBuf(64);
     A := M.Cons(M.MakeInt(701), M.MakeInt(702));
     M.HandleBufWrite(Buffer, 8, [8, 9, 10, 11]);
+    StaleScratch := Scratch;
     M.ReleaseHandleBuf(Scratch);
     Check('released_buffer_word_cleared', M.IsNil(Scratch));
+    FreshScratch := M.MakeHandleBuf(64);
+    Check('stale_handlebuf_rejected_after_slot_reuse',
+      RaisesStaleBufferRead(M, StaleScratch));
+    M.ReleaseHandleBuf(FreshScratch);
     MoveCount := M.Compact;
     Check('compact_moved_live_blocks', MoveCount > 0);
     Check('cons_references_survive_compaction',
@@ -194,6 +238,54 @@ begin
     M.CheckHeap;
     Check('heap_invariants_after_compaction', True);
     Check('live_heap_has_objects', M.HeapUsed > 0);
+
+    { A released THeap ID must never identify a later allocation. }
+    HeapProbe := THeap.Create(32);
+    try
+      StaleHandle := HeapProbe.Alloc(8);
+      HeapProbe.Release(StaleHandle);
+      FreshHandle := HeapProbe.Alloc(8);
+      Check('heap_reuse_changes_handle_generation', FreshHandle <> StaleHandle);
+      Check('heap_reuse_rejects_stale_read',
+        RejectsHeapRead(HeapProbe, StaleHandle));
+      Check('heap_reuse_rejects_stale_release',
+        RejectsHeapRelease(HeapProbe, StaleHandle));
+      HeapProbe.WriteBytes(FreshHandle, [41, 42]);
+      Data := HeapProbe.ReadBytes(FreshHandle, 2);
+      Check('heap_stale_access_does_not_damage_new_block',
+        (Length(Data) = 2) and (Data[0] = 41) and (Data[1] = 42));
+      HeapProbe.CheckInvariants;
+    finally
+      HeapProbe.Free;
+    end;
+
+    { The 11-bit generation never wraps. At its final value the slot is
+      retired and the next allocation must receive a different slot. }
+    HeapProbe := THeap.Create(32);
+    try
+      SetLength(StaleHandles, HEAP_HANDLE_MAX_GENERATION);
+      for I := 0 to HEAP_HANDLE_MAX_GENERATION - 1 do
+      begin
+        StaleHandles[I] := HeapProbe.Alloc(1);
+        HeapProbe.Release(StaleHandles[I]);
+      end;
+      FreshHandle := HeapProbe.Alloc(1);
+      Check('heap_slot_retires_before_generation_wrap',
+        (FreshHandle and HEAP_HANDLE_SLOT_MASK) <>
+        (StaleHandles[0] and HEAP_HANDLE_SLOT_MASK));
+      AllStaleRejected := True;
+      for I := 0 to High(StaleHandles) do
+        if not RejectsHeapRead(HeapProbe, StaleHandles[I]) then
+        begin
+          AllStaleRejected := False;
+          Break;
+        end;
+      Check('heap_all_previous_generations_remain_invalid', AllStaleRejected);
+      HeapProbe.CheckInvariants;
+      HeapProbe.Release(FreshHandle);
+    finally
+      HeapProbe.Free;
+    end;
 
   finally
     M.Free;
