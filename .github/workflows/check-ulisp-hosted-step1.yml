@@ -1,4 +1,5 @@
 name: ULisp hosted Step 1 evidence
+# This dedicated gate self-triggers on workflow changes and has workflow_dispatch enabled.
 
 on:
   push:
