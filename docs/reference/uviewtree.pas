@@ -326,22 +326,26 @@ begin
   Result := True;
 end;
 
+function NodeAbsoluteRect(const Tree: TViewTree; const Windows: TMenedzherVikon;
+  Id: TViewId; out Absolute: TRect): Boolean; forward;
+
 function NodeClip(const Tree: TViewTree; const Windows: TMenedzherVikon;
   Id: TViewId; out Clip: TRect; out WindowId: LongInt;
   out IsEnabled: Boolean): Boolean;
 var
   I, P: LongInt;
   ParentClip, ParentAbsolute, WindowClip: TRect;
+  ParentEnabled, OwnEnabled: Boolean;
   WindowBounds: TRect;
   AbsRect: TRect;
-  RootDX, RootDY: LongInt;
 begin
   Clip.X1 := 0; Clip.Y1 := 0; Clip.X2 := 0; Clip.Y2 := 0;
   WindowId := -1; IsEnabled := False;
   I := ViewIndex(Tree, Id);
   if I < 0 then Exit(False);
   if not Tree.Nodes[I].Visible then Exit(False);
-  IsEnabled := Tree.Nodes[I].Enabled;
+  OwnEnabled := Tree.Nodes[I].Enabled;
+  IsEnabled := OwnEnabled;
   WindowId := Tree.Nodes[I].WindowId;
 
   if not ViknoRamka(Windows, WindowId, WindowBounds) then Exit(False);
@@ -360,7 +364,8 @@ begin
     P := ViewIndex(Tree, Tree.Nodes[I].ParentId);
     if P < 0 then Exit(False);
     if not NodeClip(Tree, Windows, Tree.Nodes[I].ParentId,
-      ParentClip, WindowId, IsEnabled) then Exit(False);
+      ParentClip, WindowId, ParentEnabled) then Exit(False);
+    IsEnabled := OwnEnabled and ParentEnabled;
     { Parent absolute origin is reconstructed from the parent clip only if
       its left/top were not clipped. Use the stored parent chain instead. }
     if not NodeAbsoluteRect(Tree, Windows, Tree.Nodes[I].ParentId, ParentAbsolute) then
