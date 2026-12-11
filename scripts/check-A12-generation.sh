@@ -81,4 +81,3 @@ python3 docs/reference/ulisp_core_ref.py > "$OUT/A12-python-reference.log" 2>&1
 } > "$OUT/A12-generation.txt"
 sha256sum "$OUT/A12-generation.txt" | awk '{print $1}' > "$OUT/A12-generation.digest"
 cat "$OUT/A12-generation.txt"
-echo "RESULT: PASS"

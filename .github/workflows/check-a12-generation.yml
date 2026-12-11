@@ -1,7 +1,9 @@
 name: A12 generation guard
+
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - ".github/workflows/check-a12-generation.yml"
       - "scripts/check-A12-generation.sh"
@@ -10,19 +12,57 @@ on:
       - "src/ulisp_core.pas"
       - "tests/fpc/test_ulisp_core.pas"
       - "docs/reference/ulisp_core_ref.py"
+      - "tasks.lisp"
+
 permissions:
   contents: read
+
 jobs:
   a12:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: Execute canonical hosted heap generation witness
+      - uses: actions/checkout@v7
+
+      - name: Execute canonical hosted heap generation witness and seal raw evidence
         shell: bash
-        run: bash scripts/check-A12-generation.sh
-      - uses: actions/upload-artifact@v4
+        run: |
+          set +e
+          mkdir -p evidence
+          log="evidence/A12-generation.raw.log"
+          digest_file="evidence/A12-generation.raw.digest"
+          bash scripts/check-A12-generation.sh 2>&1 | tee "$log"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            printf 'RESULT: PASS\n' | tee -a "$log"
+          else
+            reason="$(tail -n 1 "$log" | tr '\r\n' ' ' | cut -c1-180)"
+            [ -n "$reason" ] || reason="exit=$rc"
+            printf 'RESULT: FAIL %s\n' "$reason" | tee -a "$log"
+          fi
+          sha256sum "$log" | awk '{print $1}' > "$digest_file"
+          echo "EVIDENCE_SHA256=$(cat "$digest_file")"
+          exit "$rc"
+
+      - name: Upload raw output, structured witness, and both digests
+        id: upload
         if: always()
+        uses: actions/upload-artifact@v7
         with:
-          name: a12-generation
-          path: evidence/a12-generation.txt
+          name: "wsm-A12-generation-${{ github.run_id }}"
+          path: |
+            evidence/A12-generation.raw.log
+            evidence/A12-generation.raw.digest
+            evidence/A12-generation.txt
+            evidence/A12-generation.digest
+            evidence/A12-fpc-archive.sha256
+            evidence/A12-ulisp-core.log
+            evidence/A12-fpc-compile.log
+            evidence/A12-python-reference.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Emit uploaded artifact archive digest
+        if: always()
+        shell: bash
+        run: echo "ARTIFACT_ARCHIVE_SHA256=${{ steps.upload.outputs.artifact-digest }}"
