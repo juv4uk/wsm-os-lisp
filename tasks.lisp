@@ -177,8 +177,8 @@ gin . wsm-os-lisp)
       (evidence-plan . "Add an AST-based main() coverage checker to scripts/scan-archive.py and regression tests proving it detects a defined verify_* function omitted from main(); run the Archive Scanner workflow and preserve the raw log and report digest.")
       (fail-safely . (("a verify_* function is absent from main()" . "emit RESULT: FAIL before the inventory is promoted") ("the main() body cannot be parsed" . "fail closed with the syntax or parse error") ("hosted runner remains queued" . "record a B5 blocker with run/job evidence and pull the next A8 quest")))
       (origin . wsm-os-lisp)
-      (runner-workplan . (:agent A8 :step 12 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-      (status . :queued)
+      (runner-workplan . (:agent A8 :step 12 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+      (status . :in-progress)
       (description . "Prevent scanner self-tests from silently becoming dead code when main() forgets to invoke a defined verify_* function.")))
 
 ("A8-ARCHIVE-SCANNER" .
