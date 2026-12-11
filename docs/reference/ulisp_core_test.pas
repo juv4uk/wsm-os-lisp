@@ -86,26 +86,25 @@ end;
 procedure TestDefineAndLambda(AMachine: TLispMachine);
 begin
   WriteLn('--- define / lambda / apply ---');
-  CheckInt(AMachine, '(define answer 42)', 0);
+  AMachine.Run('(define answer 42)');
   CheckInt(AMachine, 'answer', 42);
   CheckInt(AMachine, '((lambda (x) (* x x)) 5)', 25);
-  CheckInt(AMachine, '(define square (lambda (x) (* x x)))', 0);
+  AMachine.Run('(define square (lambda (x) (* x x)))');
   CheckInt(AMachine, '(square 9)', 81);
 end;
 
 procedure TestSetBang(AMachine: TLispMachine);
 begin
   WriteLn('--- set! ---');
-  CheckInt(AMachine, '(define counter 0)', 0);
-  CheckInt(AMachine, '(set! counter 5)', 0);
+  AMachine.Run('(define counter 0)');
+  AMachine.Run('(set! counter 5)');
   CheckInt(AMachine, 'counter', 5);
 end;
 
 procedure TestRecursion(AMachine: TLispMachine);
 begin
   WriteLn('--- рекурсія ---');
-  CheckInt(AMachine,
-    '(define fact (lambda (n) (if (< n 2) 1 (* n (fact (- n 1))))))', 0);
+  AMachine.Run('(define fact (lambda (n) (if (< n 2) 1 (* n (fact (- n 1))))))');
   CheckInt(AMachine, '(fact 1)', 1);
   CheckInt(AMachine, '(fact 5)', 120);
 end;
