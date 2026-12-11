@@ -1,15 +1,11 @@
 name: Docs in change
 
 # Definition of Done item 5: code and documentation belong to the same commit.
-# The regression harness protects against range-level false positives.
+# Every push to main gets its own run; earlier runs are never cancelled/replaced.
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   docs-in-change:
