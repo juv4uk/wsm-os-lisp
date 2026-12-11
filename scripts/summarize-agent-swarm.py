@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "target/agent-swarm/downloaded"
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "target/agent-swarm/summary.json"
 LANES = [f"A{i}" for i in range(1, 16)]
-RESULT_RE = re.compile(r"^RESULT: (PASS|FAIL|ERROR|BLOCKED)(?:\\s+(.*))?$", re.MULTILINE)
+RESULT_RE = re.compile(r"^RESULT: (PASS|FAIL|ERROR|BLOCKED)(?:\s+(.*))?$", re.MULTILINE)
 
 
 def locate(name: str) -> Path | None:
@@ -79,7 +79,7 @@ if all_lanes_pass:
         output = exc.stdout or ""
         if isinstance(output, bytes):
             output = output.decode("utf-8", errors="replace")
-        qemu_log.write_text(output + "\\nFINAL_QEMU_TIMEOUT\\n", encoding="utf-8")
+        qemu_log.write_text(output + "\nFINAL_QEMU_TIMEOUT\n", encoding="utf-8")
         qemu_log_sha = sha256(qemu_log)
         final_qemu = {"status": "ERROR", "reason": "final QEMU gate exceeded 30-minute bound", "log_sha256": qemu_log_sha}
 
@@ -96,14 +96,14 @@ summary = {
     "note": "A PASS means all fifteen bounded gates and the final QEMU replay passed; it does not claim physical-hardware parity.",
 }
 OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(json.dumps(summary, ensure_ascii=False, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+OUT.write_text(json.dumps(summary, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 digest = sha256(OUT)
-(OUT.parent / "summary.sha256").write_text(digest + "\\n", encoding="utf-8")
+(OUT.parent / "summary.sha256").write_text(digest + "\n", encoding="utf-8")
 github_output = os.environ.get("GITHUB_OUTPUT")
 if github_output:
     with open(github_output, "a", encoding="utf-8") as stream:
-        stream.write(f"all_pass={'true' if all_pass else 'false'}\\n")
-        stream.write(f"summary_sha256={digest}\\n")
+        stream.write(f"all_pass={'true' if all_pass else 'false'}\n")
+        stream.write(f"summary_sha256={digest}\n")
 
 print(f"A15-AGGREGATE: {'PASS' if all_pass else 'NOT_GRADUATED'}")
 print(f"A15-SUMMARY-SHA256: {digest}")
