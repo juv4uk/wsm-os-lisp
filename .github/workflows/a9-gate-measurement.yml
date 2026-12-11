@@ -8,13 +8,14 @@ on:
       - ".github/workflows/a9-gate-measurement.yml"
       - "scripts/check-A9.sh"
       - "scripts/check-policy-enforcement.py"
+      - "tasks.lisp"
 
 permissions:
   contents: read
 
 jobs:
   measurement:
-    name: A9 / 20-run static gate latency
+    name: A9 / 20-run static gate latency (rerun)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,8 +26,8 @@ jobs:
         run: |
           set +e
           mkdir -p evidence
-          log="evidence/A9-step2.log"
-          digest_file="evidence/A9-step2.digest"
+          log="evidence/A9-step4.log"
+          digest_file="evidence/A9-step4.digest"
           bash scripts/check-A9.sh 2>&1 | tee "$log"
           rc=${PIPESTATUS[0]}
           if [ "$rc" -eq 0 ]; then
@@ -45,10 +46,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: "wsm-A9-step2-${{ github.run_id }}"
+          name: "wsm-A9-step4-${{ github.run_id }}"
           path: |
-            evidence/A9-step2.log
-            evidence/A9-step2.digest
+            evidence/A9-step4.log
+            evidence/A9-step4.digest
           if-no-files-found: error
           retention-days: 30
 
