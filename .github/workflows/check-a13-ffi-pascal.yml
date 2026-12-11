@@ -28,7 +28,7 @@ jobs:
           fpc -B -Mobjfpc -Sh -FE"$O" -FU"$O" -Fudocs/reference docs/reference/ulisp_ffi_test.pas > "$O/c.log" 2>&1
           CRC=$?
           if [ $CRC -ne 0 ]; then
-            tail -5 "$O/c.log"; echo "RESULT: FAIL compile rc=$CRC"
+            echo "--- compiler log ---"; cat "$O/c.log"; echo "RESULT: FAIL compile rc=$CRC"
             echo "result=FAIL" >> "$GITHUB_OUTPUT"; exit 0
           fi
           "$O/ulisp_ffi_test" > "$O/r.log" 2>&1; RRC=$?
@@ -39,5 +39,10 @@ jobs:
           if [ $RRC -eq 0 ]; then echo "RESULT: PASS"; echo "result=PASS" >> "$GITHUB_OUTPUT"
           else echo "RESULT: FAIL tests rc=$RRC"; echo "result=FAIL" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
-        with: {name: evidence-a13-pascal, path: evidence/a13-ffi-pascal.digest}
+        with:
+          name: evidence-a13-pascal
+          path: |
+            evidence/a13-ffi-pascal.digest
+            ${{ runner.temp }}/o/c.log
+          if-no-files-found: warn
       - run: echo "DIGEST=${{ steps.g.outputs.digest }} RESULT=${{ steps.g.outputs.result }}"
