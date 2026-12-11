@@ -30,6 +30,8 @@ jobs:
           digest_file="evidence/A6-archive-identity.digest"
           bash scripts/probe-fpc-archive-identity.sh 2>&1 | tee "$log"
           rc=${PIPESTATUS[0]}
+          manifest="$RUNNER_TEMP/a6-fpc-archive-identity/a6-archive-identity.json"
+          if [ -s "$manifest" ]; then cp "$manifest" evidence/A6-archive-identity.json; fi
           if [ "$rc" -eq 0 ]; then
             printf 'RESULT: PASS\n' | tee -a "$log"
           elif [ "$rc" -eq 75 ]; then
@@ -54,6 +56,7 @@ jobs:
           path: |
             evidence/A6-archive-identity.log
             evidence/A6-archive-identity.digest
+            evidence/A6-archive-identity.json
           if-no-files-found: error
           retention-days: 30
 
