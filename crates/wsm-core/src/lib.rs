@@ -971,4 +971,5 @@ mod tests {
 
 #[cfg(any(target_os = "none", test))]
 pub mod regions;
+pub mod viewtree;
 pub mod uart;
