@@ -55,6 +55,13 @@ jobs:
           # the fpc -iV invocation in this same step.
           export PATH="$FPC_ROOT/bin:$PATH"
           echo "$FPC_ROOT/bin" >> "$GITHUB_PATH"
+          # Драйвер fpc шукає бекенд ppcx64 через .fpc.cfg, але на цьому
+          # снапшоті конфіг не завжди резолвиться — тому додаємо теку
+          # бекенда в PATH явно. Без цього: "ppcx64 can't be executed, 127".
+          PPC_DIR="$(dirname "$(find "$FPC_ROOT/lib" -name ppcx64 -type f | head -1)")"
+          test -n "$PPC_DIR" || { echo "ppcx64 не знайдено в $FPC_ROOT/lib"; exit 1; }
+          echo "PPC_DIR=$PPC_DIR"
+          echo "$PPC_DIR" >> "$GITHUB_PATH"
           "$FPC_ROOT/bin/fpc" -iV
 
       - name: Run independent Python reference oracles
@@ -64,6 +71,7 @@ jobs:
           python3 docs/reference/region_ref.py
           python3 docs/reference/menubar_ref.py
           python3 docs/reference/heap_ref.py
+          python3 docs/reference/windows_ref.py
 
       - name: Compile and run all Pascal GUI reference tests
         shell: bash
@@ -71,7 +79,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/gui-tests"
           mkdir -p "$OUT"
-          for test in region_test menubar_test heap_test; do
+          for test in region_test menubar_test heap_test windows_test; do
             echo "=== $test ==="
             fpc -B -Mobjfpc -Sh -vw \
               -FE"$OUT" -FU"$OUT" -Fu docs/reference \
