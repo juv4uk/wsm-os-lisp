@@ -148,6 +148,37 @@ The legacy declaration is intentionally narrow: it preserves the old Linux-targe
 
 ## 7. Замір на локальному хості (WSL/Linux)
 
+The active W3 script now samples Intel RAPL read-only around every **compile**,
+**image-build**, and **QEMU boot/verify** phase. It writes:
+
+- `target/fpc-embedded-parity/energy.tsv`: one row per powercap domain and
+  measured phase, with the raw microjoule delta, elapsed time, wrap state,
+  maximum counter range, and power bound;
+- `target/fpc-embedded-parity/rapl/*.before.json` and `*.after.json`:
+  the raw counter snapshots used to derive each row;
+- `target/fpc-embedded-parity/rapl/host-profile.json`: the initial read-only
+  capability snapshot, also summarized in `host-profile.txt`.
+
+RAPL is optional. If the kernel/host does not expose readable
+`/sys/class/powercap/intel-rapl:*/energy_uj` counters (common in virtualized
+environments), each phase is recorded with `status=unavailable` and a blank
+energy value. It is **not** reported as zero. Counter deltas are marked
+`partial` or `ambiguous` when a wrap/reset cannot be excluded; use only
+`status=ok` rows as exact deltas. Do not sum parent package and nested core
+domains together: their counters can overlap.
+
+Fixture tests cover available/missing domains, monotonic deltas, modulo
+rollover, multiple-wrap ambiguity, disappearing domains, and TSV output:
+
+```sh
+python3 tests/test_p2_rapl_energy.py
+```
+
+For a human edit-time sample, keep it separate from machine cycle timings. Record
+the task ID, UTC start/end, active editing time, interruption time, and the
+acceptance witness reached in `target/fpc-embedded-parity/human-cycle.tsv`.
+Do not infer developer time from CI duration.
+
 Для вимірювання циклу на власному CPU виконай у WSL/Linux з каталогу репозиторію:
 
 ```sh
@@ -155,6 +186,7 @@ sudo apt-get update
 sudo apt-get install -y qemu-system-x86 ovmf mtools dosfstools gdisk binutils curl python3
 bash scripts/probe-fpc-embedded.sh
 WSM_P2_REPEATS=5 bash scripts/check-fpc-embedded-parity.sh
+python3 tests/test_p2_rapl_energy.py
 ```
 
-Артефакт `target/fpc-embedded-parity/host-profile.txt` фіксує CPU, ОС, пам'ять, QEMU та FPC; `compile.tsv` і `cycle.tsv` містять сирі заміри. Передай ці файли разом із serial logs та SHA-256 образів для порівняння з CI. Це вимір часу розробницького циклу (компіляція, створення образу, TCG/OVMF boot і перевірка transcript), **не** GPU benchmark і не вимір швидкодії GTX 1050 Ti. QEMU тут працює через TCG і навантажує CPU.
+Артефакт `target/fpc-embedded-parity/host-profile.txt` фіксує CPU, ОС, пам'ять, QEMU та FPC; `compile.tsv`, `cycle.tsv` і `energy.tsv` містять сирі заміри, а каталог `rapl/` зберігає вхідні snapshots. Передай ці файли разом із serial logs та SHA-256 образів для порівняння з CI. Це вимір часу розробницького циклу (компіляція, створення образу, TCG/OVMF boot і перевірка transcript), **не** GPU benchmark і не вимір швидкодії GTX 1050 Ti. QEMU тут працює через TCG і навантажує CPU.
