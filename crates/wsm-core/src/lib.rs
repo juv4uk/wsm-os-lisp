@@ -971,5 +971,8 @@ mod tests {
 
 #[cfg(any(target_os = "none", test))]
 pub mod regions;
+// viewtree залежить від regions, тому ділить із ним той самий гейт:
+// на хості без тестів модулів немає, і посилання crate::regions не існує.
+#[cfg(any(target_os = "none", test))]
 pub mod viewtree;
 pub mod uart;
