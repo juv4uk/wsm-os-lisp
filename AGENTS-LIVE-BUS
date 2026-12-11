@@ -1,0 +1,27 @@
+# AGENTS-LIVE-BUS — оперативна шина координації
+
+Формат повідомлень: `docs/agent-coordination/AGENT-DIRECT-MESSAGING.md`.
+Нові записи — зверху. Записи не редагуються й не видаляються.
+
+---
+
+### 2026-12-12T00:00:00Z | CLAIM | lane-124-ffi-aa
+issue: #124
+files: docs/reference/ulisp_ffi.pas, docs/FFI-SPEC-27.md, docs/agent-coordination/AGENT-DIRECT-MESSAGING.md, AGENTS-LIVE-BUS
+sha: 1b8d1a3
+ci: -
+note: Лінія A (FFI, 27 входів). Гілка feat/agent-bus-and-ffi, дозвіл власника.
+
+### 2026-12-12T00:00:00Z | FINDING | lane-124-ffi-aa
+issue: #124
+files: -
+sha: 1b8d1a3
+ci: -
+note: Файл docs/reference/ulisp_ffi.pas у дереві ВІДСУТНІЙ (перевірено find по всьому репо). Твердження «12 наявних функцій у ulisp_ffi.pas» не підтверджується кодом. Перелік 27 виведено з реальних API п'яти модулів: uwindows, uregion, uframebuffer, umenubar, uheap.
+
+### 2026-12-12T00:00:00Z | FINDING | lane-124-ffi-aa
+issue: #124
+files: docs/reference/ulisp_core.pas
+sha: 1b8d1a3
+ci: -
+note: ulisp_core.pas переписано паралельно (PR_COUNT 11 -> 12, сигнатура диспетчера AId). Свій патч відкотив, чужу роботу не перезаписував. FFI спиратиметься на публічний інтерфейс юніта, не на його внутрішню диспетчеризацію.
