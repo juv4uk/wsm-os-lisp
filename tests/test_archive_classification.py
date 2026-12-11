@@ -456,6 +456,39 @@ jobs:
             )
         )
 
+    def test_source_and_dot_invocations_are_direct_only(self):
+        commands = "\\n".join(
+            [
+                ". scripts/test-dot.sh",
+                "source scripts/test-source.sh",
+                "source scripts/test-helper.sh",
+                "# source scripts/test-commented.sh",
+                'echo "source scripts/test-echo.sh"',
+                "bash -c 'source scripts/test-inline.sh'",
+            ]
+        )
+        for path in [
+            "scripts/test-dot.sh",
+            "scripts/test-source.sh",
+            "scripts/test-helper.sh",
+        ]:
+            with self.subTest(direct=path):
+                self.assertTrue(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} should be a direct source/dot execution",
+                )
+        for path in [
+            "scripts/test-commented.sh",
+            "scripts/test-echo.sh",
+            "scripts/test-inline.sh",
+            "tests/test-transitive.py",
+        ]:
+            with self.subTest(unverified=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} must not be inferred as executed",
+                )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
