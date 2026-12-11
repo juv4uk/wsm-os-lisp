@@ -155,7 +155,35 @@ def scan_markers(rel, source):
     return findings
 
 
+def verify_marker_parser():
+    """Run regression fixtures before every archive inventory."""
+    fixtures = [
+        ("sample.py", "# TODO: issue marker\n", ["TODO"]),
+        ("sample.rs", "// FIXME: bounds check\n", ["FIXME"]),
+        ("sample.c", "/* HACK: temporary\n * XXX: still inside the comment\n */\n", ["HACK", "XXX"]),
+        ("sample.pas", "{ TODO: Pascal comment }\n(* FIXME: second comment *)\n", ["TODO", "FIXME"]),
+        ("sample.lisp", "; HACK: Lisp comment\n#| XXX: Lisp block comment |#\n", ["HACK", "XXX"]),
+        ("sample.md", "<!-- FIXME: HTML comment -->\n", ["FIXME"]),
+        ("sample.md", "- TODO: explicit documentation label\n", ["TODO"]),
+        ("sample.md", "TODO: standalone documentation label\n", ["TODO"]),
+        ("sample.md", "This paragraph merely mentions TODO and FIXME.\n", []),
+        ("sample.md", "A sentence mentions TODO: mid-line, not a label.\n", []),
+        ("sample.py", 'value = "# TODO inside a string literal"\n', []),
+        ("sample.py", 'doc = """\n# TODO inside a docstring\n"""\n', []),
+        ("sample.yml", "title: TODO: this is a plain value\n", []),
+    ]
+    for rel, source, expected in fixtures:
+        actual = [item["marker"] for item in scan_markers(rel, source)]
+        if actual != expected:
+            raise ScanError(
+                f"marker parser regression for {rel}: expected {expected!r}, got {actual!r}"
+            )
+    print(f"ARCHIVE-SCANNER-MARKER-TESTS-PASS: {len(fixtures)}/{len(fixtures)}")
+
+
 def main():
+    verify_marker_parser()
+
     paths = [x for x in git("ls-files", "-z").split("\0") if x and not x.startswith(("external/", "artifacts/", "target/"))]
     todos = []
     for rel in paths:
