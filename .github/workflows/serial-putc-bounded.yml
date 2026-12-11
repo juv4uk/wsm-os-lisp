@@ -13,8 +13,7 @@ on:
       - ".github/workflows/serial-putc-bounded.yml"
   workflow_dispatch:
 
-# Superseded runs on the same ref are cancelled: a queue of stale witness
-# runs on main tells you nothing that the newest run does not.
+# Each push is an independent witness run; preserve earlier results as evidence.
 jobs:
   serial-bound:
     runs-on: ubuntu-24.04
