@@ -55,7 +55,7 @@ while IFS= read -r commit; do
   code_changed="$(printf '%s\n' "$changed" | grep -E '^(src|scripts)/' || true)"
   [ -n "$code_changed" ] || { note "$commit_line: no code change"; continue; }
 
-  docs_changed="$(printf '%s\n' "$changed" | grep -E '^(docs/|README\.md$|AGENTS\\.md$)' || true)"
+  docs_changed="$(printf '%s\n' "$changed" | grep -E '^(docs/|README\.md$|AGENTS\.md$|src/lisp/README\.md$)' || true)"
   if [ -n "$docs_changed" ]; then
     note "$commit_line: code and documentation changed in the same commit"
     checked=$((checked + 1))
