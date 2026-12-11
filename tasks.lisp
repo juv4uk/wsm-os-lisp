@@ -28,7 +28,9 @@
      (evidence-plan . "Run scripts/check-policy-enforcement.py on GitHub Actions; retain its raw output, JSON input/log manifest, and SHA-256 digest in the run artifact.")
      (fail-safely . (("missing enforcement point" . "fail closed with the offending policy ID") ("missing refusal witness" . "fail closed; do not infer a witness") ("gate not wired into workflows" . "fail closed; add a separately evidenced workflow") ("runner/toolchain failure" . "classify as ERROR, retry once, then hand off")))
      (origin . wsm-os-lisp)
-     (runner-workplan . (:agent A8 :step 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :expected "PASS|FAIL" :artifact "evidence/A8-policy-enforcement.digest" :run_id nil :sha256 nil :status :planned))
+     (runner-workplan . (:agent A8 :step 1 :workflow ".github/workflows/a8-policy-enforcement.yml" :expected "PASS|FAIL" :artifact "evidence/A8-policy-enforcement.digest" :run_id 48884655277 :run_event "push" :run_url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48884655277" :artifact_id 16573936280 :sha256 "aa86a4fd8709f2ceb32783691eaf005fd46de3b7c2da12fc1dc0698aa6ccb5f3" :manifest_sha256 "e98d59645ec6f8e24e335d6eb3ff7d84bd511fd9b7f657b299bb6dba825e6e16" :status :pass))
+     (quest-result . (:agent A8 :quest "Політика без зубів" :run "48884655277" :digest "aa86a4fd8709f2ceb32783691eaf005fd46de3b7c2da12fc1dc0698aa6ccb5f3" :gate PASS :xp 1))
+     (context . "2026-12-11 first hosted gate PASS: 16 proved policy records re-checked, 0 declared policy gate gaps, 5 ungated check scripts already listed as declared debt, 7/87 mechanism constants reserved-but-unemitted, arbiter 20.5% below 40% ceiling. This proves the A8 runner channel; it did not discover a policy record missing its enforcement/witness/gate."))
      (description . "A8 first quest: execute only the existing ADR-005 policy-enforcement checker on a hosted runner. Do not change policy claims or pins until the gate identifies a concrete missing enforcement/witness/gate.")))
    ("LISP-MACHINE-HOSTED-STEP1-RUNNER-GATE" .
     ((priority . 10.0)
