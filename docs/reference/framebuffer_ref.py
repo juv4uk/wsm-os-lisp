@@ -47,7 +47,9 @@ def row_bytes_for(width):
     """Скільки байтів займає один рядок буфера заданої ширини (вирівнювання по байту)."""
     if width <= 0:
         return 0
-    return (width + 7) // 8
+    # Python integers do not overflow; this also models the Pascal Int64
+    # intermediate used before narrowing the result to the target ABI width.
+    return (int(width) + 7) // 8
 
 
 def pixel_mask(lo, hi):
@@ -94,16 +96,24 @@ def rect_region(x1, y1, x2, y2):
 
 
 def region_spans_for_row(region, y):
-    """Повернути всі інтервали [x1,x2) регіону для рядка y.
+    """Повернути об'єднання інтервалів [x1,x2) регіону для рядка y.
 
-    Гарантує: якщо смуг для рядка немає — порожній список;
-    якщо смуг кілька — інтервали об'єднуються в один список.
+    Смуги з однаковим Y можуть надійти окремо, а інтервали можуть
+    перекриватися або торкатися. Регіон є множиною пікселів, тому
+    жодна точка не повинна оброблятися більше одного разу.
     """
-    res = []
+    source = []
     for by, spans in region:
         if by == y:
-            res.extend(spans)
-    return res
+            source.extend(spans)
+
+    merged = []
+    for x1, x2 in sorted((int(a), int(b)) for a, b in source if a < b):
+        if merged and x1 <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], x2))
+        else:
+            merged.append((x1, x2))
+    return merged
 
 
 def region_contains(region, x, y):
@@ -549,6 +559,33 @@ def test_region_copy_isolation():
     fb.clear()
     fb.fill_span(0, 16, 0, True)
     eq(row_on(fb, 0), list(range(16)), "після clear_clip() — весь екран")
+
+
+
+# 15 ------------------------------------------------------------------------
+@test
+def test_overlapping_clip_spans_are_unioned_once():
+    """Перекриття та дубльовані смуги — множина, а не повторні XOR-операції."""
+    fb = Framebuffer(32, 1)
+    fb.fill_span(0, 32, 0, True)
+    fb.set_clip(make_region([
+        (0, [(8, 16), (12, 20)]),
+        (0, [(18, 24)]),
+    ]))
+    fb.invert_span(0, 32, 0)
+    eq(row_on(fb, 0), list(range(0, 8)) + list(range(24, 32)),
+       "об'єднання [8,24) інвертовано рівно один раз")
+
+
+# 16 ------------------------------------------------------------------------
+@test
+def test_large_row_width_arithmetic_does_not_overflow():
+    """Розрахунок rowBytes безпечний для найбільшої додатної LongInt."""
+    eq(row_bytes_for((1 << 31) - 1), 1 << 28,
+       "rowBytes для High(LongInt)")
+    eq(pixel_mask(-10, -1), 0, "маска повністю ліворуч від байта")
+    eq(pixel_mask(9, 20), 0, "маска повністю праворуч від байта")
+    eq(bit_for_x(-1), 0, "нормалізація від'ємного X")
 
 
 # ---------------------------------------------------------------------------
