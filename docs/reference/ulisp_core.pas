@@ -290,21 +290,33 @@ begin
   Result := AllocCons(ACar, ACdr);
 end;
 
+{ Пошук символу: спершу ланцюг середовища, потім глобальне.
+
+  Глобальне потрібне як ДРУГИЙ прохід, а не як частина ланцюга. Інакше
+  рекурсія не працює: замикання захоплює глобальне середовище в момент
+  define, коли імені ще немає, і (fact 5) не знайшло б fact. }
 function TLispMachine.Lookup(AEnv: TValue; ASymbol: TValue): TValue;
 var
   frame, binding: TValue;
+  pass: Integer;
 begin
-  frame := AEnv;
-  while frame.Tag = vtCons do
+  for pass := 0 to 1 do
   begin
-    binding := ConsCar(frame);
-    if (binding.Tag = vtCons) and (ConsCar(binding).Tag = vtSymbol)
-      and (ConsCar(binding).Bits = ASymbol.Bits) then
+    if pass = 0 then
+      frame := AEnv
+    else
+      frame := FGlobal;
+    while frame.Tag = vtCons do
     begin
-      Result := ConsCdr(binding);
-      Exit;
+      binding := ConsCar(frame);
+      if (binding.Tag = vtCons) and (ConsCar(binding).Tag = vtSymbol)
+        and (ConsCar(binding).Bits = ASymbol.Bits) then
+      begin
+        Result := ConsCdr(binding);
+        Exit;
+      end;
+      frame := ConsCdr(frame);
     end;
-    frame := ConsCdr(frame);
   end;
   raise ELispError.Create('невизначений символ: ' + SymbolName(ASymbol));
 end;
