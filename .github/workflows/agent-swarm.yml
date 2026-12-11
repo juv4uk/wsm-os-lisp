@@ -164,6 +164,8 @@ jobs:
         run: |
           if [ "$ALL_PASS" != "true" ]; then
             echo "A15-NOT-GRADUATED: at least one lane is missing, blocked, failed, errored, or final QEMU did not pass."
+            echo "RESULT: FAIL at least one lane or final QEMU did not pass"
             exit 1
           fi
           echo "A15-GRADUATED-QEMU-PASS"
+          echo "RESULT: PASS"
