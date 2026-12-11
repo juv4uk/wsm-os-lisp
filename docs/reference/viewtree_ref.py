@@ -312,9 +312,9 @@ def test_parent_clipping_and_deepest_hit() -> None:
     assert tree.add_root(1, View(1, 1, (0, 0, 30, 30)))
     assert tree.add_child(1, View(2, 1, (5, 5, 25, 25), focusable=True))
     assert tree.add_child(2, View(3, 1, (10, 10, 28, 28), focusable=True))
-    assert tree.hit(windows, 22, 32) == 3
-    assert tree.hit(windows, 38, 48) == 2  # clipped by parent 1 at x=40/y=50
-    assert tree.hit(windows, 45, 55) is None
+    assert tree.hit(windows, 27, 37) == 3
+    assert tree.hit(windows, 18, 28) == 2  # child, outside grandchild
+    assert tree.hit(windows, 42, 48) is None  # outside root
 
 
 def test_window_occlusion_and_sibling_z_order() -> None:
@@ -325,7 +325,7 @@ def test_window_occlusion_and_sibling_z_order() -> None:
     tree.add_child(10, View(11, 1, (0, 0, 6, 8)))
     tree.add_child(10, View(12, 1, (2, 0, 9, 8)))
     assert tree.hit(windows, 5, 2) == 20
-    assert tree.hit(windows, 2, 2) == 11
+    assert tree.hit(windows, 1, 2) == 11
     assert tree.hit(windows, 3, 2) == 12  # later sibling is topmost
 
 
@@ -429,10 +429,54 @@ def test_random_nested_hit_test_matches_pixel_model() -> None:
             parent_ids.append(next_id)
             next_id += 1
 
+        def reference_absolute(node_id: int) -> tuple[int, int, int, int] | None:
+            node = tree.get(node_id)
+            if not node or not node.visible:
+                return None
+            window = windows[0]
+            if node.parent is None:
+                bx, by = window.rect[0], window.rect[1]
+            else:
+                parent_rect = reference_absolute(node.parent)
+                if parent_rect is None:
+                    return None
+                bx, by = parent_rect[0], parent_rect[1]
+            x1, y1, x2, y2 = node.bounds
+            return bx + x1, by + y1, bx + x2, by + y2
+
+        def reference_node(node_id: int, x: int, y: int) -> int | None:
+            node = tree.get(node_id)
+            rect = reference_absolute(node_id)
+            if not node or not node.enabled or rect is None or not contains(rect, x, y):
+                return None
+            parent_id = node.parent
+            while parent_id is not None:
+                parent = tree.get(parent_id)
+                parent_rect = reference_absolute(parent_id)
+                if not parent or not parent.visible or not parent.enabled or parent_rect is None or not contains(parent_rect, x, y):
+                    return None
+                parent_id = parent.parent
+            for child in reversed([n for n in tree.nodes if n.parent == node_id]):
+                found = reference_node(child.ident, x, y)
+                if found is not None:
+                    return found
+            return node_id
+
         for y in range(height):
             for x in range(width):
-                tree.hit(windows, x, y)
+                roots = [n for n in tree.nodes if n.parent is None]
+                expected = None
+                for root in reversed(roots):
+                    found = reference_node(root.ident, x, y)
+                    if found is not None:
+                        expected = found
+                        break
+                actual = tree.hit(windows, x, y)
+                assert actual == expected, (
+                    f"case={case} pixel=({x},{y}) actual={actual} expected={expected}"
+                )
                 checked += 1
+    print(f"random pixel oracle compared {checked} points")
     assert checked > 10_000
 
 
