@@ -2,6 +2,23 @@
 ; `done . t` is added only after pushed implementation and evidence exist.
 
 ((kind . tasks-my)
+ (runner-swarm-workplan . (
+    (:agent A1 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A1.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A1.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A2 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A2.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A2.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A3 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A3.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A3.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A4 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A4.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A4.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A5 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A5.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A5.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A6 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A6.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A6.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A7 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A7.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A7.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A8 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A8.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A8.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A9 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A9.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A9.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A10 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A10.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A10.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A11 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A11.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A11.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A12 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A12.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A12.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A13 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A13.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A13.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A14 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A14.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A14.digest" :run_id nil :sha256 nil :status :planned)
+    (:agent A15 :step 1 :workflow ".github/workflows/runner-swarm.yml" :script "scripts/check-A15.sh" :expected "PASS|FAIL" :artifact "evidence/runner/A15.digest" :run_id nil :sha256 nil :status :planned)
+ ))
  (tasks .
   (
    ("LISP-MACHINE-HOSTED-STEP1-RUNNER-GATE" .
