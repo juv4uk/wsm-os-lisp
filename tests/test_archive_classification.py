@@ -489,6 +489,40 @@ jobs:
                     f"{path} must not be inferred as executed",
                 )
 
+    def test_dot_and_source_count_only_the_exact_direct_target(self):
+        commands = "\\n".join(
+            [
+                ". scripts/test-dot.sh",
+                "source scripts/test-source.sh",
+                "source scripts/test-helper.sh",
+                "# source scripts/test-commented.sh",
+                "echo 'source scripts/test-echo.sh'",
+                "bash -c 'source scripts/test-inline.sh' scripts/test-inline.sh",
+            ]
+        )
+        for path in (
+            "scripts/test-dot.sh",
+            "scripts/test-source.sh",
+            "scripts/test-helper.sh",
+        ):
+            with self.subTest(direct_source=path):
+                self.assertTrue(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} is the exact direct source operand",
+                )
+
+        for path in (
+            "scripts/test-commented.sh",
+            "scripts/test-echo.sh",
+            "scripts/test-inline.sh",
+            "tests/test-mentioned-inside-helper.py",
+        ):
+            with self.subTest(not_directly_executed=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    f"{path} must not be inferred from comments, inline code or helper contents",
+                )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
