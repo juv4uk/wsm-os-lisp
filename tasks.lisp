@@ -28,7 +28,7 @@
      (evidence-plan . "Run the current hosted ULisp core Step 1 against the pinned FPC 3.3.1 runner toolchain and independent Python reference; preserve raw log plus JSON manifest and SHA-256 digest under evidence/.")
      (fail-safely . ("FPC download/toolchain failure is a runner error, not a semantic PASS." "Pascal compile or core test failure must emit RESULT: FAIL and preserve the failing command/log." "Python reference failure must block the gate; never regenerate expected behavior from the Pascal output."))
      (origin . wsm-os-lisp)
-     (runner-workplan . (:agent A2 :step 1 :workflow ".github/workflows/check-ulisp-hosted-step1.yml" :expected "PASS|FAIL" :artifact "evidence/ulisp-hosted-step1.digest" :status :planned))
+     (runner-workplan . (:agent A2 :step 1 :workflow ".github/workflows/check-ulisp-hosted-step1.yml" :expected "PASS|FAIL" :artifact "evidence/ulisp-hosted-step1.digest" :status :pass :run_id 48882997298 :run_event "push" :run_url "https://github.com/juv4uk/wsm-os-lisp/actions/runs/48882997298" :artifact_id 16573455388 :manifest_sha256 "0b73e446bb4cae54fc573ec514508e254410e998df1ea4df42fa4812fd3360c1" :artifact_zip_sha256 "05cb827d7d4be7359e0aac3a37a9612b40f152b9dbab68258713eab9bcee28dc"))
      (description . "Establish an isolated, manually dispatchable and push-triggered Actions witness for the hosted ULisp Step 1 core only. This does not claim SENS artifact integration, UEFI parity, GUI completion or physical boot.")))
    ("BILINGUAL-DOCUMENTATION-AUDIT" .
     ((priority . 9.0)
