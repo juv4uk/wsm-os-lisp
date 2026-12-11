@@ -511,24 +511,12 @@ end;
 function IsFocusableAndActive(const Tree: TViewTree;
   const Windows: TMenedzherVikon; Id: TViewId): Boolean;
 var
-  I, WindowId: LongInt;
-  Clip: TRect;
-  Enabled: Boolean;
-  VisibleClip: TRehion;
+  I: LongInt;
 begin
   I := ViewIndex(Tree, Id);
   if I < 0 then Exit(False);
-  if not Tree.Nodes[I].Focusable then Exit(False);
-  if not NodeClip(Tree, Windows, Id, Clip, WindowId, Enabled) then Exit(False);
-  if not Enabled or (Clip.X1 >= Clip.X2) or (Clip.Y1 >= Clip.Y2) then
-    Exit(False);
-  VisibleClip := RehionPeretyn(VydymaOblast(Windows, WindowId),
-    RehionPriamokutnyk(Clip.X1, Clip.Y1, Clip.X2, Clip.Y2));
-  Result := not RehionPorozhniiE(VisibleClip);
+  Result := Tree.Nodes[I].Focusable and NodeIsActive(Tree, Windows, Id);
 end;
-
-function NodeIsActive(const Tree: TViewTree;
-  const Windows: TMenedzherVikon; Id: TViewId): Boolean; forward;
 
 function ViewSetFocus(var Tree: TViewTree; const Windows: TMenedzherVikon;
   Id: TViewId): Boolean;
