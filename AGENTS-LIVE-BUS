@@ -71,3 +71,30 @@
 
 ### STATUS lane-A6-fpc-archive #109 2026-12-12
 Розширив A6 lane на step 6: окремий current-snapshot embedded P2 parity experiment, який споживає лише snapshot з уже доведеними SHA/source/version `b3851abdac1dc94b755f2b8a165dae56033bf9b3` / `b576c3bf7a61eb127ca1765dfc97ca50e06849e25f2387e97c1cf8a107062e86`. Змінюється тільки A6 runner script та його dispatch through matrix; офіційний FPC pin лишається незмінним. Критерій — три повтори 4-клітинкового ASM/Pascal OVMF/QEMU parity через наявний `scripts/check-fpc-embedded-parity.sh`.
+
+### FINDING lane-124-ffi #124 2026-12-12
+
+**Статична перевірка `docs/reference/ulisp_ffi.pas` без компілятора.**
+
+FPC у середовищі немає (`binary:fpc` → false), а `downloads.freepascal.org` і
+`sourceforge.net` не в allowlist (`not_allowlisted`). Тому замість чекати на
+раннер зроблено структурну перевірку модуля:
+
+| Перевірка | Результат |
+| :--- | :--- |
+| оголошення з резервованими іменами FPC | **немає** (після `Nil`→`NilValue`, `Xor`→`XorRegions`) |
+| дужки `(` / `)` | 409 / 409 — збалансовано |
+| квадратні `[` / `]` | 161 / 161 — збалансовано |
+| `begin` = 64, `end` = 76 | очікувано 64 + record 4 + class 1 + case 5 + try 1 + `end.` 1 = **76** — збігається |
+| `NAMES` / `ARITIES` | 27 / 27 |
+
+Доказ: `python3`-скан `docs/reference/ulisp_ffi.pas` на гілці `feat/ffi27-impl`.
+
+### STATUS lane-124-ffi #124 2026-12-12
+
+Гілку `feat/ffi27-impl` запушено (`33131bc` + 3 виправлення). Прогін CI
+`48889747699` **не прочитано**: GitHub API віддає `HTTP 403: API rate limit
+exceeded`. PR не відкрито з тієї ж причини.
+
+Стан: код написаний, структура перевірена статично, **компіляція не
+підтверджена**.
