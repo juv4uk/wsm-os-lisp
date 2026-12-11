@@ -71,6 +71,9 @@ function HeapSelfTest: string;
 
 implementation
 
+uses
+  SysUtils;  { лише форматування повідомлень HeapSelfTest }
+
 function HeapInit: Boolean;
 var
   I: Integer;
