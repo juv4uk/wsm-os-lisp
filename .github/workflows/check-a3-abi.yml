@@ -1,0 +1,54 @@
+name: A3 target ABI
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/check-a3-abi.yml"
+      - "docs/TARGET-ABI.md"
+      - "target-abi-pin.lisp"
+permissions:
+  contents: read
+jobs:
+  a3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: ABI v11 declared and pin agrees
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/a3-abi.txt
+          echo "sha=$(git rev-parse HEAD)" >"$OUT"
+          if [ ! -f docs/TARGET-ABI.md ]; then
+            echo "target_abi_md=absent" >>"$OUT"
+            sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+            cat "$OUT"
+            echo "RESULT: FAIL docs/TARGET-ABI.md absent"
+            exit 0
+          fi
+          V11=$(grep -ci 'v11' docs/TARGET-ABI.md)
+          PIN=$(grep -oE '[0-9a-f]{40}' target-abi-pin.lisp 2>/dev/null | head -1)
+          SKY=$(grep -ci 'skylake' docs/TARGET-ABI.md)
+          H170=$(grep -ci 'h170' docs/TARGET-ABI.md)
+          {
+            echo "target_abi_md=present"
+            echo "v11_hits=$V11"
+            echo "abi_pin=$PIN"
+            echo "skylake_hits=$SKY"
+            echo "h170_hits=$H170"
+            echo "digest=$(sha256sum docs/TARGET-ABI.md | awk '{print $1}')"
+          } >>"$OUT"
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+          cat "$OUT"
+          if [ "$V11" -gt 0 ] && [ -n "$PIN" ] && [ "$SKY" -eq 0 ] && [ "$H170" -eq 0 ]; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL v11=$V11 pin=$PIN skylake=$SKY h170=$H170"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a3-abi
+          path: evidence/a3-abi.txt
