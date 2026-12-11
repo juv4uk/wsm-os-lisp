@@ -21,10 +21,34 @@ def read(rel):
     data=(ROOT/rel).read_bytes()
     return "" if b"\0" in data else data.decode("utf-8",errors="replace")
 
+def check_marker_recognizer():
+    fixtures = [
+        ("# TODO: track this", "TODO"),
+        ("// FIXME: reject this", "FIXME"),
+        (" ; HACK workaround", "HACK"),
+        ("<!-- XXX: placeholder -->", "XXX"),
+        ("Historical note mentions TODO in an upstream README", None),
+        ('(user-journey . ("inventory of TODO markers"))', None),
+        ('MARKER = re.compile(r"\\b(TODO|FIXME|HACK|XXX)\\b")', None),
+    ]
+    for line, expected in fixtures:
+        match = MARKER.search(line)
+        actual = None if match is None else (
+            match.group("comment_marker") or match.group("label_marker")
+        ).upper()
+        if actual != expected:
+            raise ScanError(
+                f"marker recognizer mismatch for {line!r}: expected {expected!r}, got {actual!r}"
+            )
+    return len(fixtures)
+
+
 def main():
     paths=[x for x in git("ls-files","-z").split("\0") if x and not x.startswith(("external/","artifacts/","target/"))]
+    marker_fixtures=check_marker_recognizer()
     todos=[]
     for rel in paths:
+        if rel in {"scripts/scan-archive.py","tasks.lisp"}: continue
         if Path(rel).suffix.lower() not in TEXT: continue
         for n,line in enumerate(read(rel).splitlines(),1):
             m=MARKER.search(line)
@@ -67,11 +91,12 @@ def main():
     test_candidates=[{"kind":"test-wiring","status":":unverified","path":p,"reason":"not statically named in workflow and no explicit legacy disposition; indirect invocation may still exist"} for p in test_paths if p not in wf and Path(p).name not in legacy_doc]
 
     head=git("rev-parse","HEAD").strip()
-    report={"schema":"wsm-os-lisp/archive-scan/1","commit":head,"tracked_paths_scanned":len(paths),"todo_markers":todos,"documentation_candidates":doc_candidates,"pin_findings":pin_findings,"pin_integrity_errors":pin_errors,"test_wiring_candidates":test_candidates,"legacy_test_dispositions":legacy_tests,"summary":{"todo_markers":len(todos),"documentation_candidates_unverified":len(doc_candidates),"pin_integrity_errors":len(pin_errors),"test_wiring_candidates_unverified":len(test_candidates),"legacy_test_dispositions_verified":len(legacy_tests)}}
+    report={"schema":"wsm-os-lisp/archive-scan/1","commit":head,"tracked_paths_scanned":len(paths),"todo_markers":todos,"documentation_candidates":doc_candidates,"pin_findings":pin_findings,"pin_integrity_errors":pin_errors,"test_wiring_candidates":test_candidates,"legacy_test_dispositions":legacy_tests,"summary":{"marker_fixtures_passed":marker_fixtures,"todo_markers":len(todos),"documentation_candidates_unverified":len(doc_candidates),"pin_integrity_errors":len(pin_errors),"test_wiring_candidates_unverified":len(test_candidates),"legacy_test_dispositions_verified":len(legacy_tests)}}
     out=ROOT/"evidence/archive-scan.json"
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(report,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8")
     print(f"ARCHIVE-SCAN: commit={head} tracked={len(paths)}")
+    print(f"ARCHIVE-SCAN-MARKER-FIXTURES: {marker_fixtures}/{marker_fixtures} PASS")
     print("ARCHIVE-SCAN-SUMMARY: "+ " ".join(f"{k}={v}" for k,v in report["summary"].items()))
     for error in pin_errors: print("PIN-INTEGRITY-FAIL: "+error)
     for item in (todos+doc_candidates+pin_findings+legacy_tests+test_candidates)[:60]: print("FINDING: "+json.dumps(item,ensure_ascii=False,sort_keys=True))
