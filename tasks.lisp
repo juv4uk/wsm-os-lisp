@@ -216,8 +216,8 @@ gin . wsm-os-lisp)
       (evidence-plan . "Extend the AST binding visitor to detect MatchAs, MatchStar and MatchMapping.rest capture names; add positive and negative pattern-binding tests, retain direct-call controls, and run the Archive Scanner workflow.")
       (fail-safely . (("a match pattern captures a top-level verify_* name" . "mark that name shadowed and report it missing") ("a pattern binds unrelated names" . "preserve direct verifier-call proof") ("an unsupported pattern node occurs" . "fail closed rather than infer a witness")))
       (origin . wsm-os-lisp)
-      (runner-workplan . (:agent A8 :step 15 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :queued))
-      (status . :queued)
+      (runner-workplan . (:agent A8 :step 15 :workflow ".github/workflows/archive-scanner.yml" :script "scripts/scan-archive.py" :expected "PASS|FAIL" :artifact "evidence/archive-scan.digest" :run_id nil :sha256 nil :status :in-progress))
+      (status . :in-progress)
       (description . "Prevent Python structural pattern captures from shadowing the top-level verify_* functions while masquerading as scanner self-test calls.")))
 
 ("A8-ARCHIVE-SCANNER" .
