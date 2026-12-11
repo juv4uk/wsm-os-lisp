@@ -207,7 +207,7 @@ begin
   RequireCap('gfx.write');
   if (AWidth <= 0) or (AHeight <= 0) then
     raise EFFIError.CreateCode('E_RANGE', 'framebuffer size must be positive');
-  FBInit(FFb, AWidth, AHeight);
+  uframebuffer.FBInit(FFb, AWidth, AHeight);
   FFbReady := True;
 end;
 
@@ -226,7 +226,7 @@ begin
   RequireCap('gfx.write');
   if not FFbReady then
     raise EFFIError.CreateCode('E_NO_GFX', 'framebuffer not initialised');
-  FBClear(FFb);
+  uframebuffer.FBClear(FFb);
 end;
 
 procedure TFFI.FbFillSpan(AY, AX1, AX2: LongInt; AOn: Boolean);
@@ -238,7 +238,7 @@ begin
     raise EFFIError.CreateCode('E_RANGE', 'span row out of range');
   if (AX1 < 0) or (AX2 > FFb.Width) or (AX1 >= AX2) then
     raise EFFIError.CreateCode('E_RANGE', 'span columns out of range');
-  FBFillSpan(FFb, AX1, AX2, AY, AOn);
+  uframebuffer.FBFillSpan(FFb, AX1, AX2, AY, AOn);
 end;
 
 procedure TFFI.FbInvertSpan(AY, AX1, AX2: LongInt);
@@ -250,7 +250,7 @@ begin
     raise EFFIError.CreateCode('E_RANGE', 'span row out of range');
   if (AX1 < 0) or (AX2 > FFb.Width) or (AX1 >= AX2) then
     raise EFFIError.CreateCode('E_RANGE', 'span columns out of range');
-  FBInvertSpan(FFb, AX1, AX2, AY);
+  uframebuffer.FBInvertSpan(FFb, AX1, AX2, AY);
 end;
 
 { ── 5-7: області ───────────────────────────────────────────────────────── }
