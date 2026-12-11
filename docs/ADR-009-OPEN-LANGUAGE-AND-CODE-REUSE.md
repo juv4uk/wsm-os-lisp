@@ -39,8 +39,10 @@
 
 ## 4. Зафіксоване Lazarus source
 
-`external/wsm-lazarus` посилається на `juv4uk/wsm-lazarus` commit  
-`f5f795ce095f301e987d74aed57948d1bc4e137c`.
+`external/wsm-lazarus` посилається на останній перевірений `main` `juv4uk/wsm-lazarus` commit від 2026-12-02:  
+`39c2943b4ccde48aa0ff8af493871a63d33fe732`.
+
+У цьому дереві зафіксовані вкладені gitlink-и: `external/sens` = `2c498b35af53c085450eac6f51b87facf7f9aa47` та `external/mccarthy-eval` = `1ae9745b66a1439c1929b0d9038c680567118a58`. Це provenance залежностей; вони не змінюють семантичну владу SENS Contract 12.0.
 
 Цей пін дає відтворюване джерело Pascal-компонентів, тестів, benchmark harness і механізмів перевірки provenance. Його власний license notice «ВОЛЬНІСТЬ» має зберігатися при копіюванні; це не MIT і не слід називати його MIT.
 

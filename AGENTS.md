@@ -26,7 +26,8 @@
 ## Зафіксоване джерело повторного використання: wsm-lazarus
 
 - Git submodule: `external/wsm-lazarus`.
-- Точний upstream commit: `f5f795ce095f301e987d74aed57948d1bc4e137c` (стан `main`, 2026-11-26).
+- Вкладені gitlink-и цього коміту: `external/sens` = `2c498b35af53c085450eac6f51b87facf7f9aa47`; `external/mccarthy-eval` = `1ae9745b66a1439c1929b0d9038c680567118a58`. Обидва є provenance/implementation dependencies, не семантичними authority.
+- Точний upstream commit: `39c2943b4ccde48aa0ff8af493871a63d33fe732` (останній перевірений стан `main`, 2026-12-02).
 - Pin manifest: `refs/wsm-lazarus-pin.lisp`; перевірка gitlink/manifest — `scripts/check-language-policy.sh`.
 - Дозволено напряму копіювати, переносити й адаптувати код із цього та інших репозиторіїв власника. Зберігати повний license notice «ВОЛЬНІСТЬ», авторство, provenance, локальні тести та межі SENS Contract 12.0.
 - Вкладений у цей Lazarus-коміт `external/sens` pin `2c498b35af53c085450eac6f51b87facf7f9aa47` за прямою перевіркою його `language-contract.lisp` і `contracts/language-contract-12.lisp` містить Contract 12.0 (owner-ratified 2026-10-25). Цей pin є provenance залежності `wsm-lazarus`, але **не замінює** нормативне джерело `wsm-os-lisp`: чинна семантична влада залишається за актуальним SENS Contract 12.0, який цей репозиторій перевіряє безпосередньо. Не прикріплювати до цього SHA застарілий номер контракту.

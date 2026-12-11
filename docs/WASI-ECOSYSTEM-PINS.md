@@ -1,6 +1,6 @@
 # WASI-екосистема: pin-карта й межі оновлень
 
-**Дата:** 2026-11-29
+**Оновлення:** 2026-12-11 — Lazarus source pin; інші cross-repo спостереження нижче залишаються snapshot від 2026-11-29.
 **Статус:** observation + decision record; **`runtime-proven`** лише для локальних smoke-свідків інструментів, **`statically proven`** для збігів gitlink/manifest і наявності файлів, усе інше — **`UNPROVEN` / coverage limitation**
 **Сфера:** `wsm-os-lisp`, `sens`, `cml`, `wsm-lazarus`, `wsm-desktop`
 
@@ -15,8 +15,9 @@
 | CML compiler | `004362ea3dbda8a0d2f73eb69c5b7ae43e07a609` | `contracts/cml.lock:6` | **не просувати** до `22a68980…` без Contract-12 replay |
 | CML SENS | `d0787a40fcea36501747732aa61b6de19fe29c70` | `contracts/cml.lock:7` | зріз до ратифікації Contract 12.0; залишається з чесною забороною conformance |
 | fixture CML | `48f9b1566f899a48132bbff44ecf33f816e2cbd9` | `contracts/fixture-cml.lock:4` | історична фікстура, не активний компілятор |
-| wsm-lazarus | `f5f795ce095f301e987d74aed57948d1bc4e137c` | `refs/wsm-lazarus-pin.lisp:7` + gitlink | збігається (`statically proven`) |
+| wsm-lazarus | `39c2943b4ccde48aa0ff8af493871a63d33fe732` (main, 2026-12-02) | `refs/wsm-lazarus-pin.lisp:7` + gitlink | оновлено; manifest/gitlink синхронізовані (`statically proven`) |
 | Lazarus SENS | `2c498b35af53c085450eac6f51b87facf7f9aa47` | `refs/wsm-lazarus-pin.lisp:12` | безпосередньо містить Contract 12.0, owner-ratified 2026-10-25 |
+| Lazarus mccarthy-eval | `1ae9745b66a1439c1929b0d9038c680567118a58` | вкладений gitlink `external/mccarthy-eval` у Lazarus tree | provenance dependency; не authority Lisp/SENS |
 | SENS contract corpus | `bb651be64453c12aae66169f2f66bf7bd7daf503`, sha256 `2a837439a4bcd48fd8e68a356d080757fcc3f2d359f810ed0f2d66d033f12bf6` | `contracts/my-lisp/lock.lisp:9-10` | оновлено sync-комітом `0d8a834` |
 | compiler-oracle corpus | `4a5dba0d1d61103385406ef2821d76661442621c` | `contracts/my-lisp/compiler-corpus.lock.lisp:9` | ordinals `(1 2 8)` |
 | Rust toolchain | `1.100.1` (`20ddd0171`, 2026-11-25), LLVM 23.1.5 | `rust-toolchain.toml` | **новий pin**; 5 цілей, rustfmt/clippy/rust-src/llvm-tools |
@@ -28,6 +29,7 @@
 2. `AGENTS.md:20`: урізаний `48f9b156...` розширено до повного 40-символьного SHA з `contracts/fixture-cml.lock`.
 3. `.github/workflows/sync-my-lisp-contract.yml`: `@main` → точний `bb651be6…`, той самий revision, що в `contracts/my-lisp/lock.lisp`. Обидва workflow-файли перевірені `git cat-file -e` на цьому коміті (`statically proven`).
 4. Додано `rust-toolchain.toml` із точною версією та цілями `x86_64-pc-windows-msvc`, `x86_64-unknown-none`, `x86_64-unknown-uefi`, `wasm32-wasip1`, `wasm32-unknown-unknown`. `rustup show` у каталозі репозиторію підтверджує active toolchain `1.100.1-x86_64-pc-windows-msvc` і всі 5 цілей (`runtime-proven` для інструменту).
+5. 2026-12-11: `wsm-lazarus` gitlink/manifest просунуто з `f5f795ce095f301e987d74aed57948d1bc4e137c` до `39c2943b4ccde48aa0ff8af493871a63d33fe732`. Вкладений SENS pin не змінився; у новому дереві також зафіксований `external/mccarthy-eval` = `1ae9745b66a1439c1929b0d9038c680567118a58`. Історичний G3.2 oracle залишається окремо прив'язаним до старого SHA `f5f795…` у власному provenance і не є активним source pin.
 
 ## 3. Що свідомо НЕ оновлено
 
