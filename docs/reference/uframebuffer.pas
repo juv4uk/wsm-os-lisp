@@ -3,14 +3,9 @@ unit uframebuffer;
 {$mode objfpc}{$H+}
 
 {
-  КОМПІЛЯЦІЯ: NOT_VERIFIED
-  ------------------------------------------------------------------------
-  Free Pascal (fpc) у середовищі, де писався цей файл, ВІДСУТНІЙ,
-  тому цей unit не компілювався і не запускався.
-  Логіка — прямий переклад framebuffer_ref.py, чиї 14 тестів проходять
-  (python3 framebuffer_ref.py -> "14 tests passed").
-  Перед використанням: fpc -Mobjfpc uframebuffer.pas
-  ------------------------------------------------------------------------
+  Hosted FPC 3.3.1 compilation/execution is covered by GUI Pascal CI.
+  Embedded/UEFI ABI and physical framebuffer output remain separate,
+  NOT_VERIFIED gates.
 
   Кадровий буфер: монохромний, 1 біт на піксель, лінійний масив байтів.
   Один байт = 8 пікселів по горизонталі, рядок вирівняний по байту
