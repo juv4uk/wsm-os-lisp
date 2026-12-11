@@ -84,6 +84,112 @@ def main():
         with self.assertRaises(archive_scan.ScanError):
             archive_scan.scanner_self_test_coverage(source)
 
+    def test_selftest_coverage_rejects_short_circuited_and_or_calls(self):
+        sources = {
+            "and-false": """def verify_and_skipped():
+    pass
+
+def main():
+    False and verify_and_skipped()
+""",
+            "or-true": """def verify_or_skipped():
+    pass
+
+def main():
+    True or verify_or_skipped()
+""",
+            "unknown-left": """def verify_maybe_skipped():
+    pass
+
+def main():
+    enabled and verify_maybe_skipped()
+""",
+        }
+        for label, source in sources.items():
+            with self.subTest(boolean_case=label):
+                defined, missing = archive_scan.scanner_self_test_coverage(source)
+                self.assertEqual(defined, missing)
+
+    def test_selftest_coverage_keeps_mandatory_first_bool_operand(self):
+        source = """def verify_first():
+    pass
+
+def verify_skipped_after_first():
+    pass
+
+def main():
+    verify_first() or verify_skipped_after_first()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_first", "verify_skipped_after_first"])
+        self.assertEqual(missing, ["verify_skipped_after_first"])
+
+    def test_selftest_coverage_keeps_local_bindings_in_skipped_bool_operands(self):
+        sources = {
+            "and": """def verify_and_shadow():
+    pass
+
+def main():
+    False and (verify_and_shadow := True)
+    verify_and_shadow()
+""",
+            "or": """def verify_or_shadow():
+    pass
+
+def main():
+    True or (verify_or_shadow := True)
+    verify_or_shadow()
+""",
+        }
+        for label, source in sources.items():
+            with self.subTest(binding_case=label):
+                defined, missing = archive_scan.scanner_self_test_coverage(source)
+                self.assertEqual(defined, missing)
+
+    def test_selftest_coverage_rejects_ifexp_branch_calls(self):
+        source = """def verify_ifexp_branch():
+    pass
+
+def main():
+    verify_ifexp_branch() if enabled else None
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_ifexp_branch"])
+        self.assertEqual(missing, ["verify_ifexp_branch"])
+
+    def test_selftest_coverage_counts_literal_ifexp_selected_branch(self):
+        source = """def verify_selected():
+    pass
+
+def main():
+    verify_selected() if True else None
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_selected"])
+        self.assertEqual(missing, [])
+
+    def test_selftest_coverage_rejects_later_chained_compare_call(self):
+        source = """def verify_later_comparator():
+    pass
+
+def main():
+    0 < 1 < verify_later_comparator()
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_later_comparator"])
+        self.assertEqual(missing, ["verify_later_comparator"])
+
+    def test_selftest_coverage_counts_first_chained_compare_call(self):
+        source = """def verify_first_comparator():
+    pass
+
+def main():
+    0 < verify_first_comparator() < 1
+"""
+        defined, missing = archive_scan.scanner_self_test_coverage(source)
+        self.assertEqual(defined, ["verify_first_comparator"])
+        self.assertEqual(missing, [])
+
     def test_selftest_coverage_ignores_calls_after_unconditional_return_or_raise(self):
         after_return = """def verify_first():
     pass
