@@ -20,6 +20,9 @@ on:
       - "tests/fpc_embedded_minimal_program.pas"
       - "docs/reference/uregion.pas"
       - "docs/reference/region_test.pas"
+      - "docs/reference/umenubar.pas"
+      - "docs/reference/menubar_test.pas"
+      - "docs/reference/menubar_ref.py"
       - "docs/GUI-REGIONS-UK.md"
       - ".github/workflows/fpc-parity.yml"
   pull_request:
@@ -41,6 +44,9 @@ on:
       - "tests/fpc_embedded_minimal_program.pas"
       - "docs/reference/uregion.pas"
       - "docs/reference/region_test.pas"
+      - "docs/reference/umenubar.pas"
+      - "docs/reference/menubar_test.pas"
+      - "docs/reference/menubar_ref.py"
       - "docs/GUI-REGIONS-UK.md"
       - ".github/workflows/fpc-parity.yml"
   workflow_dispatch:
@@ -66,6 +72,14 @@ jobs:
           fpc -Mobjfpc -Sh -vw -FEtarget/region -FUtarget/region \
             docs/reference/region_test.pas
           ./target/region/region_test
+      - name: Run GUI menu-bar reference tests
+        run: python3 docs/reference/menubar_ref.py
+      - name: Compile and run GUI menu-bar test
+        run: |
+          mkdir -p target/menubar
+          fpc -Mobjfpc -Sh -vw -FEtarget/menubar -FUtarget/menubar \
+            docs/reference/menubar_test.pas
+          ./target/menubar/menubar_test
       - name: Upload embedded parity and cycle records
         if: always()
         uses: actions/upload-artifact@v4
