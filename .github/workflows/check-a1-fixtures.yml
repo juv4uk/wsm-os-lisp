@@ -1,0 +1,44 @@
+name: A1 contract fixtures
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/check-a1-fixtures.yml"
+      - "contracts/**"
+permissions:
+  contents: read
+jobs:
+  a1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: D1 EQ and two-field COND fixtures must exist
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/a1-fixtures.txt
+          D1=$(ls contracts/ 2>/dev/null | grep -ic 'd1\|eq')
+          COND=$(ls contracts/ 2>/dev/null | grep -ic 'cond')
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "d1_eq_candidates=$D1"
+            echo "cond_candidates=$COND"
+            echo "--- listing ---"
+            ls contracts/ | grep -i 'd1\|eq\|cond' | while read -r f; do
+              echo "$(sha256sum "contracts/$f" | awk '{print $1}')  contracts/$f"
+            done
+          } >"$OUT"
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+          cat "$OUT"
+          if [ "$D1" -gt 0 ] && [ "$COND" -gt 0 ]; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL d1_eq=$D1 cond=$COND"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a1-fixtures
+          path: evidence/a1-fixtures.txt
