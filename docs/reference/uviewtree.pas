@@ -83,7 +83,8 @@ function ViewSetEnabled(var Tree: TViewTree; Id: TViewId;
   Value: Boolean): Boolean;
 function ViewSetFocusable(var Tree: TViewTree; Id: TViewId;
   Value: Boolean): Boolean;
-function ViewSetFocus(var Tree: TViewTree; Id: TViewId): Boolean;
+function ViewSetFocus(var Tree: TViewTree; const Windows: TMenedzherVikon;
+  Id: TViewId): Boolean;
 function ViewHitTest(const Tree: TViewTree; const Windows: TMenedzherVikon;
   X, Y: LongInt): TViewId;
 function ViewDispatch(var Tree: TViewTree; const Windows: TMenedzherVikon;
@@ -526,7 +527,11 @@ begin
   Result := not RehionPorozhniiE(VisibleClip);
 end;
 
-function ViewSetFocus(var Tree: TViewTree; Id: TViewId): Boolean;
+function NodeIsActive(const Tree: TViewTree;
+  const Windows: TMenedzherVikon; Id: TViewId): Boolean; forward;
+
+function ViewSetFocus(var Tree: TViewTree; const Windows: TMenedzherVikon;
+  Id: TViewId): Boolean;
 var
   I: LongInt;
 begin
@@ -536,9 +541,8 @@ begin
     Exit(True);
   end;
   I := ViewIndex(Tree, Id);
-  if I < 0 then Exit(False);
-  if not Tree.Nodes[I].Visible or not Tree.Nodes[I].Enabled or
-     not Tree.Nodes[I].Focusable then Exit(False);
+  if (I < 0) or (not Tree.Nodes[I].Focusable) or
+     (not NodeIsActive(Tree, Windows, Id)) then Exit(False);
   Tree.FocusedView := Id;
   Result := True;
 end;
