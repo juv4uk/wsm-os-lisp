@@ -180,6 +180,51 @@ jobs:
             archive_scan.command_executes_path("tests/second.py", commands)
         )
 
+    def test_unittest_discovery_is_scoped_to_start_directory(self):
+        workflow = """jobs:
+  verify:
+    steps:
+      - name: Discover scoped tests
+        run: python3 -m unittest discover --start-directory=tests/unit --pattern='test-selected.py'
+"""
+        commands = archive_scan.workflow_run_commands(workflow)
+        self.assertTrue(
+            archive_scan.command_executes_path(
+                "tests/unit/test-selected.py", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "tests/test-selected.py", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "scripts/test-selected.py", commands
+            )
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path(
+                "tests/unit/nested/test-selected.py", commands
+            )
+        )
+
+    def test_unittest_discovery_does_not_infer_from_echo_or_comments(self):
+        workflow = """jobs:
+  verify:
+    steps:
+      - run: |
+          # python3 -m unittest discover -s tests -p 'test-hidden.py'
+          echo "python3 -m unittest discover -s tests -p 'test-echo.py'"
+"""
+        commands = archive_scan.workflow_run_commands(workflow)
+        self.assertFalse(
+            archive_scan.command_executes_path("tests/test-hidden.py", commands)
+        )
+        self.assertFalse(
+            archive_scan.command_executes_path("tests/test-echo.py", commands)
+        )
+
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
         historical, candidates = archive_scan.classify_test_wiring(
