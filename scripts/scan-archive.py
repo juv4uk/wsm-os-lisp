@@ -332,9 +332,9 @@ jobs:
         raise ScanError(f"workflow execution fixture mismatch: {wired_paths!r}")
     if legacy_paths != ["scripts/test-repl-serial.py"]:
         raise ScanError(f"legacy test disposition fixture mismatch: {legacy_paths!r}")
-    if candidate_paths != ["tests/path-only.py", "tests/commented.py", "tests/echo.py"]:
+    if candidate_paths != ["tests/path-only.py", "tests/commented.py", "tests/echo.py", "tests/probe-exists.py", "tests/probe-brackets.py", "tests/probe-if.py", "tests/probe-command.py"]:
         raise ScanError(f"unverified test fixture mismatch: {candidate_paths!r}")
-    print("ARCHIVE-SCANNER-WORKFLOW-WIRING-TESTS-PASS: 3/3")
+    print("ARCHIVE-SCANNER-WORKFLOW-WIRING-TESTS-PASS: 7/7")
 
 
 def comment_segments(rel, source):
