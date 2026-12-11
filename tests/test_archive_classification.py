@@ -1741,7 +1741,7 @@ def main():
             "kwarg": "def main(**verify_alpha):\\n    verify_alpha()\\n",
         }
         for label, main_source in templates.items():
-            source = "def verify_alpha():\\n    pass\\n\\n" + main_source
+            source = "def verify_alpha():\n    pass\n\n" + main_source
             with self.subTest(parameter=label):
                 self.assertEqual(
                     archive_scan.uncovered_verify_functions(source),
