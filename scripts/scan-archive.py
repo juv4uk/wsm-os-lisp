@@ -253,8 +253,67 @@ def _execution_command_start(tokens, control_words):
     return index if index < len(tokens) else None
 
 
+def _unwrap_simple_execution_wrappers(tokens):
+    """Unwrap only simple, explicit command wrappers; ambiguous options fail closed."""
+    remaining = list(tokens)
+    assignment = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$")
+    duration = re.compile(r"^\d+(?:\.\d+)?[smhd]?$")
+
+    # Bound nesting so malformed or adversarial command chains stay unverified.
+    for _ in range(6):
+        if not remaining:
+            return None
+
+        wrapper = Path(remaining[0]).name.casefold()
+        args = remaining[1:]
+
+        if wrapper == "env":
+            index = 0
+            while index < len(args) and assignment.fullmatch(args[index]):
+                index += 1
+            if index >= len(args) or args[index].startswith("-"):
+                return None
+            remaining = args[index:]
+            continue
+
+        if wrapper == "timeout":
+            if len(args) < 2 or not duration.fullmatch(args[0]):
+                return None
+            remaining = args[1:]
+            continue
+
+        if wrapper == "sudo":
+            if args and args[0] == "--":
+                args = args[1:]
+            if not args or args[0].startswith("-"):
+                return None
+            remaining = args
+            continue
+
+        if wrapper == "command":
+            if not args or args[0] in {"-v", "-V"}:
+                return None
+            if args[0] == "-p":
+                args = args[1:]
+            if not args or args[0].startswith("-"):
+                return None
+            remaining = args
+            continue
+
+        if wrapper == "exec":
+            if not args or args[0].startswith("-"):
+                return None
+            remaining = args
+            continue
+
+        # The first non-wrapper token is the actual command.
+        return remaining
+
+    return None
+
+
 def command_executes_path(path, commands):
-    """Require a real run-step invocation or a scoped unittest discovery rule."""
+    """Require a direct run-step invocation or a conservatively unwrapped command."""
     path = Path(path).as_posix()
     non_execution = {
         "echo", "printf", "cat", "grep", "rg", "sed", "awk", "sha256sum",
@@ -291,22 +350,28 @@ def command_executes_path(path, commands):
             continue
 
         for tokens in segments:
-            start = _execution_command_start(tokens, control_words)
-            if start is None:
+            start = 0
+            while start < len(tokens) and (
+                tokens[start] in control_words
+                or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", tokens[start])
+            ):
+                start += 1
+            if start >= len(tokens):
                 continue
 
-            command_token = tokens[start]
+            command_tokens = _unwrap_simple_execution_wrappers(tokens[start:])
+            if not command_tokens:
+                continue
+
+            command_token = command_tokens[0]
             command = Path(command_token).name.casefold()
             if command in non_execution:
                 continue
 
-            args = tokens[start + 1:]
-            if command == "command" and args and args[0] in {"-v", "-V"}:
-                continue
+            args = command_tokens[1:]
 
-            # A path supplied to an inline-code wrapper is data for that
-            # snippet, not proof that the file itself was executed. Be
-            # conservative with nested shell/interpreter commands.
+            # Inline shell/interpreter programs receive paths as data, not as
+            # evidence that the named path itself was launched.
             shell_wrappers = {"bash", "sh", "dash"}
             python_wrappers = {
                 "python", "python2", "python3", "python3.10", "python3.11",
@@ -326,7 +391,7 @@ def command_executes_path(path, commands):
             ):
                 continue
 
-            if command in wrappers and _unittest_discovery_matches(path, tokens[start:]):
+            if command in wrappers and _unittest_discovery_matches(path, command_tokens):
                 return True
 
             executable = command_token
