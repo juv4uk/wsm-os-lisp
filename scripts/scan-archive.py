@@ -370,9 +370,12 @@ def command_executes_path(path, commands):
 
             args = command_tokens[1:]
 
-            # POSIX dot and Bash source execute exactly their first path
-            # argument in the current shell. Do not infer helper descendants.
+            # POSIX dot and Bash source are shell builtins. They count
+            # only when invoked directly in the run block; env/timeout/
+            # sudo cannot launch these builtins as external commands.
             if command_token in {".", "source"}:
+                if Path(tokens[start]).name.casefold() not in {".", "source"}:
+                    continue
                 if args:
                     sourced_path = args[0]
                     while sourced_path.startswith("./"):
