@@ -1,0 +1,59 @@
+# Обхід B-001: у wsm-desktop раннери в черзі, тут — працюють.
+# Тут ставимо Guix і оцінюємо профіль wsm-desktop на пінованому коміті.
+name: Pear Guix probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/pear-guix-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Install Guix
+        shell: bash
+        run: |
+          set +e
+          cd /tmp
+          curl -fsSL -o guix-install.sh \
+            https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh
+          echo "installer_bytes=$(wc -c < guix-install.sh)"
+          chmod +x guix-install.sh
+          sudo -E ./guix-install.sh --no-gpg-verify || echo "INSTALL_RC=$?"
+          ls -d /var/guix /gnu 2>/dev/null
+          export PATH="/var/guix/profiles/per-user/root/current-guix/bin:$PATH"
+          guix --version 2>&1 | head -2 || echo "GUIF_NOT_ON_PATH"
+
+      - name: Evaluate pinned profile
+        shell: bash
+        run: |
+          set +e
+          mkdir -p evidence
+          OUT=evidence/pear-guix-probe.txt
+          export PATH="/var/guix/profiles/per-user/root/current-guix/bin:$PATH"
+          {
+            echo "runner=$(uname -m)"
+            echo "guix=$(guix --version 2>&1 | head -1)"
+          } >"$OUT"
+          git clone --depth 1 https://github.com/juv4uk/wsm-desktop.git /tmp/desk 2>>"$OUT"
+          cd /tmp/desk || exit 0
+          echo "desk_sha=$(git rev-parse HEAD)" >>"$OUT"
+          timeout 1800 guix time-machine -C channels.lock.scm -L . -- \
+            system -L . build systems/desktop.scm --dry-run >>"$OUT" 2>&1
+          echo "eval_rc=$?" >>"$OUT"
+          sha256sum "$OUT" | awk '{print "sha256="$1}' >>"$OUT"
+          tail -12 "$OUT"
+          if grep -q "eval_rc=0" "$OUT"; then
+            echo "RESULT: PASS"
+          else
+            echo "RESULT: FAIL see evidence"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pear-guix-probe
+          path: evidence/pear-guix-probe.txt
