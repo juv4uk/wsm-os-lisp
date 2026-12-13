@@ -2,7 +2,7 @@
 
 **Тип документа:** пояснення до ліцензії; не окрема ліцензія й не додатковий юридичний договір.  
 **Канонічний текст:** [кореневий LICENSE](../LICENSE) та дослівна копія [LICENSES/LicenseRef-Volnist.txt](../LICENSES/LicenseRef-Volnist.txt). Обидва мають залишатися тотожними.  
-**Міжрепозиторна політика:** [VOLNOST-POLICY.md](https://github.com/juv4uk/pravda/blob/master/VOLNOST-POLICY.md).
+**Міжрепозиторна політика:** [VOLNOST-POLICY.md](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/VOLNOST-AND-AUTHORSHIP.md).
 
 ## 1. Головне правило
 
