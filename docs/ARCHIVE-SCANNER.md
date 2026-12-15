@@ -29,6 +29,6 @@ The Archive Scanner workflow uploads evidence/archive-scan.json, the raw evidenc
 
 ## Run-step and control-flow precision / Точність запуску та керування
 
-The workflow reader accepts inline YAML sequence steps (- run: command) and block-form run: steps. A direct POSIX dot (.) or Bash source builtin counts only when the exact script path is its immediate operand; comments, inline shell text and unrelated arguments are not execution evidence. The test-wiring classifier keeps three separate result sets: directly wired tests, explicitly legacy tests and unverified candidates.
+The workflow reader accepts inline YAML sequence steps (- run: command) and block-form run: steps. For Python `-m unittest discover`, the scanner interprets positional selectors according to unittest's start-directory, filename-pattern and top-level-directory positions; it never treats a selector token as an independently executed file path. A direct POSIX dot (.) or Bash source builtin counts only when the exact script path is its immediate operand; comments, inline shell text and unrelated arguments are not execution evidence. The test-wiring classifier keeps three separate result sets: directly wired tests, explicitly legacy tests and unverified candidates.
 
 Scanner self-test coverage is fail-closed: calls inside conditional match cases do not prove that a verifier runs, because the case body may not execute. Regression fixtures use real newline-separated commands and source snippets so tests exercise parsing rather than a literal backslash-n string.
