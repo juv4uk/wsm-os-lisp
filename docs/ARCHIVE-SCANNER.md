@@ -25,3 +25,10 @@ Missing documentation-name matches and test-wiring candidates are heuristics, no
 ## Evidence
 
 The Archive Scanner workflow uploads evidence/archive-scan.json, the raw evidence/archive-scan.log, the report digest and the raw-log digest. RESULT: PASS means the scanner's declared checks passed; it is not a claim of complete semantic or documentation coverage.
+
+
+## Run-step and control-flow precision / Точність запуску та керування
+
+The workflow reader accepts inline YAML sequence steps (- run: command) and block-form run: steps. A direct POSIX dot (.) or Bash source builtin counts only when the exact script path is its immediate operand; comments, inline shell text and unrelated arguments are not execution evidence. The test-wiring classifier keeps three separate result sets: directly wired tests, explicitly legacy tests and unverified candidates.
+
+Scanner self-test coverage is fail-closed: calls inside conditional match cases do not prove that a verifier runs, because the case body may not execute. Regression fixtures use real newline-separated commands and source snippets so tests exercise parsing rather than a literal backslash-n string.
