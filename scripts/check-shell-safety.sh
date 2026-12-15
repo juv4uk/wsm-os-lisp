@@ -60,8 +60,12 @@ violations="$(
       if (line == "") next
       is_py = (FILENAME ~ /\.py$/)
 
-      if (line ~ /(^|[^A-Za-z0-9_])eval([^A-Za-z0-9_]|$)/)
-        printf "%s:%d: eval is forbidden in repository scripts\n", FILENAME, FNR
+      # Match executable use, not identifiers or option/documentation strings such as
+      # "meta-eval" and "--eval". Python's eval is a function call; shell eval is a command.
+      if (is_py && line ~ /(^|[^A-Za-z0-9_])eval[[:space:]]*[(]/)
+        printf "%s:%d: eval() is forbidden in repository Python scripts\n", FILENAME, FNR
+      if (!is_py && line ~ /(^|[;&|[:space:]])eval([[:space:]]|$)/)
+        printf "%s:%d: eval is forbidden in repository shell scripts\n", FILENAME, FNR
 
       if (line ~ /(bash|sh|zsh|dash)[[:space:]]+-c[[:space:]]+["\047][^"\047]*\$/)
         printf "%s:%d: interpolated command string passed to a shell\n", FILENAME, FNR
