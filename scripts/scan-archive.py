@@ -121,7 +121,7 @@ def workflow_run_commands(workflow_text):
     index = 0
     block_indicators = {"|", "|-", "|+", ">", ">-", ">+"}
     while index < len(lines):
-        match = re.match(r"^(\s*)run:\s*(.*)$", lines[index])
+        match = re.match(r"^(\s*)(?:-\s+)?run:\s*(.*)$", lines[index])
         if not match:
             index += 1
             continue
@@ -491,7 +491,7 @@ def command_executes_path(path, commands):
             # only when invoked directly in the run block; env/timeout/
             # sudo cannot launch these builtins as external commands.
             if command_token in {".", "source"}:
-                if Path(tokens[start]).name.casefold() not in {".", "source"}:
+                if tokens[start].casefold() not in {".", "source"}:
                     continue
                 if args:
                     sourced_path = args[0]
