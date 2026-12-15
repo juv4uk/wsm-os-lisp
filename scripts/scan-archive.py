@@ -526,6 +526,18 @@ def command_executes_path(path, commands):
             if command in wrappers and _unittest_discovery_matches(path, command_tokens):
                 return True
 
+            # For unittest discovery, trailing positional values are selectors
+            # (start directory/pattern/top-level), not direct script operands.
+            # Do not let the generic argument matcher turn a pattern such as
+            # test-selected.py into evidence that a root-level file was run.
+            is_unittest_discovery = (
+                command in python_wrappers
+                and len(args) >= 3
+                and args[:3] == ["-m", "unittest", "discover"]
+            )
+            if is_unittest_discovery:
+                continue
+
             executable = command_token
             while executable.startswith("./"):
                 executable = executable[2:]
