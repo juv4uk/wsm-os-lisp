@@ -60,10 +60,6 @@ violations="$(
       if (line == "") next
       is_py = (FILENAME ~ /\.py$/)
 
-      # Match executable use, not identifiers or option/documentation strings such as
-      # "meta-eval" and "--eval". Python eval is a function call; shell eval is a command.
-      if (is_py && line ~ /(^|[^A-Za-z0-9_])eval[[:space:]]*[(]/)
-        printf "%s:%d: eval is forbidden in repository scripts\n", FILENAME, FNR
       if (!is_py && line ~ /(^|[;&|[:space:]])eval([[:space:]]|$)/)
         printf "%s:%d: eval is forbidden in repository scripts\n", FILENAME, FNR
 
@@ -81,6 +77,35 @@ violations="$(
     }
   ' "${files[@]}" || true
 )"
+
+python_violations="$( 
+  python3 - "${files[@]}" <<'PY'
+import ast
+import sys
+from pathlib import Path
+
+for filename in sys.argv[1:]:
+    if not filename.endswith(".py"):
+        continue
+    try:
+        source = Path(filename).read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=filename)
+    except (OSError, UnicodeError, SyntaxError) as error:
+        line = getattr(error, "lineno", None) or 1
+        print(f"{filename}:{line}: Python source could not be checked by shell-safety gate")
+        continue
+
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "eval"
+        ):
+            print(f"{filename}:{node.lineno}: eval is forbidden in repository scripts")
+PY
+)"
+
+violations="$(printf '%s\n%s\n' "$violations" "$python_violations" | sed '/^$/d')"
 
 if [ -n "$violations" ]; then
   printf '%s\n' "$violations" >&2
