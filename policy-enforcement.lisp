@@ -59,6 +59,9 @@
   (script "scripts/check-fpc-parity.sh"
    "Legacy FPC 3.2.2 Linux-target W3 runner. Active acceptance moved to pinned FPC 3.3.1 x86_64-embedded via scripts/check-fpc-embedded-parity.sh; historical Linux measurements are retained in docs/FPC-PARITY-P2.md."
    "Keep only as a historical reproducer until the physical-host embedded cycle is measured; then remove.")
+  (script "scripts/check-fpc-current-snapshot-parity.sh"
+   "Optional current-upstream experiment. It downloads and verifies an explicitly pinned FPC snapshot, requires network access, sudo package installation, QEMU and OVMF, and writes its evidence under target/. It is not the pinned embedded acceptance path and is deliberately not an ordinary CI gate."
+   "Keep manual and publish the source/build/archive identity with each result. Before promotion to acceptance, provide an immutable artifact source and a bounded, pre-provisioned workflow that does not require sudo apt.")
 )
 
  (arbiter-budget
