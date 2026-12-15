@@ -1,7 +1,7 @@
 # ВОЛЬНІСТЬ — канонічний текст, переваги та межі застосування
 
 **Тип документа:** пояснення до ліцензії; не окрема ліцензія й не додатковий юридичний договір.  
-**Канонічний текст:** [кореневий LICENSE](../LICENSE) та дослівна копія [LICENSES/LicenseRef-Volnist.txt](../LICENSES/LicenseRef-Volnist.txt). Обидва мають залишатися тотожними.  
+**Канонічний текст:** [кореневий LICENSE](../LICENSE) та дослівна копія [LICENSES/LicenseRef-VOLNOSTI.txt](../LICENSES/LicenseRef-VOLNOSTI.txt). Обидва мають залишатися тотожними.  
 **Міжрепозиторна політика:** [VOLNOST-POLICY.md](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/VOLNOST-AND-AUTHORSHIP.md).
 
 ## 1. Головне правило
@@ -54,9 +54,9 @@ Upstream, форки, дзеркала, vendored-код, залежності, �
 
 ## 5. SPDX та позначення файлів
 
-LicenseRef-Volnist — локальний SPDX LicenseRef для тексту, якого немає у стандартному SPDX License List; це не стандартний SPDX short ID і не сертифікація ліцензії. Це не стандартний SPDX short ID, не схвалення SPDX/OSI та не доказ сумісності з іншою ліцензією.
+LicenseRef-VOLNOSTI — локальний SPDX LicenseRef для тексту, якого немає у стандартному SPDX License List; це не стандартний SPDX short ID і не сертифікація ліцензії. Це не стандартний SPDX short ID, не схвалення SPDX/OSI та не доказ сумісності з іншою ліцензією.
 
-Використовуй SPDX-License-Identifier: LicenseRef-Volnist лише для підтвердженого оригінального файла, на який поширюється ВОЛЬНІСТЬ. Не став його на upstream або mixed-файл лише через те, що файл лежить у цьому репозиторії. Сторонні файли зберігають власні SPDX і notices.
+Використовуй SPDX-License-Identifier: LicenseRef-VOLNOSTI лише для підтвердженого оригінального файла, на який поширюється ВОЛЬНІСТЬ. Не став його на upstream або mixed-файл лише через те, що файл лежить у цьому репозиторії. Сторонні файли зберігають власні SPDX і notices.
 
 ## 6. Обов'язковий алгоритм
 
