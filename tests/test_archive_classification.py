@@ -541,7 +541,7 @@ def main(subject):
         self.assertEqual(defined, ["verify_required"])
         self.assertEqual(missing, ["verify_required"])
 
-    def test_selftest_coverage_counts_direct_call_with_unrelated_match_capture(self):
+    def test_selftest_coverage_does_not_count_conditional_match_body(self):
         source = """def verify_required():
     return True
 
@@ -552,7 +552,7 @@ def main(subject):
 """
         defined, missing = archive_scan.scanner_self_test_coverage(source)
         self.assertEqual(defined, ["verify_required"])
-        self.assertEqual(missing, [])
+        self.assertEqual(missing, ["verify_required"])
 
     def test_dotted_pascal_unit_name_matches_documented_identifier(self):
         source = "unit wsm.bootinfo;\ninterface\n"
@@ -635,9 +635,10 @@ def main(subject):
                 "scripts/test-repl-serial.py", malformed
             )
         )
-        historical, candidates = archive_scan.classify_test_wiring(
+        wired, historical, candidates = archive_scan.classify_test_wiring(
             ["scripts/test-repl-serial.py"], "", malformed
         )
+        self.assertEqual(wired, [])
         self.assertEqual(historical, [])
         self.assertEqual(
             [item["path"] for item in candidates],
@@ -750,7 +751,7 @@ jobs:
         )
 
     def test_unittest_discovery_honors_positional_start_and_pattern(self):
-        commands = "\\n".join(
+        commands = "\n".join(
             [
                 "python3 -m unittest discover tests/unit 'test-selected.py'",
                 "python3 -m unittest discover tests/integration 'check_*.py'",
@@ -797,7 +798,7 @@ jobs:
         )
 
     def test_unittest_discovery_duplicate_selector_aliases_fail_closed(self):
-        commands = "\\n".join(
+        commands = "\n".join(
             [
                 "python3 -m unittest discover -s tests --start-directory=tests/unit",
                 "python3 -m unittest discover -p 'test_*.py' --pattern='check_*.py'",
@@ -816,7 +817,7 @@ jobs:
                 )
 
     def test_unittest_discovery_missing_selector_values_fail_closed(self):
-        commands = "\\n".join(
+        commands = "\n".join(
             [
                 "python3 -m unittest discover -s",
                 "python3 -m unittest discover --pattern",
@@ -1751,9 +1752,9 @@ def main():
 
     def test_ast_coverage_rejects_positional_vararg_and_kwarg_shadowing(self):
         templates = {
-            "positional": "def main(verify_alpha):\\n    verify_alpha()\\n",
-            "vararg": "def main(*verify_alpha):\\n    verify_alpha()\\n",
-            "kwarg": "def main(**verify_alpha):\\n    verify_alpha()\\n",
+            "positional": "def main(verify_alpha):\n    verify_alpha()\n",
+            "vararg": "def main(*verify_alpha):\n    verify_alpha()\n",
+            "kwarg": "def main(**verify_alpha):\n    verify_alpha()\n",
         }
         for label, main_source in templates.items():
             source = "def verify_alpha():\n    pass\n\n" + main_source
@@ -1861,14 +1862,18 @@ def main():
 
     def test_classifier_preserves_unverified_candidates(self):
         legacy = "| `test-repl-serial.py` | historical |\n"
-        historical, candidates = archive_scan.classify_test_wiring(
+        wired, historical, candidates = archive_scan.classify_test_wiring(
             [
                 "scripts/test-repl-serial.py",
                 "scripts/test-repl-serial-extra.py",
                 "tests/test_archive_classification.py",
             ],
-            ".github/workflows/archive-scanner.yml tests/test_archive_classification.py",
+            "python3 tests/test_archive_classification.py",
             legacy,
+        )
+        self.assertEqual(
+            [item["path"] for item in wired],
+            ["tests/test_archive_classification.py"],
         )
         self.assertEqual(
             [item["path"] for item in historical],
