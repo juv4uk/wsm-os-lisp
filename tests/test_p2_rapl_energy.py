@@ -2,6 +2,7 @@
 """Fixture tests for the read-only RAPL sampler used by the P2 cycle gate."""
 from __future__ import annotations
 
+import csv
 import importlib.util
 import tempfile
 import unittest
@@ -164,9 +165,13 @@ class RaplEnergyTests(unittest.TestCase):
             )
             text = output.read_text(encoding="utf-8")
         self.assertEqual(rows[0]["status"], "unavailable")
-        self.assertIn("energy_uj", text.splitlines()[0])
-        self.assertIn("unavailable", text.splitlines()[1])
-        self.assertNotIn("\t0\t", text.splitlines()[1])
+        tsv_rows = list(csv.DictReader(text.splitlines(), delimiter="\t"))
+        self.assertEqual(len(tsv_rows), 1)
+        self.assertEqual(tsv_rows[0]["status"], "unavailable")
+        self.assertEqual(tsv_rows[0]["energy_uj"], "")
+        # A sub-millisecond test fixture legitimately has elapsed_ms=0;
+        # that must not be confused with an energy measurement of zero.
+        self.assertEqual(tsv_rows[0]["elapsed_ms"], "0")
 
 
 if __name__ == "__main__":
