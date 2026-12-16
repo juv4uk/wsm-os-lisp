@@ -24,22 +24,20 @@ echo "EXPECTED_SOURCE_COMMIT=$EXPECTED_SOURCE_COMMIT"
 echo "EXPECTED_BUILD_COMMIT=$EXPECTED_BUILD_COMMIT"
 echo "P0_SCOPE=BOUNDED_UNIT_ONLY"
 
-timeout 180s curl --fail --location --retry 3 --retry-delay 2 \
-  "$ARCHIVE_URL" -o "$OUT/$ARCHIVE_NAME"
-ACTUAL_ARCHIVE_SHA256=$(sha256sum "$OUT/$ARCHIVE_NAME" | awk '{print $1}')
-echo "$ACTUAL_ARCHIVE_SHA256  $ARCHIVE_NAME" | tee "$OUT/archive.sha256"
-[[ "$ACTUAL_ARCHIVE_SHA256" == "$EXPECTED_ARCHIVE_SHA256" ]] || {
-  echo "PROBE_FATAL=archive_checksum_mismatch"
-  exit 4
-}
-stat -c 'ARCHIVE_BYTES=%s' "$OUT/$ARCHIVE_NAME" | tee "$OUT/archive.size"
-echo "ARCHIVE_CHECKSUM=PASS"
-
 timeout 60s curl --fail --location --retry 2 \
   "$README_URL" -o "$OUT/upstream-readme.txt"
 SOURCE_COMMIT="$(awk '/^fpcsrc git config is / {want=1; next} want && /^commit / {print $2; exit}' "$OUT/upstream-readme.txt")"
 BUILD_COMMIT="$(awk '/git config is https:.*fpc\/build\.git/ {want=1; next} want && /^commit / {print $2; exit}' "$OUT/upstream-readme.txt")"
 COMPILER_VERSION="$(sed -n 's/^ppcrossx64 -iVDW output is: //p' "$OUT/upstream-readme.txt" | head -1 | awk '{print $NF}')"
+echo "UPSTREAM_SOURCE_COMMIT=$SOURCE_COMMIT"
+echo "UPSTREAM_BUILD_COMMIT=$BUILD_COMMIT"
+echo "UPSTREAM_COMPILER_VERSION=$COMPILER_VERSION"
+if [[ "$COMPILER_VERSION" == *-unpushed ]] || grep -Eq "^Your branch is ahead of 'origin/main' by [1-9][0-9]* commits?\\." "$OUT/upstream-readme.txt"; then
+  echo "UPSTREAM_SOURCE_PUBLICATION=UNPUSHED"
+  echo "PROBE_FATAL=upstream_source_unpublished"
+  exit 21
+fi
+echo "UPSTREAM_SOURCE_PUBLICATION=PUBLISHED"
 [[ "$SOURCE_COMMIT" == "$EXPECTED_SOURCE_COMMIT" ]] || {
   echo "PROBE_FATAL=source_commit_mismatch"
   exit 5
@@ -56,6 +54,16 @@ echo "SOURCE_COMMIT_CHECK=PASS"
 echo "BUILD_COMMIT_CHECK=PASS"
 echo "COMPILER_VERSION_PIN=PASS"
 
+timeout 180s curl --fail --location --retry 3 --retry-delay 2 \
+  "$ARCHIVE_URL" -o "$OUT/$ARCHIVE_NAME"
+ACTUAL_ARCHIVE_SHA256=$(sha256sum "$OUT/$ARCHIVE_NAME" | awk '{print $1}')
+echo "$ACTUAL_ARCHIVE_SHA256  $ARCHIVE_NAME" | tee "$OUT/archive.sha256"
+[[ "$ACTUAL_ARCHIVE_SHA256" == "$EXPECTED_ARCHIVE_SHA256" ]] || {
+  echo "PROBE_FATAL=archive_checksum_mismatch"
+  exit 4
+}
+stat -c 'ARCHIVE_BYTES=%s' "$OUT/$ARCHIVE_NAME" | tee "$OUT/archive.size"
+echo "ARCHIVE_CHECKSUM=PASS"
 tar -xzf "$OUT/$ARCHIVE_NAME" -C "$OUT/install"
 tar -tzf "$OUT/$ARCHIVE_NAME" > "$OUT/archive-contents.txt"
 COMPILER=$(find "$OUT/install" -type f \( -name ppcrossx64 -o -name ppcx64 \) -print -quit)
