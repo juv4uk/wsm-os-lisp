@@ -9,9 +9,10 @@ ARCHIVE_NAME="fpc-3.3.1.x86_64-embedded.built.on.x86_64-linux.tar.gz"
 BASE_URL="https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-embedded"
 ARCHIVE_URL="$BASE_URL/$ARCHIVE_NAME"
 README_URL="$BASE_URL/README-fpc-3.3.1.x86_64-embedded.built.on.x86_64-linux"
-EXPECTED_SOURCE_COMMIT="84cd293940dea626e257f3dd0a903d9243fbae2c"
-EXPECTED_ARCHIVE_SHA256="06fade988002dc867589a481e6cd716fda44594f069db8e3298b5dd3c7c75b7b"
-EXPECTED_COMPILER_VERSION="3.3.1-22376-g84cd293940"
+EXPECTED_SOURCE_COMMIT="b3851abdac1dc94b755f2b8a165dae56033bf9b3"
+EXPECTED_BUILD_COMMIT="712d9f81225c1da6d5e5feb3922d71f18df33778"
+EXPECTED_ARCHIVE_SHA256="b576c3bf7a61eb127ca1765dfc97ca50e06849e25f2387e97c1cf8a107062e86"
+EXPECTED_COMPILER_VERSION="3.3.1-22600-gb3851abdac"
 
 mkdir -p "$OUT/install" "$OUT/units" "$OUT/bin"
 cd "$ROOT"
@@ -20,6 +21,7 @@ exec > >(tee "$OUT/probe.log") 2>&1
 echo "FPC_EMBEDDED_PROBE=START"
 echo "ARCHIVE_URL=$ARCHIVE_URL"
 echo "EXPECTED_SOURCE_COMMIT=$EXPECTED_SOURCE_COMMIT"
+echo "EXPECTED_BUILD_COMMIT=$EXPECTED_BUILD_COMMIT"
 echo "P0_SCOPE=BOUNDED_UNIT_ONLY"
 
 timeout 180s curl --fail --location --retry 3 --retry-delay 2 \
@@ -35,15 +37,23 @@ echo "ARCHIVE_CHECKSUM=PASS"
 
 timeout 60s curl --fail --location --retry 2 \
   "$README_URL" -o "$OUT/upstream-readme.txt"
-grep -Fq "$EXPECTED_SOURCE_COMMIT" "$OUT/upstream-readme.txt" || {
+SOURCE_COMMIT="$(awk '/^fpcsrc git config is / {want=1; next} want && /^commit / {print $2; exit}' "$OUT/upstream-readme.txt")"
+BUILD_COMMIT="$(awk '/git config is https:.*fpc\/build\.git/ {want=1; next} want && /^commit / {print $2; exit}' "$OUT/upstream-readme.txt")"
+COMPILER_VERSION="$(sed -n 's/^ppcrossx64 -iVDW output is: //p' "$OUT/upstream-readme.txt" | head -1 | awk '{print $NF}')"
+[[ "$SOURCE_COMMIT" == "$EXPECTED_SOURCE_COMMIT" ]] || {
   echo "PROBE_FATAL=source_commit_mismatch"
   exit 5
 }
-grep -Fq "$EXPECTED_COMPILER_VERSION" "$OUT/upstream-readme.txt" || {
+[[ "$BUILD_COMMIT" == "$EXPECTED_BUILD_COMMIT" ]] || {
+  echo "PROBE_FATAL=build_commit_mismatch"
+  exit 19
+}
+[[ "$COMPILER_VERSION" == "$EXPECTED_COMPILER_VERSION" ]] || {
   echo "PROBE_FATAL=compiler_version_mismatch"
   exit 6
 }
 echo "SOURCE_COMMIT_CHECK=PASS"
+echo "BUILD_COMMIT_CHECK=PASS"
 echo "COMPILER_VERSION_PIN=PASS"
 
 tar -xzf "$OUT/$ARCHIVE_NAME" -C "$OUT/install"
@@ -57,6 +67,11 @@ COMPILER=$(find "$OUT/install" -type f \( -name ppcrossx64 -o -name ppcx64 \) -p
 chmod +x "$COMPILER"
 echo "COMPILER_PATH=$COMPILER"
 "$COMPILER" -iVDW 2>&1 | tee "$OUT/compiler-version.txt"
+grep -Fq "$EXPECTED_COMPILER_VERSION" "$OUT/compiler-version.txt" || {
+  echo "PROBE_FATAL=compiler_binary_version_mismatch"
+  exit 20
+}
+echo "COMPILER_BINARY_VERSION=PASS"
 RTL_DIR=$(find "$OUT/install" -type f -name system.ppu -print -quit | xargs -r dirname)
 [[ -n "$RTL_DIR" ]] || {
   find "$OUT/install" -type f -name '*.ppu' | head -200 > "$OUT/ppu-files.txt"
