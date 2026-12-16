@@ -6,9 +6,10 @@ set -euo pipefail
 BASE_URL="https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-embedded"
 ARCHIVE_NAME="fpc-3.3.1.x86_64-embedded.built.on.x86_64-linux.tar.gz"
 README_NAME="README-fpc-3.3.1.x86_64-embedded.built.on.x86_64-linux"
-PINNED_SOURCE_COMMIT="84cd293940dea626e257f3dd0a903d9243fbae2c"
-PINNED_ARCHIVE_SHA256="06fade988002dc867589a481e6cd716fda44594f069db8e3298b5dd3c7c75b7b"
-PINNED_COMPILER_VERSION="3.3.1-22376-g84cd293940"
+PINNED_SOURCE_COMMIT="b3851abdac1dc94b755f2b8a165dae56033bf9b3"
+PINNED_BUILD_COMMIT="712d9f81225c1da6d5e5feb3922d71f18df33778"
+PINNED_ARCHIVE_SHA256="b576c3bf7a61eb127ca1765dfc97ca50e06849e25f2387e97c1cf8a107062e86"
+PINNED_COMPILER_VERSION="3.3.1-22600-gb3851abdac"
 OUT="${RUNNER_TEMP:-/tmp}/a6-fpc-archive-identity"
 mkdir -p "$OUT"
 cd "$OUT"
@@ -19,6 +20,7 @@ infra() { echo "A6-ARCHIVE-IDENTITY-INFRA: $1" >&2; exit 75; }
 echo "A6_ARCHIVE_IDENTITY=START"
 echo "ARCHIVE_URL=$BASE_URL/$ARCHIVE_NAME"
 echo "PINNED_SOURCE_COMMIT=$PINNED_SOURCE_COMMIT"
+echo "PINNED_BUILD_COMMIT=$PINNED_BUILD_COMMIT"
 echo "PINNED_COMPILER_VERSION=$PINNED_COMPILER_VERSION"
 echo "PINNED_ARCHIVE_SHA256=$PINNED_ARCHIVE_SHA256"
 
@@ -36,6 +38,7 @@ source_commit="$(awk '/^fpcsrc git config is / {want=1; next} want && /^commit /
 build_commit="$(awk '/git config is https:.*fpc\/build\.git/ {want=1; next} want && /^commit / {print $2; exit}' upstream-readme.txt)"
 readme_version="$(sed -n 's/^ppcrossx64 -iVDW output is: //p' upstream-readme.txt | head -1 | awk '{print $NF}')"
 [[ "$source_commit" =~ ^[0-9a-f]{40}$ ]] || fail "README does not publish a full 40-character fpcsrc commit"
+[[ "$build_commit" =~ ^[0-9a-f]{40}$ ]] || fail "README does not publish a full 40-character fpc/build commit"
 [[ "$readme_version" =~ ^3\.3\.1-[0-9]+-g[0-9a-f]{10}$ ]] || fail "README does not publish a recognizable compiler build identity"
 [[ "${readme_version##*-g}" == "${source_commit:0:10}" ]] || fail "README compiler build suffix does not match fpcsrc commit prefix"
 echo "PUBLISHED_SOURCE_COMMIT=$source_commit"
@@ -81,11 +84,13 @@ fetched_commit="$(git -C source-check rev-parse FETCH_HEAD)"
 echo "UPSTREAM_SOURCE_COMMIT_FETCH=PASS"
 
 pin_compatible=true
-if [[ "$source_commit" != "$PINNED_SOURCE_COMMIT" || "$readme_version" != "$PINNED_COMPILER_VERSION" || "$archive_sha" != "$PINNED_ARCHIVE_SHA256" ]]; then
+if [[ "$source_commit" != "$PINNED_SOURCE_COMMIT" || "$build_commit" != "$PINNED_BUILD_COMMIT" || "$readme_version" != "$PINNED_COMPILER_VERSION" || "$archive_sha" != "$PINNED_ARCHIVE_SHA256" ]]; then
   pin_compatible=false
   echo "PIN_COMPATIBILITY=FAIL"
   echo "PIN_EXPECTED_SOURCE=$PINNED_SOURCE_COMMIT"
   echo "PIN_ACTUAL_SOURCE=$source_commit"
+  echo "PIN_EXPECTED_BUILD=$PINNED_BUILD_COMMIT"
+  echo "PIN_ACTUAL_BUILD=$build_commit"
   echo "PIN_EXPECTED_VERSION=$PINNED_COMPILER_VERSION"
   echo "PIN_ACTUAL_VERSION=$readme_version"
   echo "PIN_EXPECTED_ARCHIVE_SHA256=$PINNED_ARCHIVE_SHA256"
@@ -94,12 +99,12 @@ else
   echo "PIN_COMPATIBILITY=PASS"
 fi
 
-python3 - "$source_commit" "$build_commit" "$readme_version" "$archive_sha" "$compiler" "$PINNED_SOURCE_COMMIT" "$PINNED_COMPILER_VERSION" "$PINNED_ARCHIVE_SHA256" "$pin_compatible" <<'PY'
+python3 - "$source_commit" "$build_commit" "$readme_version" "$archive_sha" "$compiler" "$PINNED_SOURCE_COMMIT" "$PINNED_BUILD_COMMIT" "$PINNED_COMPILER_VERSION" "$PINNED_ARCHIVE_SHA256" "$pin_compatible" <<'PY'
 import json, sys
 (source, build, version, archive_sha, compiler,
- pinned_source, pinned_version, pinned_archive, pin_compatible) = sys.argv[1:]
+ pinned_source, pinned_build, pinned_version, pinned_archive, pin_compatible) = sys.argv[1:]
 record = {
-    "schema": "wsm-fpc-archive-identity/2",
+    "schema": "wsm-fpc-archive-identity/3",
     "published_fpcsrc_commit": source,
     "published_build_commit": build,
     "published_compiler_version": version,
@@ -110,10 +115,11 @@ record = {
     "archive_listed_and_extracted": True,
     "compiler_binary_matches_readme": True,
     "public_fpcsrc_commit_fetch_verified": True,
-    "previous_pin_source_commit": pinned_source,
-    "previous_pin_compiler_version": pinned_version,
-    "previous_pin_archive_sha256": pinned_archive,
-    "previous_pin_matches_published_snapshot": pin_compatible == "true",
+    "pinned_source_commit": pinned_source,
+    "pinned_build_commit": pinned_build,
+    "pinned_compiler_version": pinned_version,
+    "pinned_archive_sha256": pinned_archive,
+    "current_pin_matches_published_snapshot": pin_compatible == "true",
     "pin_changed": False,
 }
 with open("a6-archive-identity.json", "w", encoding="utf-8") as f:
