@@ -210,3 +210,14 @@ python3 tests/test_p2_rapl_energy.py
 ```
 
 Артефакт `target/fpc-embedded-parity/host-profile.txt` фіксує CPU, ОС, пам'ять, QEMU та FPC; `compile.tsv`, `cycle.tsv` і `energy.tsv` містять сирі заміри, а каталог `rapl/` зберігає вхідні snapshots. Передай ці файли разом із serial logs та SHA-256 образів для порівняння з CI. Це вимір часу розробницького циклу (компіляція, створення образу, TCG/OVMF boot і перевірка transcript), **не** GPU benchmark і не вимір швидкодії GTX 1050 Ti. QEMU тут працює через TCG і навантажує CPU.
+
+
+## 8. RAPL unavailable-value regression guard — 2026-12-17
+
+The TSV fixture now parses the header and row by column name. It asserts that
+an unavailable sensor has `status=unavailable` and a blank `energy_uj` cell.
+The elapsed-time field is checked separately: a synthetic sub-millisecond
+fixture may correctly encode `elapsed_ms=0`, which is not an energy reading.
+This keeps the fail-closed rule ("unavailable is not zero energy") without
+mistaking an unrelated zero-valued field for a sensor result. No RAPL sampling
+or energy-delta calculation semantics changed.
