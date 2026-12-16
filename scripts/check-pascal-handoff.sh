@@ -63,7 +63,7 @@ ld -r "$out_dir/wsm.bootinfo.o" "$out_dir/pascal_handoff.o" -o "$fixture_obj" \
 
 run_cell() {  # $1 = cell, $2 = transcript, $3 = extra env assignment (may be empty)
   local cell="$1" transcript="$2" extra="$3"
-  local img="$out_dir?${cell}.img" log="$out_dir?${cell}.log"
+  local img="$out_dir/${cell}.img" log="$out_dir/${cell}.log"
 
   # shellcheck disable=SC2086
   env WSM_OS_LINK_GC_SECTIONS=1 $extra bash scripts/build-uefi-image.sh "$fixture_obj" "$img" >/dev/null \
