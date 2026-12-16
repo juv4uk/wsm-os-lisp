@@ -10,6 +10,13 @@ on:
       - "tests/test_archive_scan.py"
       - "tests/test_archive_scanner.py"
       - "tests/test_archive_classification.py"
+  pull_request:
+    paths:
+      - ".github/workflows/archive-scanner.yml"
+      - "scripts/scan-archive.py"
+      - "tests/test_archive_scan.py"
+      - "tests/test_archive_scanner.py"
+      - "tests/test_archive_classification.py"
 
 permissions:
   contents: read

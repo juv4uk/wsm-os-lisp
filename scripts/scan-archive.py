@@ -523,8 +523,24 @@ def command_executes_path(path, commands):
             ):
                 continue
 
-            if command in wrappers and _unittest_discovery_matches(path, command_tokens):
-                return True
+            if command in wrappers:
+                # unittest discovery selectors are not direct script operands.
+                # If discovery is recognized but its selectors do not match this
+                # path, fail closed instead of falling through to generic argv matching.
+                try:
+                    module_index = command_tokens.index("-m")
+                except ValueError:
+                    module_index = -1
+                is_unittest_discovery = (
+                    module_index >= 0
+                    and module_index + 2 < len(command_tokens)
+                    and command_tokens[module_index + 1:module_index + 3]
+                    == ["unittest", "discover"]
+                )
+                if is_unittest_discovery:
+                    if _unittest_discovery_matches(path, command_tokens):
+                        return True
+                    continue
 
             # For unittest discovery, trailing positional values are selectors
             # (start directory/pattern/top-level), not direct script operands.

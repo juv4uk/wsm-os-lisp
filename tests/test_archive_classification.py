@@ -834,6 +834,30 @@ jobs:
                     "an incomplete discovery selector must not inherit defaults",
                 )
 
+    def test_unmatched_discovery_selectors_are_not_script_operands(self):
+        selector_paths = [
+            "tests/test-selector-start.py",
+            "tests/test-selector-pattern.py",
+            "tests/test-selector-top-level.py",
+            "tests/test-selector-positional.py",
+            "tests/test-selector-duplicate.py",
+        ]
+        commands = "\n".join(
+            [
+                "python3 -m unittest discover -s tests/test-selector-start.py",
+                "python3 -m unittest discover -p tests/test-selector-pattern.py",
+                "python3 -m unittest discover -t tests/test-selector-top-level.py",
+                "python3 -m unittest discover tests/test-selector-positional.py",
+                "python3 -m unittest discover -s tests -s tests/test-selector-duplicate.py",
+            ]
+        )
+        for path in selector_paths:
+            with self.subTest(path=path):
+                self.assertFalse(
+                    archive_scan.command_executes_path(path, commands),
+                    "discovery selectors are not direct script operands",
+                )
+
     def test_unittest_discovery_does_not_infer_from_echo_or_comments(self):
         workflow = """jobs:
   verify:
