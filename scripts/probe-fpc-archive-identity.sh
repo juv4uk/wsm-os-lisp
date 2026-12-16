@@ -79,7 +79,7 @@ chmod +x "$compiler"
 echo "COMPILER_BINARY_VERSION_BEGIN"
 cat compiler-version.txt
 echo "COMPILER_BINARY_VERSION_END"
-binary_version="$(grep -Eo '3\.3\.1-[0-9]+-g[0-9a-f]{10}' compiler-version.txt | tail -1 || true)"
+binary_version="$(grep -Eo '3\.3\.1-[0-9]+-g[0-9a-f]{10}(-unpushed)?' compiler-version.txt | tail -1 || true)"
 [[ "$binary_version" == "$readme_version" ]] || fail "compiler binary version does not match published README"
 echo "BINARY_README_VERSION_MATCH=PASS"
 
