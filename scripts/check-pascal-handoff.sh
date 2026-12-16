@@ -68,12 +68,14 @@ run_cell() {  # $1 = cell, $2 = transcript, $3 = extra env assignment (may be em
   # shellcheck disable=SC2086
   env WSM_OS_LINK_GC_SECTIONS=1 $extra bash scripts/build-uefi-image.sh "$fixture_obj" "$img" >/dev/null \
     || fail "image ${cell}"
+  [[ -s "$img" ]] || fail "image ${cell} missing from evidence directory"
 
   [[ -z "$(nm -u target/kernel-x86_64)" ]] || fail "undefined symbols in ${cell}"
 
   WSM_QEMU_TRANSCRIPT="$transcript" \
   WSM_QEMU_RAW_SERIAL_COPY="$log" \
     bash scripts/run-qemu-uefi.sh "$img" >/dev/null || fail "qemu ${cell}"
+  [[ -s "$log" ]] || fail "serial transcript ${cell} missing from evidence directory"
 
   printf 'PASS %-11s %s\n' "$cell" \
     "$(tr -d '\r' < "$log" | grep '^WSM-OS ' | tail -1)"
