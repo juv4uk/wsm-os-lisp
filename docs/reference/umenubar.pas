@@ -3,10 +3,11 @@ unit umenubar;
   umenubar.pas -- рядок меню як РЕСУРС (Global Menu Bar) для GUI Lisp-машини.
   Порт еталонної реалізації menubar_ref.py на Free Pascal.
 
-  КОМПІЛЯЦІЯ: NOT_VERIFIED
-  У цьому середовищі компілятора Free Pascal (fpc) немає, тому код НЕ
-  компілювався і НЕ запускався. Синтаксис і логіка виписані вручну за
-  еталоном menubar_ref.py (той прогнано, 11/11 тестів PASS).
+  HOST CI: VERIFIED (2026-12-16 UTC; Free Pascal 3.3.1).
+  Evidence: workflow run 49926929484, job 153880116664; 11/11 Pascal
+  assertions passed. This proves hosted x86_64 Linux compilation/execution
+  of this reference unit only; embedded/UEFI and production event-loop
+  integration remain NOT_VERIFIED.
 
   Ідея (з текстового опису завдання, clean-room, без жодного рядка з
   оригінального коду Apple):
