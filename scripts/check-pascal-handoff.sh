@@ -70,7 +70,12 @@ run_cell() {  # $1 = cell, $2 = transcript, $3 = extra env assignment (may be em
     || fail "image ${cell}"
   [[ -s "$img" ]] || fail "image ${cell} missing from evidence directory"
 
-  [[ -z "$(nm -u target/kernel-x86_64)" ]] || fail "undefined symbols in ${cell}"
+  local undefined="$out_dir/${cell}.kernel-undefined.txt"
+  nm -u target/kernel-x86_64 > "$undefined" 2>&1 || fail "could not inspect undefined symbols in ${cell}"
+  if [[ -s "$undefined" ]]; then
+    cat "$undefined" >&2
+    fail "undefined symbols in ${cell} (see $undefined)"
+  fi
 
   WSM_QEMU_TRANSCRIPT="$transcript" \
   WSM_QEMU_RAW_SERIAL_COPY="$log" \

@@ -109,6 +109,13 @@ Byte-status і два вихідні слова: декодований physical
 покажчик, `None`, невирівняний `Some(nonzero)` з little-endian декодуванням,
 невідомий tag і `Some(0)`. Скрипт `check-pascal-handoff.sh` запускає ці тести
 до QEMU, а потім лінкує обидва Pascal unit objects в один handoff fixture.
+Для кожної з чотирьох QEMU-клітинок у `target/pascal-handoff/` зберігаються
+сам образ (`<cell>.img`), сирий серійний transcript (`<cell>.log`) і окремий
+звіт `nm -u` (`<cell>.kernel-undefined.txt`). Останній файл мусить бути
+порожнім; помилка самого `nm` також зупиняє гейт. Так ми відрізняємо
+«перевірка символів не виконалась» від «undefined symbols відсутні» й зберігаємо
+свідчення разом із QEMU-образом у CI artifact.
+
 Embedded workflow робить те саме з checksum-pinned `x86_64-embedded` compiler.
 
 Це перше виділення повторно використовуваного Pascal mechanism unit, а не
