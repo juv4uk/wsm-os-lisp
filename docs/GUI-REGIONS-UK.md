@@ -107,3 +107,17 @@ wsm-lazarus використовується як hosted LCL harness: показ
 - Доказів pixel-perfect сумісності з QuickDraw.
 - Доказу embedded/UEFI compilation, physical framebuffer output або QEMU GUI.
 - Доказу продуктивності на фізичному framebuffer.
+
+## Global Menu Bar host verification — 2026-12-17
+
+`docs/reference/umenubar.pas` and `menubar_test.pas` were compiled and executed
+by hosted FPC 3.3.1 on x86_64 Linux in
+[workflow 49926929484](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49926929484),
+job 153880116664. The Pascal menu suite passed **11/11** tests, including
+shared document resources, focus switching without rebuilding, availability
+updates, submenu action lookup, separator invariants, and duplicate-action
+rejection. The same run passed `windows_test` 13/13 and `heap_test` 13/13.
+
+This remains a **reference-layer host witness**. The global menu is not yet
+wired into the production UEFI event loop or compositor; event routing,
+command dispatch, and embedded execution remain separate acceptance work.
