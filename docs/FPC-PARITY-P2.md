@@ -221,3 +221,33 @@ fixture may correctly encode `elapsed_ms=0`, which is not an energy reading.
 This keeps the fail-closed rule ("unavailable is not zero energy") without
 mistaking an unrelated zero-valued field for a sensor result. No RAPL sampling
 or energy-delta calculation semantics changed.
+
+## 9. Upstream snapshot publication drift — 2026-12-17
+
+The FPC `trunk/x86_64-embedded` download URL is a rolling snapshot, not an
+immutable versioned artifact. CI observed the upstream README generated
+2026-12-16 13:56 with compiler `3.3.1-22765-ge3a3348c82-unpushed`, source
+commit `e3a3348c823709134076896715de3ed11999508d`, and build commit
+`c056ec63c89b1371acf83a73c63935668b6d97e0`. The README states that the
+source checkout is ahead of `origin/main` by two commits. The fetched archive
+SHA-256 was `1025ab03a1892bc412d220c3484fad44512db2a93274cdcaf5cf1e9205e30aff`.
+
+The last admitted snapshot remains `3.3.1-22600-gb3851abdac` with source
+`b3851abdac1dc94b755f2b8a165dae56033bf9b3`, build
+`712d9f81225c1da6d5e5feb3922d71f18df33778`, and the previously verified
+archive digest `b576c3bf7a61eb127ca1765dfc97ca50e06849e25f2387e97c1cf8a107062e86`.
+Two independent A6 runs established three repeats of the four ASM/Pascal
+OVMF-QEMU value/OOM cells for that admitted snapshot. Those witnesses do not
+authorize accepting a later, unpublished compiler source.
+
+The P0 probe now reads the README before downloading the archive and stops
+with `UPSTREAM_SOURCE_PUBLICATION=UNPUSHED` /
+`PROBE_FATAL=upstream_source_unpublished`. Compile/link, undefined-symbol,
+Pascal UEFI, and P1 checks are skipped rather than run against unpushed code.
+The canonical pin is deliberately unchanged. Re-admission requires a
+published source and build commit, stable repeat-download digest, A6
+identity, and fresh P0 compile/link/QEMU evidence.
+
+The RAPL fixture correction is independent: 8/8 energy tests and 9/9 human
+cycle tests passed in run `49926929484`; the embedded parity job then stopped
+at the upstream publication gate, not at an energy-sampler failure.
