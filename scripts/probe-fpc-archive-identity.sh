@@ -39,8 +39,17 @@ build_commit="$(awk '/git config is https:.*fpc\/build\.git/ {want=1; next} want
 readme_version="$(sed -n 's/^ppcrossx64 -iVDW output is: //p' upstream-readme.txt | head -1 | awk '{print $NF}')"
 [[ "$source_commit" =~ ^[0-9a-f]{40}$ ]] || fail "README does not publish a full 40-character fpcsrc commit"
 [[ "$build_commit" =~ ^[0-9a-f]{40}$ ]] || fail "README does not publish a full 40-character fpc/build commit"
-[[ "$readme_version" =~ ^3\.3\.1-[0-9]+-g[0-9a-f]{10}$ ]] || fail "README does not publish a recognizable compiler build identity"
-[[ "${readme_version##*-g}" == "${source_commit:0:10}" ]] || fail "README compiler build suffix does not match fpcsrc commit prefix"
+if [[ "$readme_version" =~ ^3\.3\.1-[0-9]+-g([0-9a-f]{10})(-unpushed)?$ ]]; then
+  version_source_prefix="${BASH_REMATCH[1]}"
+  version_unpushed="${BASH_REMATCH[2]:-}"
+else
+  fail "README does not publish a recognizable compiler build identity"
+fi
+[[ "$version_source_prefix" == "${source_commit:0:10}" ]] || fail "README compiler build suffix does not match fpcsrc commit prefix"
+source_published=true
+if [[ -n "$version_unpushed" ]] || grep -Eq "^Your branch is ahead of 'origin/main' by [1-9][0-9]* commits?\." upstream-readme.txt; then
+  source_published=false
+fi
 echo "PUBLISHED_SOURCE_COMMIT=$source_commit"
 echo "PUBLISHED_BUILD_COMMIT=$build_commit"
 echo "PUBLISHED_COMPILER_VERSION=$readme_version"
@@ -74,14 +83,20 @@ binary_version="$(grep -Eo '3\.3\.1-[0-9]+-g[0-9a-f]{10}' compiler-version.txt |
 [[ "$binary_version" == "$readme_version" ]] || fail "compiler binary version does not match published README"
 echo "BINARY_README_VERSION_MATCH=PASS"
 
-git init source-check >/dev/null
-git -C source-check remote add origin https://gitlab.com/freepascal.org/fpc/source.git
-if ! timeout 180s git -C source-check fetch --depth=1 origin "$source_commit"; then
-  infra "unable to fetch the advertised public fpcsrc commit after one retry"
+source_fetch_verified=false
+if [[ "$source_published" == true ]]; then
+  git init source-check >/dev/null
+  git -C source-check remote add origin https://gitlab.com/freepascal.org/fpc/source.git
+  if ! timeout 180s git -C source-check fetch --depth=1 origin "$source_commit"; then
+    infra "unable to fetch the advertised public fpcsrc commit after one retry"
+  fi
+  fetched_commit="$(git -C source-check rev-parse FETCH_HEAD)"
+  [[ "$fetched_commit" == "$source_commit" ]] || fail "public fpcsrc fetch resolved to a different commit"
+  source_fetch_verified=true
+  echo "UPSTREAM_SOURCE_COMMIT_FETCH=PASS"
+else
+  echo "UPSTREAM_SOURCE_COMMIT_FETCH=BLOCKED_UNPUSHED"
 fi
-fetched_commit="$(git -C source-check rev-parse FETCH_HEAD)"
-[[ "$fetched_commit" == "$source_commit" ]] || fail "public fpcsrc fetch resolved to a different commit"
-echo "UPSTREAM_SOURCE_COMMIT_FETCH=PASS"
 
 pin_compatible=true
 if [[ "$source_commit" != "$PINNED_SOURCE_COMMIT" || "$build_commit" != "$PINNED_BUILD_COMMIT" || "$readme_version" != "$PINNED_COMPILER_VERSION" || "$archive_sha" != "$PINNED_ARCHIVE_SHA256" ]]; then
@@ -99,12 +114,12 @@ else
   echo "PIN_COMPATIBILITY=PASS"
 fi
 
-python3 - "$source_commit" "$build_commit" "$readme_version" "$archive_sha" "$compiler" "$PINNED_SOURCE_COMMIT" "$PINNED_BUILD_COMMIT" "$PINNED_COMPILER_VERSION" "$PINNED_ARCHIVE_SHA256" "$pin_compatible" <<'PY'
+python3 - "$source_commit" "$build_commit" "$readme_version" "$archive_sha" "$compiler" "$PINNED_SOURCE_COMMIT" "$PINNED_BUILD_COMMIT" "$PINNED_COMPILER_VERSION" "$PINNED_ARCHIVE_SHA256" "$pin_compatible" "$source_published" "$source_fetch_verified" <<'PY'
 import json, sys
 (source, build, version, archive_sha, compiler,
  pinned_source, pinned_build, pinned_version, pinned_archive, pin_compatible) = sys.argv[1:]
 record = {
-    "schema": "wsm-fpc-archive-identity/3",
+    "schema": "wsm-fpc-archive-identity/4",
     "published_fpcsrc_commit": source,
     "published_build_commit": build,
     "published_compiler_version": version,
@@ -114,7 +129,8 @@ record = {
     "repeat_sha256_equal": True,
     "archive_listed_and_extracted": True,
     "compiler_binary_matches_readme": True,
-    "public_fpcsrc_commit_fetch_verified": True,
+    "source_claimed_published": source_published == "true",
+    "public_fpcsrc_commit_fetch_verified": source_fetch_verified == "true",
     "pinned_source_commit": pinned_source,
     "pinned_build_commit": pinned_build,
     "pinned_compiler_version": pinned_version,
@@ -126,4 +142,12 @@ with open("a6-archive-identity.json", "w", encoding="utf-8") as f:
     json.dump(record, f, sort_keys=True, separators=(",", ":"))
     f.write("\n")
 PY
+if [[ "$source_published" != true ]]; then
+  echo "A6_ARCHIVE_IDENTITY=BLOCKED_UNPUSHED_SOURCE"
+  exit 1
+fi
+if [[ "$pin_compatible" != true ]]; then
+  echo "A6_ARCHIVE_IDENTITY=PIN_MISMATCH"
+  exit 1
+fi
 echo "A6_ARCHIVE_IDENTITY=PASS"
