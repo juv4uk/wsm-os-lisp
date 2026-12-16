@@ -2,13 +2,10 @@ program menubar_test;
 { ===========================================================================
   menubar_test.pas -- ті самі тести, що й у menubar_ref.py, але на Pascal.
 
-  КОМПІЛЯЦІЯ: NOT_VERIFIED
-  У цьому середовищі компілятора Free Pascal (fpc) немає, тому ні unit, ні цю
-  програму не скомпільовано й не запущено. Логіка тестів дзеркалить
-  menubar_ref.py, який прогнано: 11/11 PASS.
-
-  Запуск (коли fpc є):
-      fpc menubar_test.pas && ./menubar_test
+  HOST CI: VERIFIED (2026-12-16 UTC; Free Pascal 3.3.1).
+  Evidence: workflow run 49926929484, job 153880116664; 11/11 Pascal
+  tests passed. Embedded/UEFI execution and production event-loop
+  integration remain NOT_VERIFIED.
   Друкує "PASS <назва>" на кожен тест, у кінці "N tests passed".
   Код виходу 1, якщо хоч один тест упав.
   =========================================================================== }
@@ -77,6 +74,7 @@ function CollectFlags(Resource: PMenuResource): TBoolArray;
 var
   I: Integer;
 begin
+  Result := nil;
   SetLength(Result, 0);
   for I := 0 to High(Resource^.Menus) do
     CollectMenuFlags(@Resource^.Menus[I], Result);
