@@ -2,13 +2,9 @@ program windows_test;
 { ===========================================================================
   windows_test.pas -- ті самі тести, що й у windows_ref.py, але на Pascal.
 
-  КОМПІЛЯЦІЯ: NOT_VERIFIED
-  У цьому середовищі компілятора Free Pascal (fpc) немає, тому ні unit
-  uwindows, ні цю програму не скомпільовано й не запущено. Логіка тестів
-  дзеркалить windows_ref.py, який прогнано: 13/13 PASS.
-
-  Запуск (коли fpc є, разом з uregion.pas в тому самому каталозі):
-      fpc windows_test.pas && ./windows_test
+  HOST CI: VERIFIED (2026-12-16 UTC; Free Pascal 3.3.1).
+  Evidence: workflow run 49926929484, job 153880116664; 13/13 Pascal
+  tests passed. Embedded/UEFI execution remains NOT_VERIFIED.
   Друкує "PASS <назва>" на кожен тест, у кінці "N tests passed".
   Код виходу 1, якщо хоч один тест упав.
   =========================================================================== }
@@ -99,6 +95,7 @@ function Idy(const A: array of LongInt): TIdMasyv;
 var
   I: LongInt;
 begin
+  Result := nil;
   SetLength(Result, Length(A));
   for I := 0 to High(A) do
     Result[I] := A[I];
