@@ -1,0 +1,78 @@
+name: Boxed Rational CML candidate to WSM QEMU
+
+on:
+  push:
+    paths:
+      - "scripts/check-boxed-rational-qemu.sh"
+      - ".github/workflows/boxed-rational-cml-qemu.yml"
+      - "docs/TARGET-ABI.md"
+      - "src/entry.s"
+      - "src/runtime.s"
+      - "src/linker.ld"
+      - "scripts/build-uefi-image.sh"
+      - "scripts/run-qemu-uefi.sh"
+      - "scripts/ovmf-env.sh"
+      - "artifacts/bootx64.efi"
+  pull_request:
+    paths:
+      - "scripts/check-boxed-rational-qemu.sh"
+      - ".github/workflows/boxed-rational-cml-qemu.yml"
+      - "docs/TARGET-ABI.md"
+      - "src/entry.s"
+      - "src/runtime.s"
+      - "src/linker.ld"
+      - "scripts/build-uefi-image.sh"
+      - "scripts/run-qemu-uefi.sh"
+      - "scripts/ovmf-env.sh"
+      - "artifacts/bootx64.efi"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boxed-rational-cml-qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout exact CML Rational candidate and recorded SENS submodule
+        uses: actions/checkout@v4
+        with:
+          repository: juv4uk/cml
+          ref: 3763d90c23130b112bc9e3eb4a2b12ef64984244
+          path: cml-rational
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Checkout exact target dependency used by CML candidate
+        uses: actions/checkout@v4
+        with:
+          repository: juv4uk/wsm-target-contract
+          ref: a4b6c44f59385dce3b3fdef6e40847fb42798ed1
+          path: wsm-target-contract-rational
+          persist-credentials: false
+          submodules: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install UEFI and QEMU dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 ovmf mtools dosfstools gdisk binutils
+
+      - name: Run exact CML source-to-WSM Rational witness
+        env:
+          CML_ROOT: ${{ github.workspace }}/cml-rational
+          TARGET_CONTRACT_ROOT: ${{ github.workspace }}/wsm-target-contract-rational
+        run: bash scripts/check-boxed-rational-qemu.sh
+
+      - name: Upload byte-exact CML to QEMU evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boxed-rational-cml-wsm-qemu
+          path: target/boxed-rational-cml-qemu/
+          if-no-files-found: warn
