@@ -173,3 +173,8 @@ Write-set stayed within package-contract validator/docs/tests/workflow plus appe
 Це source inspection, не виконання CML або новий QEMU proof. Не змінював CML/SENS/target ABI pins, runtime, GC, FFI, `tasks.lisp` чи активні lanes #61/#74/#109. #111 лишається OPEN/BLOCKED. Наступний власникський крок: upstream CML має реалізувати source-ordered definition semantics за чинною SENS authority; target ABI owner #109 має окремо вирішити імпорт/ABI механізм. Лише після цього можна будувати fresh object manifests, current-SENS oracle rows, hosted parity й capsules для всіх трьох fixtures.
 
 Write-set цього audit slice: лише `docs/GLOBAL-ENV-DEFINITIONS.md` та append-only bus. Base: `38ae3ffd85eb52599252225705c09b43430a2cf3`.
+
+
+### CLAIM lane-45-boxed-rational-qemu #45 2026-12-17
+
+Беру вільний P0-вузол #45: закрити розрив між уже доведеним WSM Boxed Rational runtime і CML x86 compiler pin. Планую використати лише CML revision, яка вже емітує ратифікований ABI v11 `wsm_rational_new`, додати source→ASM→UEFI/QEMU witness із перевіркою numerator/denominator accessors та provenance manifest. Без реалізації Rational arithmetic/reduction, без зміни SENS семантики, target ABI v11, RuntimeContext layout, GC або FFI. Write-set: `contracts/cml.lock`, `scripts/check-boxed-rational-qemu.sh`, `.github/workflows/ci.yml`, `docs/TARGET-ABI.md`, цей append-only bus. Base main SHA: `f1edb7f2bb07bfd751ca92a0277a5c3c2e1c8eb0`.
