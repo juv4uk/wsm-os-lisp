@@ -159,3 +159,8 @@ P0 package validator defect corrected in commit `047f4683c21ac50ed3e8e230ef2dc0b
 Evidence on `9e82bdaf`: package workflow [49978327066 PASS](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49978327066) (5/5 tests; 24 operations; qemu_pass=7, qemu_partial=2, not_implemented=9); docs-in-change [49978327055 PASS](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49978327055), including same-commit gate regressions. Contracts workflow [49978327039] is still running (Rust/WASI) / queued (contracts); ADR ratification [49978327011] is queued. No complete-green claim until these finish.
 
 Write-set stayed within package-contract validator/docs/tests/workflow plus append-only swarm bus. Runtime, ABI, CML pins, FFI and GC were not changed. Open PR overlap audit: #128/#133 duplicate FFI implementation paths; #128/#129 overlap workflow, bus and spec; #142/#152 both change AGENTS.md. Their refs are substantially behind current main and mergeability is reported unknown, so no automatic merge/close was attempted.
+
+
+### CLAIM lane-111-global-env-parity #111 2026-12-17
+
+Беру вільний P0-вузол #111 після перевірки main/Issues/PR/DAG. Перший атомарний зріз — перевірити допустимість admitted CML → target ABI → hosted/oracle ланцюга для трьох існуючих global-environment fixtures і зафіксувати точні блокери без підміни доказу рукописним assembly. Write-set: лише `docs/GLOBAL-ENV-DEFINITIONS.md`, цей append-only bus та коментар до #111. Заборонені зміни в цьому зрізі: CML source/pin, SENS authority/pin, target ABI/imports/runtime, GC, FFI, `tasks.lisp` і активні #61/#74/#109 lanes. Base main SHA: `6a0073261d989578013a473b0b7d6e3e745348cf`.
