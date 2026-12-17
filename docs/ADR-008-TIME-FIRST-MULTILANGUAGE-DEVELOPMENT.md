@@ -96,7 +96,7 @@ FPC може бути вигідним для швидкої нативної р
 
 1. #115: виміряти реальний цикл FPC, TCC, Clang і GCC на еквівалентних малих задачах; не робити висновків лише з synthetic compile time.
 2. #113: завершити окрему перевірку FPC embedded target та UEFI ABI.
-3. #116: довести мінімальну інтеграцію Pascal ↔ C через стабільний ABI, ownership і lifetime.
+3. #116: довести hosted Pascal ↔ C reuse через стабільний ABI та ownership/lifetime; окремий zlib C-only vs Pascal→C edit/build/link/test witness описано в [PASCAL-C-ABI-ZLIB-2026-12-17.md](research/PASCAL-C-ABI-ZLIB-2026-12-17.md).
 4. Використати результати для рішення, які інструменти скорочують повний час розробки та де вони придатні.
 5. Після результатів повернутися до цього ADR для явної owner-ратифікації або відхилення.
 
