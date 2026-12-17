@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Test evidence-reference semantics and fail-closed cases
+        run: python3 -m unittest discover -s tests -p 'test_wsm_lisp_machine_package.py' -v
       - name: Validate 24 operation records and evidence references
         run: python3 scripts/check-wsm-lisp-machine-package.py
       - name: Check validator syntax

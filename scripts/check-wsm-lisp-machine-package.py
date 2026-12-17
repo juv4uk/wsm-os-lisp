@@ -115,21 +115,27 @@ def validate(contract: Any, root: Path) -> dict[str, int]:
         references = qemu.get("references")
         require(isinstance(references, list), f"{name}: qemu_evidence.references must be an array")
 
+        # References identify repository source/context files. They are not
+        # proof that QEMU ran; only qemu_evidence.status records that fact.
         if qemu_state in {"PASS", "PARTIAL"}:
             require(bool(references), f"{name}: QEMU evidence state requires references")
-            for ref_index, reference in enumerate(references):
-                ref_prefix = f"{name}.qemu_evidence.references[{ref_index}]"
-                require(isinstance(reference, dict), f"{ref_prefix} must be an object")
-                path = reference.get("path")
-                nonblank(path, f"{ref_prefix}.path")
-                # Evidence references are repository paths, not arbitrary URLs.
-                require("://" not in path and not path.startswith("/"), f"{ref_prefix}: expected repo-relative path")
-                target = (root / path).resolve()
-                require(target.is_relative_to(root.resolve()), f"{ref_prefix}: path escapes repository root")
-                require(target.is_file(), f"{ref_prefix}: evidence file does not exist: {path}")
-            counts["qemu_pass" if qemu_state == "PASS" else "qemu_partial"] += 1
-        else:
-            require(not references, f"{name}: NOT_RUN must not contain evidence references")
+
+        # Validate every listed path regardless of QEMU state. NOT_RUN entries
+        # may retain design/source references without claiming an executed run.
+        for ref_index, reference in enumerate(references):
+            ref_prefix = f"{name}.qemu_evidence.references[{ref_index}]"
+            require(isinstance(reference, dict), f"{ref_prefix} must be an object")
+            path = reference.get("path")
+            nonblank(path, f"{ref_prefix}.path")
+            require("://" not in path and not path.startswith("/"), f"{ref_prefix}: expected repo-relative path")
+            target = (root / path).resolve()
+            require(target.is_relative_to(root.resolve()), f"{ref_prefix}: path escapes repository root")
+            require(target.is_file(), f"{ref_prefix}: reference file does not exist: {path}")
+
+        if qemu_state == "PASS":
+            counts["qemu_pass"] += 1
+        elif qemu_state == "PARTIAL":
+            counts["qemu_partial"] += 1
 
         if operation["availability_status"] == "QEMU_PACKAGE_PATH_WITNESSED":
             require(qemu_state == "PASS", f"{name}: package-path-witnessed requires QEMU PASS")
