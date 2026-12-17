@@ -262,8 +262,10 @@ QEMU x86_64 boot
 Пропозицію зробити Free Pascal основою ОС розібрано за твердженнями у
 [docs/research/FPC-AS-OS-SUBSTRATE-2026-11-26.md](docs/research/FPC-AS-OS-SUBSTRATE-2026-11-26.md):
 три з шести початкових назв мають першоджерела (FPOS, Toro, Ultibo);
-FP-RTOS, Asuro та Jacqueline лишаються непідтвердженими, а швидкість ітерації
-FPC досі не виміряна.
+FP-RTOS, Asuro та Jacqueline лишаються непідтвердженими. Для FPC уже виміряно
+обмежений hosted Linux-target 3.2.2 source-edit → build/link → test цикл на малих
+контрольних fixtures; це не замір на i5-6400, не embedded/UEFI цикл і не цикл
+реального WSM OS-компонента ([звіт](docs/research/TOOLCHAIN-ITERATION-BENCHMARK-2026-11-27.md)).
 
 Зробити Free Pascal хост-мовою означало б замістити ADR-004, тому це подано як
 пропозицію, а не як інструкцію:
