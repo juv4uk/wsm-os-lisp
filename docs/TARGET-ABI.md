@@ -101,7 +101,7 @@ source literal `7/3` with the exact CML candidate
 `3763d90c23130b112bc9e3eb4a2b12ef64984244`. It asserts that the CML parser
 produces `Expr::Rational(7, 3)`, lowering produces `Ir::Rational(7, 3)`,
 and the x86 backend emits exactly one unresolved runtime import:
-`wsm_rational_new`. A small wrapper calls that generated entry and checks
+`wsm_rational_new`. The runner checks the source checkout identities and target ABI projection before compiling. Because CI checks the CML checkout beneath the WSM checkout, it temporarily marks CML's manifest as a separate Cargo workspace and restores the byte-exact original manifest in an exit trap; the temporary example is also removed by that trap. A small wrapper calls that generated entry and checks
 the returned handle through both `wsm_rational_numerator` and
 `wsm_rational_denominator`; only after observing the exact raw pair 7/3
 does it return the fixnum sentinel 42. The UEFI image is then executed
