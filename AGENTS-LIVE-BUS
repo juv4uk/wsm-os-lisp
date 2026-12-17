@@ -95,3 +95,8 @@ The positive `certified` fixture now addresses a second source-review gap: it cr
 ### STATUS lane-61-dead-stack-slot #61 2026-12-17
 
 Розширюю той самий #61 вузол після завершеного root-location witness. Наступний write-set: `src/runtime.s`, `artifacts/nucleus-witness-gc-wire-certified-fixture.s`, `artifacts/nucleus-witness-gc-wire-empty-fixture.s`, `scripts/build-uefi-image.sh`, `scripts/check-gc-root-map-wire.sh`, `docs/GC-ROOT-MAP-WIRE.md` та цей append-only bus. Межа: очистити register-mask/stack-root metadata на кожному cons/closure вході; повертати лише сертифіковані RSI/RDX зі snapshot перед записом об'єкта; test-only QEMU injection перевіряє cons-car та closure-env write-back і збереження closure def_id. Ніякого collector, heap relocation, OOM replacement, ABI/CML pin або зміни семантики. #118 має окремий Rust heap write-set і не перетинається.
+
+
+### STATUS lane-61-dead-stack-slot #61 2026-12-17
+
+CI follow-up from the #61 write-back slice: restored `scripts/build-uefi-image.sh` executable mode to its original `100755` in commit `1e71ac86311f98908b12c11b5935e5a569c6e423` after the first push exposed a mode-bit regression. The resulting docs gate currently treats mode-only chmod as code-only and emits a broken sed diagnostic for commit subjects containing `#`. Extending the repair write-set to `scripts/check-docs-in-change.sh`, `scripts/test-docs-in-change.sh`, and new `docs/DOCS-IN-CHANGE-GATE.md`: ignore only executable-bit changes with identical blob IDs, add a regression test, and keep actual source changes under the same-commit docs rule. No change to the #61 runtime scope, FPC lane, ABI, or collector status.
