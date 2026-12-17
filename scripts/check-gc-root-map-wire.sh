@@ -27,7 +27,7 @@ fail() {
 rm -rf "$out_dir"
 mkdir -p "$out_dir"
 
-for name in certified empty unknown-label bad-stack dup-label; do
+for name in certified empty nested-closure unknown-label bad-stack dup-label; do
   fixture="artifacts/nucleus-witness-gc-wire-${name}-fixture"
   transcript="${fixture}-qemu-serial-transcript.txt"
 
@@ -54,4 +54,4 @@ for name in certified empty unknown-label bad-stack dup-label; do
     "$(tr -d '\r' < "${out_dir}/${name}-serial.log" | grep '^WSM-OS ' | tail -1)"
 done
 
-echo "GC-ROOT-MAP-WIRE-PASS: 5/5 witnesses (certified, empty, unknown-label, bad-stack, dup-label)"
+echo "GC-ROOT-MAP-WIRE-PASS: 6/6 witnesses (certified, empty, nested-closure, unknown-label, bad-stack, dup-label)"
