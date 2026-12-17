@@ -127,6 +127,7 @@ Gate: `bash scripts/check-gc-root-map-wire.sh` (CI:
 | --- | --- |
 | `certified` | `WSM-OS RESULT schema=1 value=(sym1 . sym2) status=ok` |
 | `empty` | `WSM-OS RESULT schema=1 value=(sym1 . sym2) status=ok` |
+| `nested-closure` | `WSM-OS RESULT schema=1 value=(sym1 . sym2) status=ok` |
 | `unknown-label` | `WSM-OS CONDITION schema=1 kind=ABI source=1195573253 value=9` |
 | `bad-stack` | `WSM-OS CONDITION schema=1 kind=ABI source=1195573252 value=0` |
 | `dup-label` | `WSM-OS CONDITION schema=1 kind=ABI source=1195573251 value=1` |
@@ -177,20 +178,39 @@ children, and no reclamation or allocation-time collection occurs. The hook is
 compiled out of ordinary builds. CML-produced frame completeness, nested
 closure roots and deep/multiple-frame enumeration remain open.
 
+### Nested closure environment edge witness (#61)
+
+The `nested-closure` QEMU fixture constructs `A = cons(sym1, sym2)`,
+`outer = closure(def=1, env=A)`, and `inner = closure(def=2, env=outer)`.
+At the mapped allocation it calls `wsm_closure_new(def=3, env=inner)` with
+`inner` as the sole WSM root in certified `%rdx`; `%rax` and all local
+stack copies are cleared, `%rsi` carries only the scalar definition id, and
+the map declares no stack roots. It then walks the resulting chain with
+`wsm_closure_environment` / `wsm_closure_definition` and verifies both
+fields of A with `wsm_car` / `wsm_cdr`. The final serial result is unchanged.
+
+This establishes that a nested captured environment is reachable through one
+precisely located closure root and that the runtime accessors can follow its
+object edges after an ordinary allocation. It does **not** prove that a
+collector traces these edges, preserves the graph, or rewrites them when
+moving objects. The fixture is hand-written assembly; it does not prove CML
+emits the corresponding nested closure root map.
+
 ## 7. What this does not claim
 
 * No collector: no mark, no sweep, no free list, no stack scan.
-* No CML emission: the five wire records are hand-written fixtures
-  (`fixture-provenance = hand-written-assembly`). What is proven is that the
-  runtime *can* consume such a record and rejects malformed ones; producing it
-  is the compiler's task.
-* No environment/closure edges: the map describes roots, not object graphs.
+* No CML emission: all six wire records are hand-written fixtures
+  (`fixture-provenance = hand-written-assembly`). The nested fixture walks
+  closure/cons edges with accessors, but does not prove CML emits the map.
+* No tracing visitor: closure environments and cons fields are reachable
+  object edges, but no collector visits, marks or rewrites them.
 * No persistence: the resolved map lives in `.bss` for one boot session.
 
 ## 8. Next
 
-`#61 GC-ROOT-PROTOCOL-1` can now specify the exact CML↔WSM root contract on top
-of a consumer that already refuses bad metadata. `GC-OOM` follows #60.
+`#61 GC-ROOT-PROTOCOL-1` still needs CML-produced nested-closure maps and
+deep/multiple-frame enumeration before the root set is complete. Only after
+that protocol is GREEN may #60 admit an x86 collector or change OOM behavior.
 
 ---
 
@@ -213,7 +233,13 @@ of a consumer that already refuses bad metadata. `GC-OOM` follows #60.
 відрізнив би точку, де компілятор довів порожнечу, від точки, яку компілятор
 не описав взагалі.
 
-Що **не** доведено: жодного mark/sweep; записи карт написані руками, а не
-видані CML (доведено саме те, що runtime **може** спожити такий запис і
-відкидає некоректні); граф об'єктів (середовища замикань) не описується;
-карта не зберігається між завантаженнями.
+Окремий `nested-closure` fixture створює ланцюг `inner → outer → cons` і
+доводить, що на mapped safe point єдиний корінь — `inner` у `%rdx`; копії
+зі стеку та `%rax` очищені. Після алокації середовище проходиться через
+accessors, а обидва поля cons перевіряються окремо. Це доводить доступність
+вкладеного графа через один точний корінь, але не роботу collector.
+
+Що **не** доведено: жодного mark/sweep, tracing/reclamation або переміщення
+об'єктів; записи карт написані руками, а не видані CML; CML-generated
+вкладені closure maps і глибокі/множинні stack frames ще не доведені; карта
+не зберігається між завантаженнями.
