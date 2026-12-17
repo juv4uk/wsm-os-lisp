@@ -273,3 +273,8 @@ Current HEAD на час статусу: `b293229ceb414cc9a25b4827ffef2b68633af9
 ### STATUS lane-115-representative-toolchain-matrix #115 2026-12-17
 
 Contract CI confirmation: code commit `af98f776427613f4f85c0f7cfe570733c62f30ce` completed WSM contracts run [49996147229](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49996147229) — SUCCESS on both `contracts` and `rust-lisp-machine`. Docs-in-change [49996147061], ADR [49996146953], A8 [49996146965], and A6 [49996146966] for that code commit are SUCCESS. Report/handoff commit `33645e5e8c73398acfe02498361888ec10e06a09` has Docs-in-change [49996652370] and ADR [49996652922] SUCCESS; its docs-only contracts rerun [49996652327] remains IN_PROGRESS at this status. Issue #115 remains OPEN for physical owner-machine evidence and production-component/incremental dependency tests; do not mark the hosted arithmetic revision fixture as the whole OS workflow.
+
+
+### STATUS lane-115-representative-toolchain-matrix #115 2026-12-17
+
+Узгоджено формулювання evidence у `README.md`, `docs/research/FPC-AS-OS-SUBSTRATE-2026-11-26.md` та `docs/ADR-006-FPC-AS-FOUNDATION-PROPOSAL.md`. Hosted FPC 3.2.2 Linux-target benchmark тепер описано як початковий контрольний замір на малих fixtures, а не як доказ швидкості архітектурної ітерації або переваги для production. Явно відокремлено ще неперевірені класи: owner i5-6400, embedded/UEFI full cycle, реальний WSM-компонент, incremental dependency build та суворий same-machine warm/cold N>=20. Коміти: `f4d550b`, `1ed1e23`, `4c7e6c8`, `97890d5`, `81ddb0e`, `b312ff8`. #115 лишається OPEN; цей запис не стверджує CI PASS на новому head. Production runtime, target ABI, CML/SENS pins не змінювались.
