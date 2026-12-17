@@ -1,0 +1,702 @@
+{
+  "contract_id": "wsm-os-lisp-machine-package",
+  "schema_version": 1,
+  "contract_status": "INITIAL_INVENTORY",
+  "repository": "juv4uk/wsm-os-lisp",
+  "owner_issue": 74,
+  "updated_on": "2026-12-17",
+  "authority": {
+    "language_semantics": "juv4uk/sens Contract 12.0",
+    "compiler": "juv4uk/cml",
+    "target_runtime_and_machine_package": "juv4uk/wsm-os-lisp",
+    "mechanism": "x86-64 / UEFI / device and memory mechanisms owned by target runtime",
+    "rule": "This registry classifies WSM-owned package surface. It does not mint SENS Core residents or turn a mechanism witness into a public package API."
+  },
+  "enum": {
+    "classification": [
+      "WSM-PACKAGE-SEMANTIC",
+      "TARGET-SERVICE",
+      "MECHANISM-ONLY",
+      "FUTURE-UNPROVED"
+    ],
+    "availability_status": [
+      "NOT_IMPLEMENTED",
+      "HOSTED_REFERENCE_ONLY",
+      "PARTIAL_MECHANISM_ONLY",
+      "QEMU_PACKAGE_PATH_WITNESSED",
+      "QEMU_MECHANISM_ONLY",
+      "PARTIAL_QEMU_WITNESS",
+      "BLOCKED_DEPENDENCY",
+      "BLOCKED_BY_ROOT_COMPLETENESS"
+    ],
+    "qemu_evidence_status": [
+      "PASS",
+      "PARTIAL",
+      "NOT_RUN"
+    ],
+    "survives_image_relocation": [
+      "PROVEN",
+      "NOT_PROVEN",
+      "NOT_APPLICABLE"
+    ],
+    "core_relationship": [
+      "NONE",
+      "CONSUMES-CORE",
+      "BRIDGE"
+    ]
+  },
+  "interpretation": [
+    "classification describes the owning layer, not readiness.",
+    "availability_status describes the strongest current implementation surface.",
+    "qemu_evidence.status PASS is scoped only to the operation's stated evidence scope; it does not imply package API completeness, image relocation, physical-hardware execution or semantic conformance.",
+    "No operation currently has a proven image-relocation guarantee.",
+    "Hosted reference, hand-written assembly, QEMU mechanism and CML-produced package paths are distinct evidence classes."
+  ],
+  "operations": [
+    {
+      "name": "INSTALL-DEFINITION",
+      "classification": "WSM-PACKAGE-SEMANTIC",
+      "observable_law": "An admitted definition is installed under a bounded definition identity; rebinding the same name changes its current value without changing the definition-table cardinality, and exhaustion/unbound lookup produces a named condition rather than silent overwrite or NIL.",
+      "current_evidence_task": {
+        "issue": "#110 / parent #74",
+        "task": "WSM-OS-CONSTITUTION-GLOBAL-ENV-MECHANISM",
+        "scope": "The target definition table and lookup/bind mechanism are QEMU-witnessed; the fixtures are hand-written assembly, not a current CML-produced package call."
+      },
+      "availability_status": "PARTIAL_MECHANISM_ONLY",
+      "qemu_evidence": {
+        "status": "PARTIAL",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "tasks.lisp"
+          },
+          {
+            "path": "scripts/check-constitution-global-env.sh"
+          },
+          {
+            "path": "docs/DEFINITION-CAPSULE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Unbound name and table exhaustion are named conditions; malformed or unadmitted artifact must be rejected before installation.",
+      "core_relationship": "BRIDGE"
+    },
+    {
+      "name": "DESCRIBE-DEFINITION",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Returns a bounded, read-only description of one installed definition: identity, provenance and admitted code range; it must not mutate bindings or imply hot replacement.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Definition/inspection package surface",
+        "scope": "No target package implementation or independent observable witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/DEFINITION-CAPSULE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Unknown definition or malformed provenance returns a named unavailable/ABI condition; no guessed description.",
+      "core_relationship": "BRIDGE"
+    },
+    {
+      "name": "INSPECT-OBJECT",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Returns a typed, bounded view of an object without exposing raw host pointers or changing object identity.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Definition/inspection package surface",
+        "scope": "No target object inspector package API or QEMU witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/DEFINITION-CAPSULE.md"
+          },
+          {
+            "path": "src/runtime.s"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject unknown tags, forged handles and out-of-range references; never dereference an unverified address.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "BACKTRACE-TASK",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Reports a task's admitted execution frames in deterministic call order without exposing or interpreting arbitrary native stack bytes.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Task/debugger package surface",
+        "scope": "No task backtrace operation or frame-map witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/GC-ROOT-MAP-WIRE.md"
+          },
+          {
+            "path": "tasks.lisp"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Missing frame metadata is NOT_VERIFIED, not an empty backtrace; malformed frame links fail closed.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "HEAP-SUMMARY",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Reports bounded heap capacity, occupancy and allocation state as WSM-owned diagnostics; values are observational and must not alter program semantics.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Memory inspection package surface",
+        "scope": "Hosted heap prototype exists, but no target package summary operation or QEMU evidence was found."
+      },
+      "availability_status": "HOSTED_REFERENCE_ONLY",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "src/uheap.pas"
+          },
+          {
+            "path": "docs/LISP-MACHINE-IMPLEMENTATION-STEP1.uk.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Unavailable counters remain unavailable; do not report missing data as zero or expose mutable allocator internals.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "DISASSEMBLE-DEFINITION",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Returns a bounded disassembly of the selected definition's verified code range, tied to its artifact digest; it does not execute or rewrite code.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Definition/inspection package surface",
+        "scope": "No target disassembly operation or code-range QEMU witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/DEFINITION-CAPSULE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject absent/out-of-range code metadata and stale digests; never disassemble an unbounded memory range.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "TASK-STATE",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Returns the recorded state of one task from an admitted task table; unknown task identity is not treated as a completed or runnable task.",
+      "current_evidence_task": {
+        "issue": "#78 / #74",
+        "task": "M3 scheduler/task-state roadmap",
+        "scope": "No admitted task package operation or task-state QEMU witness found; scheduler work remains separate from SENS control semantics."
+      },
+      "availability_status": "BLOCKED_DEPENDENCY",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "tasks.lisp"
+          },
+          {
+            "path": "docs/M3-TIMER-IRQ-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Unknown task, invalid state transition, or missing continuation yields a named WSM task/ABI failure; no implicit transition.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "SUSPEND-TASK",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Suspends only a task at a certified suspension boundary and records its bounded continuation state.",
+      "current_evidence_task": {
+        "issue": "#78 / #74",
+        "task": "M3 scheduler/task-state roadmap",
+        "scope": "No admitted task package operation or task-state QEMU witness found; scheduler work remains separate from SENS control semantics."
+      },
+      "availability_status": "BLOCKED_DEPENDENCY",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "tasks.lisp"
+          },
+          {
+            "path": "docs/M3-TIMER-IRQ-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Unknown task, invalid state transition, or missing continuation yields a named WSM task/ABI failure; no implicit transition.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "RESUME-TASK",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Resumes only a suspended task whose continuation and capability bindings validate against the current target.",
+      "current_evidence_task": {
+        "issue": "#78 / #74",
+        "task": "M3 scheduler/task-state roadmap",
+        "scope": "No admitted task package operation or task-state QEMU witness found; scheduler work remains separate from SENS control semantics."
+      },
+      "availability_status": "BLOCKED_DEPENDENCY",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "tasks.lisp"
+          },
+          {
+            "path": "docs/M3-TIMER-IRQ-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Unknown task, invalid state transition, or missing continuation yields a named WSM task/ABI failure; no implicit transition.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "ABORT-TASK",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Terminates one known task and reports a deterministic terminal state; it does not silently resume or discard unrelated tasks.",
+      "current_evidence_task": {
+        "issue": "#78 / #74",
+        "task": "M3 scheduler/task-state roadmap",
+        "scope": "No admitted task package operation or task-state QEMU witness found; scheduler work remains separate from SENS control semantics."
+      },
+      "availability_status": "BLOCKED_DEPENDENCY",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "tasks.lisp"
+          },
+          {
+            "path": "docs/M3-TIMER-IRQ-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Unknown task, invalid state transition, or missing continuation yields a named WSM task/ABI failure; no implicit transition.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "SAVE-LIVE-IMAGE",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Serializes an admitted machine state into a versioned, bounded image containing values and provenance, never raw runtime pointers.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Live-image package surface",
+        "scope": "The definition capsule is metadata only; no save/restore/rebind live-image implementation or relocation witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/DEFINITION-CAPSULE.md"
+          },
+          {
+            "path": "docs/LISP-MACHINE-FEATURE-RESEARCH.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject incompatible image version, bad digest, stale target ABI and unresolved capabilities atomically; never restore raw addresses.",
+      "core_relationship": "BRIDGE"
+    },
+    {
+      "name": "RESTORE-LIVE-IMAGE",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Restores only a validated image whose schema, definition provenance and target ABI match; failure leaves the current machine state unchanged.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Live-image package surface",
+        "scope": "The definition capsule is metadata only; no save/restore/rebind live-image implementation or relocation witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/DEFINITION-CAPSULE.md"
+          },
+          {
+            "path": "docs/LISP-MACHINE-FEATURE-RESEARCH.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject incompatible image version, bad digest, stale target ABI and unresolved capabilities atomically; never restore raw addresses.",
+      "core_relationship": "BRIDGE"
+    },
+    {
+      "name": "REBIND-CAPABILITIES",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Rebinds restored opaque capabilities against currently provisioned target services; stale or unavailable devices remain unavailable.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Live-image package surface",
+        "scope": "The definition capsule is metadata only; no save/restore/rebind live-image implementation or relocation witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/DEFINITION-CAPSULE.md"
+          },
+          {
+            "path": "docs/LISP-MACHINE-FEATURE-RESEARCH.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject incompatible image version, bad digest, stale target ABI and unresolved capabilities atomically; never restore raw addresses.",
+      "core_relationship": "BRIDGE"
+    },
+    {
+      "name": "EVENT-HISTORY",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Returns a bounded chronological view of typed execution events with stable event identity and explicit truncation.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Typed execution history package surface",
+        "scope": "No event ring/history implementation or QEMU witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/LISP-MACHINE-FEATURE-RESEARCH.md"
+          },
+          {
+            "path": "tasks.lisp"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Malformed event type or invalid ring metadata fails closed; capacity exhaustion returns a named status and does not corrupt prior entries.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "EVENT-RING-APPEND",
+      "classification": "FUTURE-UNPROVED",
+      "observable_law": "Appends one validated typed event to the bounded ring; overflow behavior is explicit and cannot overwrite an unread event silently.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "Typed execution history package surface",
+        "scope": "No event ring/history implementation or QEMU witness found."
+      },
+      "availability_status": "NOT_IMPLEMENTED",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/LISP-MACHINE-FEATURE-RESEARCH.md"
+          },
+          {
+            "path": "tasks.lisp"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Malformed event type or invalid ring metadata fails closed; capacity exhaustion returns a named status and does not corrupt prior entries.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "MMIO-CAPABILITY",
+      "classification": "TARGET-SERVICE",
+      "observable_law": "Returns an opaque capability only after target provisioning has validated a live MMIO region; physical/virtual addresses remain hidden from package policy.",
+      "current_evidence_task": {
+        "issue": "#40 / #74",
+        "task": "DEVICE-CAP-VERTICAL-1 and current SENS MMIO path",
+        "scope": "CML-generated current-SENS program acquires a provisioned capability and executes the device operation in QEMU."
+      },
+      "availability_status": "QEMU_PACKAGE_PATH_WITNESSED",
+      "qemu_evidence": {
+        "status": "PASS",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "scripts/check-mmio-device-op.sh"
+          },
+          {
+            "path": "scripts/check-mmio-bounded-poll.sh"
+          },
+          {
+            "path": "scripts/check-mmio-mutation-fail-closed.sh"
+          },
+          {
+            "path": "docs/MMIO-MUTATION-AND-POLL-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Missing provisioning, invalid capability and unavailable mapping fail before volatile access with structured ABI conditions.",
+      "core_relationship": "CONSUMES-CORE"
+    },
+    {
+      "name": "MMIO-READ",
+      "classification": "TARGET-SERVICE",
+      "observable_law": "Reads an admitted width/offset from a provisioned opaque capability and returns the exact observed register value; no raw address is accepted.",
+      "current_evidence_task": {
+        "issue": "#40 / #74",
+        "task": "DEVICE-CAP-VERTICAL-1, MMIO bounded read and current-SENS path",
+        "scope": "QEMU read of VirtIO common-config device_status register through capability + offset; bounded-poll and adversarial mutation gates."
+      },
+      "availability_status": "QEMU_PACKAGE_PATH_WITNESSED",
+      "qemu_evidence": {
+        "status": "PASS",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "scripts/check-mmio-device-op.sh"
+          },
+          {
+            "path": "scripts/check-mmio-bounded-poll.sh"
+          },
+          {
+            "path": "scripts/check-mmio-mutation-fail-closed.sh"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject wrong capability, out-of-range offset/width, missing mapping and overflow before volatile access.",
+      "core_relationship": "CONSUMES-CORE"
+    },
+    {
+      "name": "MMIO-WRITE",
+      "classification": "TARGET-SERVICE",
+      "observable_law": "Writes the exact supplied value at an admitted width/offset through an opaque capability; write-value preservation is part of the observable law.",
+      "current_evidence_task": {
+        "issue": "#40 / #74",
+        "task": "DEVICE-CAP-VERTICAL-1, MMIO write-value preservation and current-SENS path",
+        "scope": "QEMU writes ACKNOWLEDGE=1 to the VirtIO common-config status register and reads it back as 1; negative mutations reject before access."
+      },
+      "availability_status": "QEMU_PACKAGE_PATH_WITNESSED",
+      "qemu_evidence": {
+        "status": "PASS",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "scripts/check-mmio-device-op.sh"
+          },
+          {
+            "path": "scripts/check-mmio-mutation-fail-closed.sh"
+          },
+          {
+            "path": "docs/MMIO-MUTATION-AND-POLL-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject wrong capability, out-of-range offset/width, missing mapping and overflow; never substitute a default write value.",
+      "core_relationship": "CONSUMES-CORE"
+    },
+    {
+      "name": "PCI-CONFIG-READ",
+      "classification": "TARGET-SERVICE",
+      "observable_law": "Reads an admitted PCI configuration field through the target's bounded PCI capability; returned facts are device data, not SENS semantic identities.",
+      "current_evidence_task": {
+        "issue": "#74",
+        "task": "PCI configuration capability witness",
+        "scope": "Current QEMU PCI capability and VirtIO discovery fixtures exercise the bounded target read boundary."
+      },
+      "availability_status": "QEMU_PACKAGE_PATH_WITNESSED",
+      "qemu_evidence": {
+        "status": "PASS",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "src/runtime.s"
+          },
+          {
+            "path": "scripts/rebuild-and-run-wsm-pci-config-qemu.sh"
+          },
+          {
+            "path": "docs/CAPABILITY-IDENTITY-ADVERSARIAL-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Reject invalid capability, unsupported width and out-of-range config offset; do not infer absent fields.",
+      "core_relationship": "CONSUMES-CORE"
+    },
+    {
+      "name": "BLOCK-READ",
+      "classification": "TARGET-SERVICE",
+      "observable_law": "Reads the explicitly admitted sector range into a bounded request buffer and returns bytes only after device completion and a successful status byte.",
+      "current_evidence_task": {
+        "issue": "#82 / #77 / #74",
+        "task": "M2 VirtIO sector round-trip and DMA witness",
+        "scope": "The QEMU path proves sector-0 IN/OUT/FLUSH/IN and digest equality at the mechanism level; this does not yet prove a public Lisp-package operation."
+      },
+      "availability_status": "QEMU_MECHANISM_ONLY",
+      "qemu_evidence": {
+        "status": "PASS",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "scripts/check-m2-sector-roundtrip.sh"
+          },
+          {
+            "path": "scripts/check-m2-virtqueue-setup.sh"
+          },
+          {
+            "path": "docs/M2-DMA-ADDRESS-EVIDENCE.md"
+          },
+          {
+            "path": "docs/M2-BLOCK-FALSIFIERS-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Invalid request geometry, DMA mapping, device status, timeout or unsupported flush fails closed; no success is returned before completion.",
+      "core_relationship": "CONSUMES-CORE"
+    },
+    {
+      "name": "BLOCK-WRITE",
+      "classification": "TARGET-SERVICE",
+      "observable_law": "Writes only the admitted bounded request payload to the selected sector and reports completion separately from request submission.",
+      "current_evidence_task": {
+        "issue": "#82 / #77 / #74",
+        "task": "M2 VirtIO sector round-trip and DMA witness",
+        "scope": "The QEMU path proves sector-0 IN/OUT/FLUSH/IN and digest equality at the mechanism level; this does not yet prove a public Lisp-package operation."
+      },
+      "availability_status": "QEMU_MECHANISM_ONLY",
+      "qemu_evidence": {
+        "status": "PASS",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "scripts/check-m2-sector-roundtrip.sh"
+          },
+          {
+            "path": "docs/M2-BLOCK-FALSIFIERS-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Invalid request geometry, DMA mapping, device status, timeout or unsupported flush fails closed; no success is returned before completion.",
+      "core_relationship": "CONSUMES-CORE"
+    },
+    {
+      "name": "BLOCK-FLUSH",
+      "classification": "TARGET-SERVICE",
+      "observable_law": "Requests device flush when the negotiated feature is present and reports unsupported/failure explicitly; it never reports persistence without completion.",
+      "current_evidence_task": {
+        "issue": "#82 / #77 / #74",
+        "task": "M2 VirtIO sector round-trip and DMA witness",
+        "scope": "The QEMU path proves sector-0 IN/OUT/FLUSH/IN and digest equality at the mechanism level; this does not yet prove a public Lisp-package operation."
+      },
+      "availability_status": "QEMU_MECHANISM_ONLY",
+      "qemu_evidence": {
+        "status": "PASS",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "scripts/check-m2-sector-roundtrip.sh"
+          },
+          {
+            "path": "docs/M2-BLOCK-FALSIFIERS-EVIDENCE.md"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Invalid request geometry, DMA mapping, device status, timeout or unsupported flush fails closed; no success is returned before completion.",
+      "core_relationship": "CONSUMES-CORE"
+    },
+    {
+      "name": "GC-COLLECT",
+      "classification": "WSM-PACKAGE-SEMANTIC",
+      "observable_law": "Collects only when every live WSM value is represented by the admitted root protocol; collection timing must be observationally invisible to SENS computation.",
+      "current_evidence_task": {
+        "issue": "#60 / parent #61 / #74",
+        "task": "GC mark-sweep depends on complete precise CML↔WSM root protocol",
+        "scope": "No collection, reclamation, survival or OOM-replacement QEMU witness; #61 is still open and explicitly forbids collector activation."
+      },
+      "availability_status": "BLOCKED_BY_ROOT_COMPLETENESS",
+      "qemu_evidence": {
+        "status": "NOT_RUN",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/GC-ROOT-MAP-WIRE.md"
+          },
+          {
+            "path": "tasks.lisp"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "If root metadata is missing, stale, contradictory or incomplete, collection is denied; allocation fails with deterministic OOM rather than guessing roots.",
+      "core_relationship": "NONE"
+    },
+    {
+      "name": "ROOT-ENUMERATION",
+      "classification": "MECHANISM-ONLY",
+      "observable_law": "Enumerates exactly the live WSM roots certified at one allocation safe point; raw native stack contents and pointer-shaped dead slots are never guessed as roots.",
+      "current_evidence_task": {
+        "issue": "#61 / #74",
+        "task": "GC root protocol and root-map wire consumer",
+        "scope": "QEMU 6/6 validates wire classification (certified, empty, nested closure, unknown label, bad stack, duplicate label); does not prove all-allocator/deep-frame completeness or collection."
+      },
+      "availability_status": "PARTIAL_QEMU_WITNESS",
+      "qemu_evidence": {
+        "status": "PARTIAL",
+        "scope": "No QEMU witness for this operation.",
+        "references": [
+          {
+            "path": "docs/GC-ROOT-MAP-WIRE.md"
+          },
+          {
+            "path": "scripts/check-gc-root-map-wire.sh"
+          },
+          {
+            "path": "scripts/check-gc-safepoint-capture.sh"
+          }
+        ]
+      },
+      "survives_image_relocation": "NOT_PROVEN",
+      "failure_mode": "Missing site metadata remains NOT-A-SAFEPOINT, not empty; malformed or conflicting maps fail closed before allocation consults them.",
+      "core_relationship": "NONE"
+    }
+  ]
+}
