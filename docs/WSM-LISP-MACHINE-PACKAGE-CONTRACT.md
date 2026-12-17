@@ -4,6 +4,7 @@
 **Власник:** [#74 — WSM Lisp-machine package](https://github.com/juv4uk/wsm-os-lisp/issues/74).  
 **Машинне джерело:** [`contracts/wsm-lisp-machine-package-v1.json`](../contracts/wsm-lisp-machine-package-v1.json).  
 **Перевірка:** `python3 scripts/check-wsm-lisp-machine-package.py`.
+**Регресійні тести:** `python3 -m unittest discover -s tests -p 'test_wsm_lisp_machine_package.py' -v` — перевіряють контекстні посилання для `NOT_RUN`, наявність усіх файлів та fail-closed вимоги для QEMU `PASS/PARTIAL`.
 
 ## Межа повноважень
 
