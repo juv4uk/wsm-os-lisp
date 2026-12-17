@@ -7,6 +7,7 @@
 #
 #   certified      two sites certified; register roots and one stack root
 #   empty          explicit empty certificate, distinct from NOT-A-SAFEPOINT
+#   nested-closure one %rdx root reaches inner -> outer -> cons environment edges
 #   unknown-label  wire label with no binding row -> ABI 0x47430005
 #   bad-stack      stack offset outside the certified frame -> ABI 0x47430004
 #   dup-label      two binding rows for one label -> ABI 0x47430003
