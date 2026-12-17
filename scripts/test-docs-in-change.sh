@@ -146,4 +146,16 @@ git -C "$repo" add src/lisp/lisp_part.pas src/lisp/README.md
 git -C "$repo" commit -q -m "module code and local README"
 expect_pass "module-local README documents module code" "$BASE" "$(git -C "$repo" rev-parse HEAD)"
 
+# 13. A pure executable-bit transition preserves file content and needs no docs.
+new_repo
+printf '#!/usr/bin/env bash\necho stable\n' > "$repo/scripts/tool.sh"
+chmod 0644 "$repo/scripts/tool.sh"
+git -C "$repo" add scripts/tool.sh
+git -C "$repo" commit -q -m "baseline script"
+BASE="$(git -C "$repo" rev-parse HEAD)"
+chmod 0755 "$repo/scripts/tool.sh"
+git -C "$repo" add scripts/tool.sh
+git -C "$repo" commit -q -m "restore executable bit"
+expect_pass "executable-bit-only metadata change" "$BASE" "$(git -C "$repo" rev-parse HEAD)"
+
 printf 'DOCS-IN-CHANGE-TESTS-PASS: %s scenarios\n' "$test_count"
