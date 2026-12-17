@@ -16,7 +16,7 @@ SCRIPT = ROOT / "scripts" / "probe-fpc-archive-identity.sh"
 class FpcArchiveIdentityManifestTests(unittest.TestCase):
     def test_embedded_manifest_writer_executes_and_preserves_identity(self):
         source = SCRIPT.read_text(encoding="utf-8")
-        match = re.search(r"<<'PY'\\n(.*?)\\nPY\\n", source, re.DOTALL)
+        match = re.search(r"<<'PY'\n(.*?)\nPY\n", source, re.DOTALL)
         self.assertIsNotNone(match, "manifest writer heredoc must remain discoverable")
         program = match.group(1)
 
