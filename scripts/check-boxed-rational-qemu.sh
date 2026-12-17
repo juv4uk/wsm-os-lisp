@@ -54,37 +54,36 @@ rm -f "$OUT_DIR/manifest.json" "$OUT_DIR/cml-generated.s" "$OUT_DIR/cml-generate
   "$OUT_DIR/cml-generated.o" "$OUT_DIR/wrapper.s" "$OUT_DIR/fixture.s" "$OUT_DIR/fixture.o" \
   "$OUT_DIR/wsm-os-uefi.img" "$OUT_DIR/expected-transcript.txt" "$OUT_DIR/qemu-serial.txt"
 
+# Cargo searches parent directories for a workspace. Keep the Git checkout
+# verified above intact, but compile an exact copy outside the WSM workspace.
+: "$RUNNER_TEMP"
+CML_CHECKOUT_ROOT="$CML_ROOT"
+CML_BUILD_ROOT="$RUNNER_TEMP/cml-rational-isolated"
+rm -rf "$CML_BUILD_ROOT"
+cp -a "$CML_CHECKOUT_ROOT" "$CML_BUILD_ROOT"
+CML_ROOT="$CML_BUILD_ROOT"
+[[ "$(git -C "$CML_ROOT" rev-parse HEAD)" == "$CML_PIN" ]] || fail "isolated CML copy SHA mismatch"
+[[ "$(git -C "$CML_ROOT/external/sens" rev-parse HEAD)" == "$SENS_PIN" ]] || fail "isolated SENS submodule SHA mismatch"
+
 EXAMPLES_DIR="$CML_ROOT/examples"
 EXAMPLE_PATH="$EXAMPLES_DIR/wsm_os_boxed_rational_qemu.rs"
-CML_MANIFEST="$CML_ROOT/Cargo.toml"
-CML_MANIFEST_BACKUP="$OUT_DIR/cml-Cargo.toml.original"
 EXAMPLES_DIR_PREEXISTED=1
 if [[ ! -d "$EXAMPLES_DIR" ]]; then
   mkdir -p "$EXAMPLES_DIR"
   EXAMPLES_DIR_PREEXISTED=0
 fi
 [[ ! -e "$EXAMPLE_PATH" ]] || fail "temporary CML example already exists: $EXAMPLE_PATH"
-cp "$CML_MANIFEST" "$CML_MANIFEST_BACKUP"
 
 cleanup() {
   rm -f "$EXAMPLE_PATH"
-  cp "$CML_MANIFEST_BACKUP" "$CML_MANIFEST"
-  rm -f "$CML_MANIFEST_BACKUP"
   if [[ "$EXAMPLES_DIR_PREEXISTED" == "0" ]]; then
     rmdir "$EXAMPLES_DIR" 2>/dev/null || true
   fi
 }
 trap cleanup EXIT
 
-# The CML checkout is nested inside this repository's Cargo workspace. Mark
-# its manifest as a temporary workspace root so Cargo doesn't absorb it into
-# the parent WSM workspace; cleanup restores the exact original manifest.
-if ! grep -Fqx '[workspace]' "$CML_MANIFEST"; then
-  printf '\n[workspace]\n' >>"$CML_MANIFEST"
-fi
-
-# Run CML's exact-import unit witness on this candidate revision.
-cargo test --locked --manifest-path "$CML_MANIFEST" \
+# Run CML's exact-import unit witness on the isolated exact candidate.
+cargo test --locked --manifest-path "$CML_ROOT/Cargo.toml" \
   --test x86_freestanding_test \
   x86_rational_literal_uses_only_the_ratified_boxed_constructor -- --exact
 

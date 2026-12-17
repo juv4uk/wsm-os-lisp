@@ -101,7 +101,7 @@ source literal `7/3` with the exact CML candidate
 `3763d90c23130b112bc9e3eb4a2b12ef64984244`. It asserts that the CML parser
 produces `Expr::Rational(7, 3)`, lowering produces `Ir::Rational(7, 3)`,
 and the x86 backend emits exactly one unresolved runtime import:
-`wsm_rational_new`. The runner checks the source checkout identities and target ABI projection before compiling. The target-contract checkout fetches complete history; the runner asserts that the candidate is a direct child of the pinned ABI commit before Cargo uses it. Because CI checks the CML checkout beneath the WSM checkout, it temporarily marks CML's manifest as a separate Cargo workspace and restores the byte-exact original manifest in an exit trap; the temporary example is also removed by that trap. A small wrapper calls that generated entry and checks
+`wsm_rational_new`. The runner checks the source checkout identities and target ABI projection before compiling. The target-contract checkout fetches complete history; the runner asserts that the candidate is a direct child of the pinned ABI commit before Cargo uses it. Because CI checks out CML beneath the WSM repository, the runner copies the exact Git checkout (including its .git metadata and SENS submodule) to `RUNNER_TEMP` outside the parent workspace before Cargo runs. The committed CML manifest and lockfile remain byte-for-byte untouched; the temporary example is removed by an exit trap. A small wrapper calls that generated entry and checks
 the returned handle through both `wsm_rational_numerator` and
 `wsm_rational_denominator`; only after observing the exact raw pair 7/3
 does it return the fixnum sentinel 42. The UEFI image is then executed
