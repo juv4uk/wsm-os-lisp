@@ -54,6 +54,7 @@ jobs:
           path: wsm-target-contract-rational
           persist-credentials: false
           submodules: false
+          fetch-depth: 2
 
       - uses: dtolnay/rust-toolchain@stable
 

@@ -205,3 +205,8 @@ Write-set: `benchmarks/toolchain/measure.py`, два нові парні C/Pasca
 ### STATUS lane-45-boxed-rational-qemu #45 2026-12-17
 
 First candidate-gate attempt `49992662873` stopped before CML compilation: Cargo treated the nested `cml-rational` checkout as part of the parent WSM workspace. This is a harness-isolation defect, not a Rational/compiler or QEMU failure. The runner now snapshots the exact candidate Cargo.toml, temporarily declares CML as a workspace root, and restores the manifest plus removes the temporary example through an EXIT trap. No upstream CML content, WSM runtime, production pins, ABI, GC or FFI is changed. Retry on current main base `6bf000b8473bad5337dddaf4c6bf0ce2dc05fab8`.
+
+
+### STATUS lane-45-boxed-rational-qemu #45 2026-12-17
+
+Second candidate-gate attempt `49993333262` passed checkout and workspace isolation, then Cargo's git fetch rejected the target dependency because checkout `a4b6c44f59385dce3b3fdef6e40847fb42798ed1` was the shallow root. The candidate's ABI parent is `b2176f95e1965d6c3c425dd42bde95958d5d4469`; the dedicated workflow now fetches depth 2 so the candidate remains a normal child of that pinned v11 commit. This is a fetch/provenance harness fix; no target ABI, RuntimeContext, runtime, CML production pin, SENS submodule, FFI, GC, or semantic code changes.
