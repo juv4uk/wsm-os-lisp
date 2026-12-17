@@ -7,6 +7,10 @@ on:
         description: "Warm samples per compiler (minimum 5)"
         required: false
         default: "15"
+      iterations:
+        description: "Source-edit/build/test cycles per compiler profile (minimum 3)"
+        required: false
+        default: "5"
   push:
     branches: [main]
     paths:
@@ -31,6 +35,7 @@ jobs:
       - name: Record toolchain iteration latency
         env:
           WSM_TOOLCHAIN_RUNS: ${{ github.event.inputs.runs || '15' }}
+          WSM_TOOLCHAIN_ITERATIONS: ${{ github.event.inputs.iterations || '5' }}
           WSM_TOOLCHAIN_OUT: target/toolchain-iteration-benchmark
         run: python3 benchmarks/toolchain/measure.py
       - name: Prove hosted Pascal to C ABI integration
