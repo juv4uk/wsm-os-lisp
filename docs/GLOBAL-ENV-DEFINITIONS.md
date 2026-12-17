@@ -5,9 +5,10 @@ Status: **mechanism witness, executed in QEMU**. Constitution line
 (`WSM-OS-CONSTITUTION-GLOBAL-ENV-MECHANISM`).
 
 This document records what the target now does, what it deliberately does not
-do, and how the claim is reproduced. It is not a language contract: names,
-binding laws and error identity remain SENS/`my-lisp` authority. This
-repository owns only the target mechanism.
+do, and how the claim is reproduced. It is not a language contract: **SENS
+Contract 12.0 owns current language identity, binding laws and error identity**.
+`my-lisp` is historical/reference material only; it is not a parallel semantic
+authority. This repository owns only the target mechanism.
 
 ---
 
@@ -53,7 +54,7 @@ offset from a shifted index (`index << 4`). A packed 12-byte entry would force
 unaligned loads and make every lookup a multi-instruction sequence on a target
 that has no unaligned-store forgiveness guarantee.
 
-## 3. Primitives (target ABI v8 calling convention)
+## 3. Internal target mechanisms (System V AMD64 calling convention)
 
 ```text
 Word   wsm_def_bind(RuntimeContext* ctx, Word name, Word value)   RDI RSI RDX -> RAX
@@ -119,16 +120,60 @@ bash scripts/check-constitution-global-env.sh
 
 * **Not CML-emitted.** These three fixtures are hand-written target assembly
   (`fixture-provenance = hand-written-assembly`). The sibling `.lisp` files are
-  the intended source projections, not admitted compiler input.
-* **No oracle or hosted parity.** Nothing here compares the target against the
-  `my-lisp` oracle or hosted generated code. That is
-  `WSM-OS-CONSTITUTION-GLOBAL-ENV-PARITY`.
+  source projections only. Their presence is not evidence that the pinned
+  compiler accepts or emits them.
+* **No current SENS oracle or hosted parity.** Nothing here compares the target
+  against a current Contract 12.0 SENS oracle or hosted generated code. That is
+  `WSM-OS-CONSTITUTION-GLOBAL-ENV-PARITY`. Historical `my-lisp` output is not
+  sufficient semantic authority by itself.
+* **No current admitted CML path — source audit BLOCKED.** The WSM consumer pins
+  CML `004362ea3dbda8a0d2f73eb69c5b7ae43e07a609` in `contracts/cml.lock`;
+  the corresponding CML SENS submodule is
+  `d0787a40fcea36501747732aa61b6de19fe29c70`, explicitly older than Contract
+  12.0. At that immutable CML revision:
+  - top-level function definitions are assigned compile-time labels in
+    `emitter.functions` (`src/x86_freestanding.rs`, lines 378–384);
+  - top-level data definitions are given static slots and initialized at
+    `wsm_entry` startup (lines 392–404 and 450–454);
+  - an unknown variable returns
+    `CompileError::UnsupportedVariant("Var (unbound)")` (lines 1672–1677);
+  - named calls emit direct `call .Lfn_N` instructions (lines 2478–2505).
+  
+  This is static compile-time name resolution, not the call-time
+  `wsm_def_bind` / `wsm_def_ref` table protocol. In particular, it cannot
+  establish the positive fixture's sequential observation
+  `(done redefined)`: the old and new `f` bindings are collapsed into one
+  compile-time function-map entry rather than applied in source order at
+  runtime. The unbound-name target `SYMBOL` condition is also not reachable
+  through the current unknown-variable lowering path. These are source-review
+  findings at the pinned SHA, **not** a claim that a CML execution test was run.
+* **Target ABI import boundary is also BLOCKED.** The current
+  `wsm-target-contract` pin is
+  `b2176f95e1965d6c3c425dd42bde95958d5d4469`, ABI v11. Its generated
+  `target-contract.lisp` and Rust `RUNTIME_IMPORTS` list do not contain
+  `wsm_def_bind`, `wsm_def_ref` or `wsm_def_count`. Those functions are
+  described here as target-internal mechanism, not as admitted CML imports.
+  Adding them to the public target ABI or changing the pin is not authorized by
+  this audit and must be coordinated with the active target-ABI migration
+  owner in #109.
+* **The 257-name `bind-names` source has no end-to-end CML witness.** Its
+  acceptance status remains `NOT_VERIFIED`; this audit did not invoke CML on
+  the fixture or infer support from the hand-written QEMU assembly.
 * **No GC interaction.** The table is not a root set yet; the collector task
   (`WSM-OS-CONSTITUTION-GC-OOM`) must enumerate it before any heap compaction.
 * **No image persistence.** Bindings live in `.bss` and are not saved or
   restored.
 * **No name syntax.** Names are symbol ids; interning, packages and textual
   names belong to the reader task, not to the target table.
+
+**Audit conclusion for #111:** the mechanism witness is valid within its stated
+scope, but current end-to-end parity is **BLOCKED**, not partially passed.
+Completion requires (1) an upstream CML implementation that preserves
+source-ordered dynamic definition/redefinition and runtime lookup for the
+admitted SENS forms, (2) an explicitly admitted target ABI route for the
+required runtime effects coordinated with #109, and then (3) fresh CML-built
+objects, current-SENS oracle rows, hosted parity, manifests and capsule state
+for all three positive/negative fixtures. No target/CML pin was changed here.
 
 ## 7. Follow-ups
 
@@ -160,6 +205,9 @@ bash scripts/check-constitution-global-env.sh
 * перевизначення займає той самий слот, тому не витрачає ємність і не зсуває
   інші зв'язування.
 
-Що **не** доведено: ці фікстури — рукописний ассемблер, а не емісія CML; немає
-паритету з оракулом і hosted-кодом; таблиця ще не є коренем для GC; зв'язування
-не зберігаються в образі системи; текстових імен (інтернування) тут немає.
+Що **не** доведено: ці фікстури — рукописний assembly, а не емісія CML;
+поточний CML pin використовує статичні function labels і не має допущеного
+runtime-шляху до global table; ABI v11 не експортує `wsm_def_*`; немає parity
+з поточним SENS Contract 12.0 oracle та hosted-кодом; таблиця ще не є коренем
+для GC; зв'язування не зберігаються в образі системи; текстових імен
+(інтернування) тут немає.
