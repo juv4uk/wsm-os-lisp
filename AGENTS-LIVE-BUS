@@ -215,3 +215,9 @@ Second candidate-gate attempt `49993333262` passed checkout and workspace isolat
 ### STATUS lane-115-representative-toolchain-matrix #115 2026-12-17
 
 Перший hosted run `49993624801` встановив усі компілятори, але зупинився під час FPC-збирання першого нового envelope workload. Початковий harness показав тільки generic non-zero exit і не вивів compiler stdout/stderr, тому точну причину цієї спроби не стверджую. Коригувальний коміт робить режим Pascal явним (`{$mode objfpc}`) та зберігає діагностику повного subprocess error. Перший fail лишається зафіксованим; повторний exact-head CI має підтвердити виправлення. Runtime/ABI/SENS/CML та інші active lanes не змінювались.
+
+
+### STATUS lane-115-representative-toolchain-matrix #115 2026-12-17
+
+Hosted representative-workload tranche успішно виконано на exact commit `44043febd1c241506295d90e8a082c3a2befb5ba`. Benchmark run [49993985474](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49993985474) — SUCCESS: усі steps, включно з compile/run матрицею та незалежним Pascal↔C ABI probe, пройшли. Перевірено 3 workload-и (integer loop, WSMENV01/FNV-1a32 host parser із шістьма негативними controls, bounded 256-entry lookup), 21 доступну profile/compiler комбінацію, 15 прогонів на кожну (315 циклів). Artifact ID 17087944769; ZIP SHA-256 `69f69341b02be4f449d6da53b15a43807d5840e10e8ae6bddacd4a825c382e27`. Docs-in-change run [49993985529] і ADR ratification [49993985500] — SUCCESS; A6 three-of-six [49993985511] — SUCCESS. Contracts run [49993985496] і його Rust/WASI/contract jobs ще були IN_PROGRESS на момент запису цього статусу, не оголошувати весь main green до фінального завершення. Issue #115 лишається OPEN: нема локального заміру на машині власника й повного incremental edit→build→test lifecycle; hosted benchmark не дає production compiler recommendation.
+
