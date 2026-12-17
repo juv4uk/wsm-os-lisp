@@ -6,16 +6,19 @@
 
 ## Що вимірюється
 
-Harness компілює еквівалентні невеликі програми на Pascal і C, запускає кожну та перевіряє однаковий checksum `47999989`.
+Harness порівнює три еквівалентні Pascal/C workloads. Це host-native виміри інструментів, а не докази WSM ABI, freestanding збірки чи семантичної відповідності.
 
-| Компілятор | Вихідний код | Профіль |
+| Workload | Що вимірює | Негативний контроль |
 |---|---|---|
-| FPC | Pascal | `-O-` |
-| TCC | C | стандартний швидкий режим |
-| Clang | C | `-O0` |
-| GCC | C | `-O0` |
+| `integer-loop` | Початковий арифметичний контрольний цикл | Спільний checksum `47999989` |
+| `framed-envelope` | Host-side verifier формату WSMENV01: version, header length, payload length, reserved bytes і FNV-1a32 | Неправильні magic/version/header length, довжина поза сектором, checksum і payload corruption (6 відмов) |
+| `bounded-lookup` | Пошук у 256-елементній таблиці | 16 ключів, яких у таблиці немає |
 
-Для кожного компілятора виконуються 15 прогонів за замовчуванням. Перший прогін позначається cold, наступні — warm. Зберігаються compile time, повний build+run time, розмір бінарника, версії компіляторів, хеші вихідних файлів, P50/P90 та сирі семпли.
+`framed-envelope` відтворює формат із `scripts/check-m2-envelope.sh` лише як еквівалентне host benchmark навантаження. Воно не запускає UEFI/QEMU, не перевіряє persistence, не робить `SENS-Q6B-PAYLOAD` виконуваною програмою і не є новим доказом #77.
+
+Матриця має два профілі. `fast-feedback`: FPC `-O-`, TCC стандартний швидкий режим, Clang/GCC `-O0`. `optimized`: FPC `-O2` та Clang/GCC `-O2`. TCC у другому профілі позначений `N/A`: у цій матриці немає коректного зіставного `-O2` режиму для нього. Не інтерпретувати `N/A` як помилку або нульовий час.
+
+Для кожної комбінації workload/compiler/profile виконується 15 прогонів за замовчуванням. Перший build зберігається окремо; решта — незалежні build-и в нових тимчасових каталогах із повторно прогрітими host caches. Це **не incremental build** і не cold hardware measurement. Зберігаються compile+link time (один compiler invocation), окремий run time, build+run, розмір executable, toolchain versions, target identity, flags, source SHA-256, P50/P90 і всі сирі семпли.
 
 ## Як запустити локально
 
@@ -65,3 +68,10 @@ Workflow завантажує `samples.tsv` і `summary.json`. Після пер
 У цьому дуже малому fast-feedback тесті TCC виявився найшвидшим; GCC і FPC близькі за compile time, Clang повільніший. FPC не має автоматичної переваги лише через мову. Різниця у розмірі бінарника значна, але цей hosted Linux test включає FPC RTL і не є freestanding footprint виміром.
 
 Це не фінальний вибір інструментів: runner не є машиною власника, а мікропрограма не відображає розмір реальних компонентів. Наступний крок — повторити harness на машині власника та додати production-профіль з оптимізацією й реальним кодом із репозиторію.
+
+
+## Межі висновків і наступні докази
+
+Ця розширена матриця закриває лише hosted representative-workload tranche #115. Вона ще не вимірює повний шлях «зміна → incremental build → link → focused tests → relevant repository gates», не використовує один і той самий реальний target artifact для всіх мов і не має локального run на машині власника (i5-6400 / 16 GB RAM / конкретне встановлення toolchain). Тому hosted numbers не можна перетворювати на рекомендацію замінити FPC, C, Clang чи GCC у production. Наступний окремий доказ — виконати той самий harness на машині власника, зберегти environment/source digests та порівняти тільки повтори з однаковим toolchain/target профілем.
+
+Код envelope/table тут — окремі парні benchmark implementations. Вони перевіряють однакові визначені outputs, але не замінюють `scripts/check-m2-envelope.sh`, QEMU transcripts або SENS oracle; їхній успіх є тільки host workload parity.
