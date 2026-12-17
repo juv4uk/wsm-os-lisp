@@ -91,3 +91,7 @@ Scope boundary: classification-only; no collector, reclamation, survival, moving
 ### STATUS lane-61-dead-stack-slot #61 2026-12-17
 
 The positive `certified` fixture now addresses a second source-review gap: it creates two distinct heap Words A/B, passes only A in `%rsi` to a mapped `wsm_cons`, and keeps B only at caller stack offset +8. The map declares `%rsi` plus that exact stack slot, with `%rdx` an immediate. After the allocation both are validated with `wsm_car`; B is retired and A moves to `%rdx` for the separate closure safepoint. Write-set expanded to `artifacts/nucleus-witness-gc-wire-certified-fixture.s` and `docs/GC-ROOT-MAP-WIRE.md`. This remains allocation/root-location evidence only, not collection evidence.
+
+### STATUS lane-61-dead-stack-slot #61 2026-12-17
+
+Розширюю той самий #61 вузол після завершеного root-location witness. Наступний write-set: `src/runtime.s`, `artifacts/nucleus-witness-gc-wire-certified-fixture.s`, `artifacts/nucleus-witness-gc-wire-empty-fixture.s`, `scripts/build-uefi-image.sh`, `scripts/check-gc-root-map-wire.sh`, `docs/GC-ROOT-MAP-WIRE.md` та цей append-only bus. Межа: очистити register-mask/stack-root metadata на кожному cons/closure вході; повертати лише сертифіковані RSI/RDX зі snapshot перед записом об'єкта; test-only QEMU injection перевіряє cons-car та closure-env write-back і збереження closure def_id. Ніякого collector, heap relocation, OOM replacement, ABI/CML pin або зміни семантики. #118 має окремий Rust heap write-set і не перетинається.
