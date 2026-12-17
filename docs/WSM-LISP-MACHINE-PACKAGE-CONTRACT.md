@@ -72,7 +72,7 @@
 
 ### GC
 
-`scripts/check-gc-root-map-wire.sh` має QEMU свідок класифікації root-map (certified, empty, nested closure та негативні записи). Він не є працюючим collector: немає mark/sweep, reclamation, survival across collection, OOM replacement або доказу повноти CML-generated root maps для всіх allocator/fame paths. Тому `GC-COLLECT` залишається заблокованим, а #61 — відкритою залежністю. Колектор не можна активувати на підставі лише root-location свідків.
+`scripts/check-gc-root-map-wire.sh` має QEMU свідок класифікації root-map (certified, empty, nested closure та негативні записи). Він не є працюючим collector: немає mark/sweep, reclamation, survival across collection, OOM replacement або доказу повноти CML-generated root maps для всіх allocator/frame paths. Тому `GC-COLLECT` залишається заблокованим, а #61 — відкритою залежністю. Колектор не можна активувати на підставі лише root-location свідків.
 
 ## Fail-closed правила
 
