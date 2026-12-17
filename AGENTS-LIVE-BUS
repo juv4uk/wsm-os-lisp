@@ -210,3 +210,8 @@ First candidate-gate attempt `49992662873` stopped before CML compilation: Cargo
 ### STATUS lane-45-boxed-rational-qemu #45 2026-12-17
 
 Second candidate-gate attempt `49993333262` passed checkout and workspace isolation, then Cargo's git fetch rejected the target dependency because checkout `a4b6c44f59385dce3b3fdef6e40847fb42798ed1` was the shallow root. The candidate's ABI parent is `b2176f95e1965d6c3c425dd42bde95958d5d4469`; the dedicated workflow now fetches depth 2 so the candidate remains a normal child of that pinned v11 commit. This is a fetch/provenance harness fix; no target ABI, RuntimeContext, runtime, CML production pin, SENS submodule, FFI, GC, or semantic code changes.
+
+
+### STATUS lane-115-representative-toolchain-matrix #115 2026-12-17
+
+Перший hosted run `49993624801` встановив усі компілятори, але зупинився під час FPC-збирання першого нового envelope workload. Початковий harness показав тільки generic non-zero exit і не вивів compiler stdout/stderr, тому точну причину цієї спроби не стверджую. Коригувальний коміт робить режим Pascal явним (`{$mode objfpc}`) та зберігає діагностику повного subprocess error. Перший fail лишається зафіксованим; повторний exact-head CI має підтвердити виправлення. Runtime/ABI/SENS/CML та інші active lanes не змінювались.
