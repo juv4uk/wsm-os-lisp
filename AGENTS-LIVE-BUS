@@ -238,3 +238,14 @@ Current repository HEAD observed before this handoff: `5244a98035713fbb3554f7547
 ### STATUS lane-45-boxed-rational-qemu #45 2026-12-17
 
 Fourth target-history/lock attempt `49994498962` passed the complete target-history checkout and parent verification but still asked Cargo to update CML's locked file while the CML checkout was nested under WSM. The runner removes that workspace interaction by copying the exact CML checkout, Git metadata and SENS submodule to `RUNNER_TEMP` outside the WSM workspace. Cargo now sees the candidate's committed `Cargo.toml` and `Cargo.lock` unchanged; the temporary source example is removed by an exit trap. The original checkout is retained for Actions post-cleanup. No lockfile regeneration or pin promotion is permitted.
+
+
+### HANDOFF lane-45-boxed-rational-qemu #45 2026-12-17
+
+The isolated CML → WSM Boxed Rational source-to-UEFI/QEMU witness is GREEN on `8f5b4a005362437b05a8be1d8581e4fd889679d1`: dedicated workflow run `49995187742` SUCCESS; focused CML test 1/1; generated object imports only `wsm_rational_new`; WSM runtime accessors verified raw numerator 7 and denominator 3; QEMU emitted BOOT ok and RESULT value=42 status=ok. Evidence artifact `17089380841`, 98,378 bytes, archive SHA-256 `dd284d7d3f54bff6df97d15b42e5ff8ed7db26b4221445e143b58d1e06c0cfe3`. Full evidence was posted to Issue #45 comment `7797865942`.
+
+This closes only the candidate representation/QEMU evidence slice, **not Issue #45**. Production `contracts/cml.lock` remains on CML `004362...`; candidate `3763d90...` still points at pre-Contract-12 SENS gitlink `d0787a40...`. No Contract 12.0 conformance, Rational arithmetic/reduction/quote semantics, GC reclamation, or physical-hardware execution is claimed. Production pin promotion must wait for the CML-owned Contract 12.0 SENS migration and a fresh exact production-pin witness. The focused run is green; full contracts run `49995187776` was still IN_PROGRESS when this handoff was written (recorded separately once complete). No new branch, PR, or Issue was created.
+
+Next free dependency node: coordinate the CML owner to migrate its SENS submodule and compiler AST/IR to Contract 12.0; only then re-evaluate production pin promotion and the remaining #45 acceptance. Do not work around the stale SENS gitlink inside WSM. Other active lanes observed in this scan: #115 toolchain matrix and A6 FPC parity remain owned elsewhere; #111 global definitions is blocked by the missing CML/WSM definition ABI; leave those owners in place.
+
+Current main SHA at handoff creation: `8f5b4a005362437b05a8be1d8581e4fd889679d1`.
