@@ -149,6 +149,34 @@ The #71 gate still passes unchanged against the widened record; its three
 fixtures were re-emitted with the 32-byte entry and produce the same
 transcripts.
 
+### Register write-back and metadata reset witness (#61)
+
+The runtime snapshot now carries the validated register mask at
+`wsm_gc_safepoint+68`. Both `wsm_cons` and `wsm_closure_new` clear prior
+stack-root addresses (`+48/+56`), stack-root count (`+64`) and register mask
+(`+68`) before classifying the new allocation. A missing map therefore
+reports `NOT-A-SAFEPOINT` with no inherited roots; an explicit
+`CERTIFIED-EMPTY` site likewise exposes zero addresses, count and mask.
+
+After classification, `wsm_cons` reloads only certified `%rsi/%rdx` operands
+from the snapshot before writing the new cell. `wsm_closure_new` reloads only
+certified `%rdx`; `%rsi` remains the closure definition id. The focused QEMU
+runner builds only the `certified` fixture with `WSM_GC_TEST_REWRITE=1`.
+Its test-only hook replaces the saved cons-car root with a distinct existing
+heap Word D and the closure environment root with E; the allocated cons and
+closure must contain those replacements, while the closure definition id
+remains unchanged. The fixture also checks that following unmapped
+allocations clear previous register masks and stack-root metadata. The
+`empty` fixture first creates a non-empty certificate and then proves that
+`CERTIFIED-EMPTY` clears its metadata while a dead pointer-shaped caller slot
+remains unlisted.
+
+This is an allocator-operand write-back and stale-snapshot witness, **not** a
+moving collector: the test hook does not move heap objects or trace/rewrite
+children, and no reclamation or allocation-time collection occurs. The hook is
+compiled out of ordinary builds. CML-produced frame completeness, nested
+closure roots and deep/multiple-frame enumeration remain open.
+
 ## 7. What this does not claim
 
 * No collector: no mark, no sweep, no free list, no stack scan.

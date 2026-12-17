@@ -1,7 +1,6 @@
 # ===========================================================================
 # nucleus-witness-gc-wire-empty-fixture.s
-# #64: an explicitly empty certificate is CERTIFIED-EMPTY, not NOT-A-SAFEPOINT
-# and not "absent". The site is proven to have no roots; allocation proceeds.
+# #64 / #61: NOT-A-SAFEPOINT, a live root map, then CERTIFIED-EMPTY.
 # ===========================================================================
 .text
 .globl wsm_entry
@@ -15,48 +14,111 @@ wsm_entry:
     movq %r12, %rdi
     leaq .Lwire(%rip), %rsi
     leaq .Lbindings(%rip), %rdx
-    movl $1, %ecx
+    movl $2, %ecx
     call wsm_gc_wire_register
 
-    # Unmapped allocation: absent metadata must remain NOT-A-SAFEPOINT.
-    # Keep its returned heap Word in a deliberately dead, unlisted local slot.
+    # A and B are produced at unmapped sites; their pointer Words remain in
+    # caller slots until A is moved to RSI and B is subsequently retired.
     movq %r12, %rdi
     movabsq $12, %rsi
     movabsq $20, %rdx
     call wsm_cons
-.Lunmapped_site:
+.Lunmapped_a:
     movq %rax, 16(%rsp)
-
     movq %r12, %rdi
     call wsm_gc_safepoint_state
-    cmpl $2, %eax                   # NOT-A-SAFEPOINT, not certified-empty
-    jne .Lbad_state
+    cmpl $2, %eax
+    jne .Lbad
+    movq %r12, %rdi
+    movabsq $28, %rsi
+    movabsq $36, %rdx
+    call wsm_cons
+.Lunmapped_b:
+    movq %rax, 24(%rsp)
+    movq %r12, %rdi
+    call wsm_gc_safepoint_state
+    cmpl $2, %eax
+    jne .Lbad
 
-    # This next site has an explicit zero-root certificate while the stale
-    # pointer-shaped Word remains in the dead slot above. The runtime must not
-    # infer roots by scanning arbitrary stack words.
+    # First certificate: A in RSI, B in caller slot +24.
+    movq 16(%rsp), %rsi
+    movq $0, 16(%rsp)
+    movq %r12, %rdi
+    movabsq $44, %rdx
+    call wsm_cons
+.Lsite_rootful:
+    movq %rax, 32(%rsp)
+    movq %r12, %rdi
+    call wsm_gc_safepoint_state
+    cmpl $1, %eax
+    jne .Lbad
+    movq %r12, %rdi
+    call wsm_gc_safepoint_register_mask
+    cmpl $1, %eax
+    jne .Lbad
+    movq %r12, %rdi
+    call wsm_gc_safepoint_stack_count
+    cmpl $1, %eax
+    jne .Lbad
+    leaq 24(%rsp), %rax
+    movq %rax, 40(%rsp)
+    movq %r12, %rdi
+    xorl %esi, %esi
+    call wsm_gc_safepoint_stack_root
+    cmpq 40(%rsp), %rax
+    jne .Lbad
+
+    movq %r12, %rdi
+    movq 32(%rsp), %rsi
+    call wsm_car
+    movq %rax, %rsi
+    movq %r12, %rdi
+    call wsm_car
+    cmpq $12, %rax
+    jne .Lbad
+    movq %r12, %rdi
+    movq 24(%rsp), %rsi
+    call wsm_car
+    cmpq $28, %rax
+    jne .Lbad
+
+    # B is now dead but remains pointer-shaped. CERTIFIED-EMPTY must clear the
+    # previous RSI mask, stack-root count, and both recorded stack addresses.
     movq %r12, %rdi
     movabsq $12, %rsi
     movabsq $20, %rdx
     call wsm_cons
-.Lsite_cons:
+.Lsite_empty:
     movq %rax, 0(%rsp)
-
     movq %r12, %rdi
     call wsm_gc_safepoint_state
-    cmpl $4, %eax                   # CERTIFIED-EMPTY
-    jne .Lbad_state
+    cmpl $4, %eax
+    jne .Lbad
     movq %r12, %rdi
     call wsm_gc_safepoint_stack_count
     testl %eax, %eax
-    jnz .Lbad_state
+    jnz .Lbad
+    movq %r12, %rdi
+    call wsm_gc_safepoint_register_mask
+    testl %eax, %eax
+    jnz .Lbad
+    movq %r12, %rdi
+    xorl %esi, %esi
+    call wsm_gc_safepoint_stack_root
+    testq %rax, %rax
+    jnz .Lbad
+    movq %r12, %rdi
+    movl $1, %esi
+    call wsm_gc_safepoint_stack_root
+    testq %rax, %rax
+    jnz .Lbad
 
     movq 0(%rsp), %rax
     addq $64, %rsp
     popq %r12
     ret
 
-.Lbad_state:
+.Lbad:
     movq %r12, %rdi
     movl $4, %esi
     movq %rax, %rdx
@@ -68,14 +130,20 @@ wsm_entry:
 .Lwire:
     .long 0x4752434D
     .short 1
-    .short 1
+    .short 2
     .long 32
     .long 0
     .quad .Lpc_base
     .quad 0
     .long 1
-    .byte 1, 0, 1, 0                # cons, no registers, certified_empty
+    .byte 1, 1, 0, 1
+    .quad 64
+    .long 24
+    .long 0
     .quad 0
+    .long 2
+    .byte 1, 0, 1, 0
+    .quad 64
     .long 0
     .long 0
     .quad 0
@@ -83,5 +151,8 @@ wsm_entry:
 .Lbindings:
     .long 1
     .long 0
-    .quad .Lsite_cons
+    .quad .Lsite_rootful
+    .long 2
+    .long 0
+    .quad .Lsite_empty
 .section .note.GNU-stack,"",@progbits

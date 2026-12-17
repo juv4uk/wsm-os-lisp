@@ -295,6 +295,19 @@ wsm_gc_safepoint_end:
 wsm_gc_map_copy:
     .skip 8192                  # 256 entries * 32 bytes for wire resolution
 
+.ifdef WSM_GC_TEST_REWRITE
+.align 8
+.globl wsm_gc_test_rewrite_mask
+wsm_gc_test_rewrite_mask:
+    .quad 0
+.globl wsm_gc_test_rewrite_rsi
+wsm_gc_test_rewrite_rsi:
+    .quad 0
+.globl wsm_gc_test_rewrite_rdx
+wsm_gc_test_rewrite_rdx:
+    .quad 0
+.endif
+
 .text
 
 # ---------------------------------------------------------------------------
@@ -350,6 +363,8 @@ wsm_gc_map_copy:
 
     movl $GC_STATE_CERTIFIED, wsm_gc_safepoint+36(%rip)
     incq wsm_gc_safepoint+40(%rip)
+    movzbl 5(%r11), %eax                    # preserve validated RSI/RDX root mask
+    movl %eax, wsm_gc_safepoint+68(%rip)
 
     movzbl 7(%r11), %ecx                    # stack_root_count
     movl %ecx, wsm_gc_safepoint+64(%rip)
@@ -390,6 +405,35 @@ wsm_gc_map_copy:
     movl $GC_ERR_KIND_MISMATCH, %edx
     movl $ERR_ABI, %esi
     jmp wsm_fail_src
+
+.ifdef WSM_GC_TEST_REWRITE
+# Test-only mutation point. Requested rewrites must be a subset of the site mask.
+.Lgc_test_apply_rewrite:
+    movq wsm_gc_test_rewrite_mask(%rip), %rcx
+    testq %rcx, %rcx
+    jz .Lgc_test_rewrite_done
+    movl wsm_gc_safepoint+68(%rip), %eax
+    andl %ecx, %eax
+    cmpl %ecx, %eax
+    jne .Lgc_test_rewrite_invalid
+    testq $1, %rcx
+    jz .Lgc_test_rewrite_rdx
+    movq wsm_gc_test_rewrite_rsi(%rip), %rax
+    movq %rax, wsm_gc_safepoint+16(%rip)
+.Lgc_test_rewrite_rdx:
+    testq $2, %rcx
+    jz .Lgc_test_rewrite_done
+    movq wsm_gc_test_rewrite_rdx(%rip), %rax
+    movq %rax, wsm_gc_safepoint+24(%rip)
+.Lgc_test_rewrite_done:
+    movq $0, wsm_gc_test_rewrite_mask(%rip)
+    ret
+.Lgc_test_rewrite_invalid:
+    xorq %rcx, %rcx
+    movl $GC_ERR_MAP_INVALID, %edx
+    movl $ERR_ABI, %esi
+    jmp wsm_fail_src
+.endif
 
 # ---------------------------------------------------------------------------
 # void wsm_gc_root_map_register(RuntimeContext* ctx, void* table, uint64 count,
@@ -686,6 +730,12 @@ wsm_gc_safepoint_stack_count:
     movl wsm_gc_safepoint+64(%rip), %eax
     ret
 
+.globl wsm_gc_safepoint_register_mask
+.type wsm_gc_safepoint_register_mask, @function
+wsm_gc_safepoint_register_mask:
+    movl wsm_gc_safepoint+68(%rip), %eax
+    ret
+
 .globl wsm_gc_safepoint_stack_root
 .type wsm_gc_safepoint_stack_root, @function
 wsm_gc_safepoint_stack_root:
@@ -714,9 +764,25 @@ wsm_cons:
     movq %rdx, wsm_gc_safepoint+24(%rip)
     movl $GC_KIND_CONS, wsm_gc_safepoint+32(%rip)
     movl $GC_STATE_NONE, wsm_gc_safepoint+36(%rip)
+    movq $0, wsm_gc_safepoint+48(%rip)
+    movq $0, wsm_gc_safepoint+56(%rip)
+    movl $0, wsm_gc_safepoint+64(%rip)
+    movl $0, wsm_gc_safepoint+68(%rip)
     movl $GC_KIND_CONS, %r8d
     call .Lgc_classify
-
+.ifdef WSM_GC_TEST_REWRITE
+    call .Lgc_test_apply_rewrite
+.endif
+    # Restore only certified, possibly rewritten cons operands.
+    movl wsm_gc_safepoint+68(%rip), %r9d
+    testl $1, %r9d
+    jz .Lcons_restore_cdr
+    movq wsm_gc_safepoint+16(%rip), %rsi
+.Lcons_restore_cdr:
+    testl $2, %r9d
+    jz .Lcons_roots_restored
+    movq wsm_gc_safepoint+24(%rip), %rdx
+.Lcons_roots_restored:
     movq 16(%rdi), %rax             # heap_len
     cmpq 8(%rdi), %rax              # heap_len >= heap_capacity?
     jae .Lcons_oom
@@ -1090,9 +1156,21 @@ wsm_closure_new:
     movq %rdx, wsm_gc_safepoint+24(%rip)
     movl $GC_KIND_CLOSURE, wsm_gc_safepoint+32(%rip)
     movl $GC_STATE_NONE, wsm_gc_safepoint+36(%rip)
+    movq $0, wsm_gc_safepoint+48(%rip)
+    movq $0, wsm_gc_safepoint+56(%rip)
+    movl $0, wsm_gc_safepoint+64(%rip)
+    movl $0, wsm_gc_safepoint+68(%rip)
     movl $GC_KIND_CLOSURE, %r8d
     call .Lgc_classify
-
+.ifdef WSM_GC_TEST_REWRITE
+    call .Lgc_test_apply_rewrite
+.endif
+    # Only %rdx is a closure root; %rsi is the definition id.
+    movl wsm_gc_safepoint+68(%rip), %r9d
+    testl $2, %r9d
+    jz .Lclosure_roots_restored
+    movq wsm_gc_safepoint+24(%rip), %rdx
+.Lclosure_roots_restored:
     movq 40(%rdi), %rax             # closure_len
     cmpq 32(%rdi), %rax             # closure_len >= closure_capacity?
     jae .Lclosure_oom
