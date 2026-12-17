@@ -136,12 +136,14 @@ the same mapped cons safepoint: object A is carried in `%rsi` (the only
 pointer passed to `wsm_cons`), while object B is not an allocator argument and
 lives only in caller stack slot `+8`. The wire record declares exactly
 `%rsi` plus that one stack slot; `%rdx` carries an immediate scalar. After
-the allocation, the fixture checks A with `wsm_car`, checks that the recorded
-stack-root address equals `caller_rsp_at_call + 8`, and checks B with
-`wsm_car`. It then clears B's stack slot and carries A in the declared
-`%rdx` root for the separate closure safepoint. This proves concrete root
-locations and post-allocation value validity; it does **not** run a collector
-or prove survival across collection.
+the allocation, the fixture recovers A from the returned cons cell's car and
+checks its value with `wsm_car`; this avoids relying on caller-saved
+`%rsi` being preserved across the allocator call. It checks that the recorded
+stack-root address equals `caller_rsp_at_call + 8`, then reads B from that
+declared slot with `wsm_car`. Finally it retires B's stack slot and carries A
+only in the declared `%rdx` root for the separate closure safepoint. This
+proves concrete root locations and post-allocation value validity; it does
+**not** run a collector or prove survival across collection.
 
 The #71 gate still passes unchanged against the widened record; its three
 fixtures were re-emitted with the 32-byte entry and produce the same
