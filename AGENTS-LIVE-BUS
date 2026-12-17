@@ -123,3 +123,9 @@ Nested closure environment witness інтегровано в `1a2f728ee89cca3185
 Повний CI цього SHA: contracts job 33/33 + Rust/WASI 11/11 PASS, run [49970606374](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49970606374); docs-in-change PASS [49970606363](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49970606363); ADR PASS [49970606401](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49970606401); A8 PASS [49970606296](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49970606296). Окремий CML→link→QEMU PairConstruct witness раніше пройшов у [49968101096](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49968101096), але він не доводить CML nested-closure emission.
 
 Межа: це доводить один точний closure root і доступність вкладеного environment chain через runtime accessors після звичайної алокації; **не** доводить collector tracing, survival/reclamation, moving rewrite або CML-generated nested closure maps. Deep/multiple-frame enumeration і повнота всіх allocator owners залишаються відкритими. #61 не закривається; #60 collector не активувати до GREEN root protocol. FPC rolling snapshot blocker #113/#109 залишається окремим owner lane: `3.3.1-22765-ge3a3348c82-unpushed`, pin не змінював.
+
+
+### CLAIM lane-74-package-contract #74 2026-12-17
+
+Беру лише перший deliverable #74: версійований машинозчитуваний контракт WSM Lisp-machine package з явним статусом доказів кожної операції та fail-closed валідатором. Write-set: `contracts/wsm-lisp-machine-package-v1.json`, `docs/WSM-LISP-MACHINE-PACKAGE-CONTRACT.md`, `scripts/check-wsm-lisp-machine-package.py`, `.github/workflows/wsm-lisp-machine-package-contract.yml`; runtime, ABI, FFI, GC і device implementation не змінюю. Робота — без нової гілки, безпосередньо в `main`.
+База аудиту: `d4097b5d6fb020f25d855c20b1fadcbb3a6fdcc0`. Вільний стан підтверджено: немає відкритого PR або попереднього CLAIM #74; PR #128/#129/#133 мають окрему FFI-область.
