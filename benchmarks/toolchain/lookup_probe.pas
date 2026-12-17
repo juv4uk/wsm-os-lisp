@@ -1,4 +1,5 @@
 program BoundedLookupProbe;
+{$mode objfpc}
 const EntryCount=256; NegativeCount=16;
 type
   TEntry=record Key: LongWord; Value: LongWord; end;

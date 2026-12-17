@@ -50,10 +50,16 @@ PROFILES = {
 
 
 def run_checked(args: list[str], cwd: Path, timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+    result = subprocess.run(
         args, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        check=True, timeout=timeout,
+        check=False, timeout=timeout,
     )
+    if result.returncode:
+        raise RuntimeError(
+            f"command failed ({result.returncode}): {' '.join(args)}\\n"
+            f"stdout:\\n{result.stdout[-4000:]}\\nstderr:\\n{result.stderr[-4000:]}"
+        )
+    return result
 
 
 def command_version(command: str) -> str:

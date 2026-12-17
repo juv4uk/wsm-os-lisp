@@ -1,4 +1,5 @@
 program EnvelopeProbe;
+{$mode objfpc}
 type TBlock = array[0..511] of Byte;
 const
   Magic: array[0..7] of Byte = (87,83,77,69,78,86,48,49);

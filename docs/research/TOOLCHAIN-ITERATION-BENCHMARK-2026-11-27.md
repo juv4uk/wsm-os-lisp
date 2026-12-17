@@ -75,3 +75,6 @@ Workflow завантажує `samples.tsv` і `summary.json`. Після пер
 Ця розширена матриця закриває лише hosted representative-workload tranche #115. Вона ще не вимірює повний шлях «зміна → incremental build → link → focused tests → relevant repository gates», не використовує один і той самий реальний target artifact для всіх мов і не має локального run на машині власника (i5-6400 / 16 GB RAM / конкретне встановлення toolchain). Тому hosted numbers не можна перетворювати на рекомендацію замінити FPC, C, Clang чи GCC у production. Наступний окремий доказ — виконати той самий harness на машині власника, зберегти environment/source digests та порівняти тільки повтори з однаковим toolchain/target профілем.
 
 Код envelope/table тут — окремі парні benchmark implementations. Вони перевіряють однакові визначені outputs, але не замінюють `scripts/check-m2-envelope.sh`, QEMU transcripts або SENS oracle; їхній успіх є тільки host workload parity.
+
+
+**Діагностика harness:** Pascal workload-и задають `{$mode objfpc}` явно. Помилки compiler/run subprocess тепер містять команду, exit code та обрізані до 4 KiB stdout/stderr, щоб наступна невдала спроба мала діагностичний доказ, а не тільки generic CalledProcessError.
