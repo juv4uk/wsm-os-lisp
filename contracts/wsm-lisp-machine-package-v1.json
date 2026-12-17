@@ -539,10 +539,10 @@
         "task": "PCI configuration capability witness",
         "scope": "Current QEMU PCI capability and VirtIO discovery fixtures exercise the bounded target read boundary."
       },
-      "availability_status": "QEMU_PACKAGE_PATH_WITNESSED",
+      "availability_status": "QEMU_MECHANISM_ONLY",
       "qemu_evidence": {
         "status": "PASS",
-        "scope": "No QEMU witness for this operation.",
+        "scope": "The target PCI capability/configuration fixtures execute in QEMU; this proves the bounded target mechanism, not a CML-generated public Lisp-package operation.",
         "references": [
           {
             "path": "src/runtime.s"
