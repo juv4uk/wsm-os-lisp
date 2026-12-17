@@ -278,3 +278,12 @@ Contract CI confirmation: code commit `af98f776427613f4f85c0f7cfe570733c62f30ce`
 ### STATUS lane-115-representative-toolchain-matrix #115 2026-12-17
 
 Узгоджено формулювання evidence у `README.md`, `docs/research/FPC-AS-OS-SUBSTRATE-2026-11-26.md` та `docs/ADR-006-FPC-AS-FOUNDATION-PROPOSAL.md`. Hosted FPC 3.2.2 Linux-target benchmark тепер описано як початковий контрольний замір на малих fixtures, а не як доказ швидкості архітектурної ітерації або переваги для production. Явно відокремлено ще неперевірені класи: owner i5-6400, embedded/UEFI full cycle, реальний WSM-компонент, incremental dependency build та суворий same-machine warm/cold N>=20. Коміти: `f4d550b`, `1ed1e23`, `4c7e6c8`, `97890d5`, `81ddb0e`, `b312ff8`. #115 лишається OPEN; цей запис не стверджує CI PASS на новому head. Production runtime, target ABI, CML/SENS pins не змінювались.
+
+
+### CLAIM lane-116-zlib-pascal-c-interop #116 2026-12-17
+
+Продовжую #116 після попереднього scalar/struct/callback ABI witness. Поточний вузол — довести reuse готової системної C-бібліотеки, не самописної C-функції: зібрати однаковий deterministic zlib round-trip/checksum/error workload у C-only та Free Pascal callers; перевірити exact LP64 widths, caller-owned buffers, borrowed pointer lifetime і fail-closed коди помилок; виміряти source-revision edit → build/link → test цикл на hosted runner з raw samples/P50/P90.
+
+Write-set: `benchmarks/multilang/zlib/`, `scripts/benchmark-pascal-c-zlib.py`, `.github/workflows/pascal-c-zlib-interop.yml`, `docs/research/PASCAL-C-ABI-ZLIB-2026-12-17.md`, короткі посилання в README/ADR-008, контекст WSM-OS-FPC-C-FFI-BOUNDARY у `tasks.lisp`, цей append-only bus. Не змінюю production runtime, target ABI, CML/SENS pins, kernel, GUI, FFI, GC чи UEFI path. Жодної нової гілки; один писар main.
+
+Base main SHA: `052872fb82bfe5d67f87048c59df9fa40e5d8b1e`. Existing scalar/record/callback probe is reused as prior evidence, not rewritten. CI must record its exact runner/toolchain/zlib versions; this hosted result does not imply freestanding/UEFI support or ownership transfer semantics.
