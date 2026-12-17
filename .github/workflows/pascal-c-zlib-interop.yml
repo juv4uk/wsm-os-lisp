@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LicenseRef-VOLNOSTI
+name: Pascal to C zlib ABI evidence
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/multilang/zlib/**"
+      - ".github/workflows/pascal-c-zlib-interop.yml"
+      - "docs/research/PASCAL-C-ABI-ZLIB-2026-12-17.md"
+      - "tasks.lisp"
+
+permissions:
+  contents: read
+
+jobs:
+  zlib-interop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host compilers and zlib development package
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            fp-compiler gcc zlib1g-dev
+      - name: Run C-only and Pascal-to-C parity plus full verification-cycle benchmark
+        env:
+          WSM_PASCAL_C_ZLIB_RUNS: "15"
+          WSM_PASCAL_C_ZLIB_OUT: target/pascal-c-zlib
+        run: python3 benchmarks/multilang/zlib/benchmark.py
+      - name: Upload raw timing and parity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pascal-c-zlib-evidence
+          path: target/pascal-c-zlib/
+          if-no-files-found: error
