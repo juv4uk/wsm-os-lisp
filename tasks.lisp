@@ -775,7 +775,7 @@
      (level . c)
      (github-issue . 116)
      (user-journey . ("розробник, який повторно використовує C-компонент" "до першого FFI-виклику" "бачить точний ABI, layout структур, правила ownership/lifetime та поведінку помилок" "невідповідність ABI або некоректний покажчик відхиляється до небезпечного доступу"))
-     (evidence-plan . "Extend the isolated Pascal-to-C witness: scalar ABI, C-compatible struct layout, callbacks, borrowed/owned pointer rules, null/invalid argument negatives, and full edit-build-test timing against C-only implementation. Language choice is component-specific; no directory-based C allowlist.")
+     (evidence-plan . "Preserve the scalar/record/callback hosted ABI witness; extend it with a real existing C library (zlib), exact LP64 widths, caller-owned buffer lifetime, positive round-trip/checksum and negative error-code witnesses, plus paired C-only vs Pascal-to-C source-revision edit/build/link/test timing. Record P50/P90 and raw samples; keep the conclusion limited to the measured hosted target. Language choice is component-specific; no directory-based C allowlist.")
      (fail-safely . (("library ABI mismatch" . "fail closed before invoking the external function") ("borrowed pointer is null or invalid by contract" . "return a named error without dereference") ("ownership/lifetime is ambiguous" . "do not expose the binding until allocator/deallocator contract is explicit")))
      (depends-on . ())
      (context . "2026-11-27: hosted FPC 3.2.2↔GCC ABI probe passed in GitHub Actions run 46069934031: scalar cdecl, C record layout (size 16/value offset 8), C→Pascal callback with borrowed context, and null-argument negatives. This remains hosted Linux C ABI evidence, not kernel/freestanding/UEFI ABI.")
