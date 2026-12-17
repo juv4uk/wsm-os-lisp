@@ -110,3 +110,14 @@ P90, compile/run окремо, executable sizes, точні flags, всі source
 **Висновок обмежений:** TCC має найнижчий P50 у трьох fast-feedback workload-ах на цьому runner; це не доводить перевагу на машині власника, для повного OS build/test loop чи freestanding target. Оптимізація `-O2` не дала автоматичного виграшу за build+run; TCC не має порівнюваного optimized профілю й лишається N/A у цій частині. Повний incremental edit→build→test cycle та локальний вимір на машині власника залишаються відкритими критеріями #115.
 
 **Correction history:** перший run `49993624801` зупинився на FPC-компіляції envelope workload; той лог не зберіг compiler stderr, тому точна причина першого збою не встановлена. Наступний commit додав явний `{$mode objfpc}` для Pascal fixtures і виведення діагностики subprocess. Повторний exact-head run `49993985474` завершився повністю успішно, включно з Pascal↔C ABI probe.
+
+
+## Повний hosted цикл «редагування → build/link → тест»
+
+**Методика:** harness додатково редагує compile-time revision у тому самому тимчасовому вихідному файлі, повторно збирає executable у тому самому робочому каталозі й запускає його з перевіркою точного revision та checksum. Це дає окремі `edit_ms`, `build_link_ms`, `test_ms` і повний `cycle_ms`, а також source SHA-256 та розмір бінарника. Для кожного доступного compiler/profile за замовчуванням п'ять ітерацій; fast-feedback включає FPC/TCC/Clang/GCC, optimized — FPC/Clang/GCC. Кількість керується `WSM_TOOLCHAIN_ITERATIONS` (мінімум 3).
+
+**Важливі межі:** `build_link_ms` включає compile і link у єдиному compiler-driver invocation; ізольований linker time не порівнюється через різні driver pipelines. Однаковий source path і persistent temporary workspace моделюють послідовні source edits, але це не dependency-graph incremental build, не hot reload і не тест реальної ОС/UEFI/QEMU. FPC recompile перевіряється за compiler output і за revision, яку повертає executable. Це окремий hosted native edit→build→test loop; він не закриває локальний запуск на машині власника.
+
+### Результат hosted edit/build/test
+
+<escape>Очікує першого успішного run із новим schema=3; після нього тут буде додано точний run SHA, версії, P50/P90 та artifact digest. До отримання цього CI доказу числові висновки не робляться.</escape>

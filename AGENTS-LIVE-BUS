@@ -249,3 +249,8 @@ This closes only the candidate representation/QEMU evidence slice, **not Issue #
 Next free dependency node: coordinate the CML owner to migrate its SENS submodule and compiler AST/IR to Contract 12.0; only then re-evaluate production pin promotion and the remaining #45 acceptance. Do not work around the stale SENS gitlink inside WSM. Other active lanes observed in this scan: #115 toolchain matrix and A6 FPC parity remain owned elsewhere; #111 global definitions is blocked by the missing CML/WSM definition ABI; leave those owners in place.
 
 Current main SHA at handoff creation: `8f5b4a005362437b05a8be1d8581e4fd889679d1`.
+
+
+### STATUS lane-115-representative-toolchain-matrix #115 2026-12-17
+
+Розширюю попередній write-set для закриття наступного acceptance-критерію #115: додано парний `iteration_probe.c/.pas` і повторюваний source-edit → compiler-driver compile+link → executable test цикл у persistent temporary workspace. Для кожного проходу compile-time revision змінюється; test відхиляє старий executable, якщо зміна не потрапила в бінарник. Workflow отримав input `iterations` (default 5). `README.md` оновлюється, бо попереднє твердження «FPC iteration speed is still unmeasured» застаріло після hosted matrix. Розширений write-set: `benchmarks/toolchain/measure.py`, `benchmarks/toolchain/iteration_probe.c`, `benchmarks/toolchain/iteration_probe.pas`, `.github/workflows/toolchain-iteration-benchmark.yml`, `README.md`, benchmark report, append-only bus. Production runtime, target ABI, CML/SENS pins, FFI/GC/FPC-A6/Rational code не зачіпаються. Локальний owner PC зараз offline у Desktop Commander, тому local evidence лишається NOT_RUN.

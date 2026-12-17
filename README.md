@@ -118,8 +118,10 @@ The proposal to use Free Pascal as the OS foundation is assessed, claim by
 claim, in
 [docs/research/FPC-AS-OS-SUBSTRATE-2026-11-26.md](docs/research/FPC-AS-OS-SUBSTRATE-2026-11-26.md):
 three of the six original names have first-party evidence (FPOS, Toro, Ultibo);
-FP-RTOS, Asuro, and Jacqueline remain unverified, and FPC iteration speed is
-still unmeasured.
+FP-RTOS, Asuro, and Jacqueline remain unverified. Hosted native iteration
+measurements for FPC/TCC/Clang/GCC now cover three representative workloads and
+a source-edit → build/link → test loop; this is not an owner-machine, freestanding,
+or UEFI measurement ([report](docs/research/TOOLCHAIN-ITERATION-BENCHMARK-2026-11-27.md)).
 
 Free Pascal is the host language of this repository by owner directive:
 [docs/ADR-006-FPC-AS-FOUNDATION-PROPOSAL.md](docs/ADR-006-FPC-AS-FOUNDATION-PROPOSAL.md) (ACCEPTED,
