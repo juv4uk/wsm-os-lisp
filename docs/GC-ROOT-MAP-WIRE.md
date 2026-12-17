@@ -131,9 +131,17 @@ Gate: `bash scripts/check-gc-root-map-wire.sh` (CI:
 | `bad-stack` | `WSM-OS CONDITION schema=1 kind=ABI source=1195573252 value=0` |
 | `dup-label` | `WSM-OS CONDITION schema=1 kind=ABI source=1195573251 value=1` |
 
-The `certified` witness also asserts, inside the target, that the recorded
-stack-root address equals `caller_rsp_at_call + certified_offset`, so the
-address arithmetic is proven and not merely stored.
+The `certified` witness now proves two distinct live heap Words at
+the same mapped cons safepoint: object A is carried in `%rsi` (the only
+pointer passed to `wsm_cons`), while object B is not an allocator argument and
+lives only in caller stack slot `+8`. The wire record declares exactly
+`%rsi` plus that one stack slot; `%rdx` carries an immediate scalar. After
+the allocation, the fixture checks A with `wsm_car`, checks that the recorded
+stack-root address equals `caller_rsp_at_call + 8`, and checks B with
+`wsm_car`. It then clears B's stack slot and carries A in the declared
+`%rdx` root for the separate closure safepoint. This proves concrete root
+locations and post-allocation value validity; it does **not** run a collector
+or prove survival across collection.
 
 The #71 gate still passes unchanged against the widened record; its three
 fixtures were re-emitted with the 32-byte entry and produce the same
