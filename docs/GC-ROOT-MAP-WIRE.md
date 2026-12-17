@@ -199,9 +199,10 @@ emits the corresponding nested closure root map.
 ## 7. What this does not claim
 
 * No collector: no mark, no sweep, no free list, no stack scan.
-* No CML emission: all six wire records are hand-written fixtures
-  (`fixture-provenance = hand-written-assembly`). The nested fixture walks
-  closure/cons edges with accessors, but does not prove CML emits the map.
+* No nested-closure compiler emission in this six-fixture gate: its focused
+  wire records are hand-written assembly. A separate CML→link→QEMU integration
+  passed the PairConstruct root-map case (run 49968101096), but that witness
+  does not produce or verify nested-closure maps.
 * No tracing visitor: closure environments and cons fields are reachable
   object edges, but no collector visits, marks or rewrites them.
 * No persistence: the resolved map lives in `.bss` for one boot session.
@@ -239,7 +240,7 @@ that protocol is GREEN may #60 admit an x86 collector or change OOM behavior.
 accessors, а обидва поля cons перевіряються окремо. Це доводить доступність
 вкладеного графа через один точний корінь, але не роботу collector.
 
-Що **не** доведено: жодного mark/sweep, tracing/reclamation або переміщення
-об'єктів; записи карт написані руками, а не видані CML; CML-generated
-вкладені closure maps і глибокі/множинні stack frames ще не доведені; карта
-не зберігається між завантаженнями.
+Окремий CML→link→QEMU свідок PairConstruct успішний (run 49968101096), але
+він не генерує вкладену closure map. Що **не** доведено: жодного mark/sweep,
+tracing/reclamation або переміщення об'єктів; CML-generated вкладені closure
+maps і глибокі/множинні stack frames; карта не зберігається між завантаженнями.
