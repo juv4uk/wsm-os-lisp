@@ -72,7 +72,7 @@ Workflow завантажує `samples.tsv` і `summary.json`. Після пер
 
 ## Межі висновків і наступні докази
 
-Ця розширена матриця закриває лише hosted representative-workload tranche #115. Вона ще не вимірює повний шлях «зміна → incremental build → link → focused tests → relevant repository gates», не використовує один і той самий реальний target artifact для всіх мов і не має локального run на машині власника (i5-6400 / 16 GB RAM / конкретне встановлення toolchain). Тому hosted numbers не можна перетворювати на рекомендацію замінити FPC, C, Clang чи GCC у production. Наступний окремий доказ — виконати той самий harness на машині власника, зберегти environment/source digests та порівняти тільки повтори з однаковим toolchain/target профілем.
+Розширена hosted-матриця тепер містить і source-edit → compile+link → execute/verify цикл для окремого арифметичного контролю: змінюється compile-time revision у тому самому source path, перебудовується executable та перевіряється, що він повертає саме новий revision. Це закриває bounded native edit/build/test slice, але **не** dependency-graph incremental rebuild, не реальну зміну коду WSM ОС із focused repository tests/QEMU, не окремий linker timing та не запуск на машині власника (i5-6400 / 16 GB RAM / конкретне встановлення toolchain). Тому hosted numbers не дають підстави замінювати production toolchain. Наступний доказ — такий самий run на машині власника і окреме вимірювання реального edit→build→focused-test циклу компонента WSM.
 
 Код envelope/table тут — окремі парні benchmark implementations. Вони перевіряють однакові визначені outputs, але не замінюють `scripts/check-m2-envelope.sh`, QEMU transcripts або SENS oracle; їхній успіх є тільки host workload parity.
 
@@ -121,3 +121,41 @@ P90, compile/run окремо, executable sizes, точні flags, всі source
 ### Результат hosted edit/build/test
 
 <escape>Очікує першого успішного run із новим schema=3; після нього тут буде додано точний run SHA, версії, P50/P90 та artifact digest. До отримання цього CI доказу числові висновки не робляться.</escape>
+
+
+## Source-edit → build/link → test: hosted результат
+
+**Workflow run:** [#49996147281](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49996147281) — **SUCCESS** на commit `af98f776427613f4f85c0f7cfe570733c62f30ce`.  
+**Artifact:** [toolchain-iteration-af98f776427613f4f85c0f7cfe570733c62f30ce.zip](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49996147281/artifacts/17088254062), ID `17088254062`, ZIP SHA-256 `97ae92a5377485ef2f6337a660a877226874900f89a812d9b306a2671d0a5689`. Архів містить `summary.json`, `samples.tsv` та `iterations.tsv`.
+
+**Кількість:** 7 доступних compiler/profile комбінацій × 5 послідовних ітерацій = 35 повних edit/build/test циклів; кожен exact revision був відображений у stdout нового executable та збігся з очікуваним checksum `47999989`. Окремий Pascal↔C ABI probe у цьому ж run — `PASCAL-C-ABI-PASS`.
+
+Середовище: GitHub-hosted Linux x86_64, 4 vCPU, glibc 2.43, Python 3.14.4; host kernel `7.0.0-1018-aws`. CPU model від runner не надана. Toolchains: FPC 3.2.2 (`x86_64-linux`), TCC 0.9.27 (x86_64 Linux; target triple не експонує), Clang 21.1.8 (`x86_64-pc-linux-gnu`), GCC 15.2.0 (`x86_64-linux-gnu`).
+
+### Fast-feedback: повний цикл P50 / P90, мс
+
+| Компілятор | Edit | Compile+link | Test | Повний цикл |
+|---|---:|---:|---:|---:|
+| FPC `-O-` | 0.061 / 0.069 | 20.848 / 21.774 | 2.900 / 2.910 | 23.801 / 24.747 |
+| TCC default | 0.049 / 0.070 | 2.321 / 2.430 | 3.087 / 3.095 | **5.469 / 5.569** |
+| Clang `-O0` | 0.056 / 0.062 | 34.782 / 40.256 | 3.120 / 3.143 | 37.947 / 43.448 |
+| GCC `-O0` | 0.057 / 0.068 | 22.131 / 22.632 | 2.295 / 2.389 | 24.518 / 24.985 |
+
+### Optimized: повний цикл P50 / P90, мс
+
+| Компілятор | Edit | Compile+link | Test | Повний цикл |
+|---|---:|---:|---:|---:|
+| FPC `-O2` | 0.056 / 0.058 | 20.756 / 21.560 | 2.882 / 2.893 | **23.708 / 24.479** |
+| Clang `-O2` | 0.061 / 0.068 | 39.584 / 44.236 | 1.250 / 1.439 | 40.875 / 45.624 |
+| GCC `-O2` | 0.058 / 0.061 | 24.935 / 25.862 | 1.172 / 1.179 | 26.167 / 27.084 |
+
+TCC не має порівнюваного optimized профілю й у ньому не вимірювався.
+
+### Інтерпретація за видом роботи
+
+- **Швидке C-прототипування:** TCC має найменший hosted цикл у цьому fixture (P50 5.469 ms); це кандидат для швидких host-side прототипів, а не доказ production/UEFI придатності.
+- **Нативна системна розробка C:** GCC збалансований у цьому вимірі (24.518 ms fast, 26.167 ms optimized). Clang повільніший за compile+link, хоча оптимізований тестовий запуск дешевший.
+- **Нативна Pascal-розробка:** FPC дає цикл близько до GCC (23.801 ms fast; 23.708 ms optimized), але бінарник 195,680 B через RTL, тоді як C приклади ~16 KB. Це hosted Linux, не freestanding footprint.
+- **Фінальна/optimized збірка:** `-O2` зменшує час виконання, але не цикл повністю: compile+link дорожчає, тому оптимізовані Clang/GCC у цьому fixture повільніші за fast-feedback. TCC optimized не порівнювався.
+
+Ці рекомендації стосуються лише host-native невеликого арифметичного control workload. Інші три baseline workloads (integer-loop, envelope verifier, bounded lookup) мають окремий 315-cycle matrix; новий edit-loop імітує revision edit лише для арифметичного control. `build_link_ms` включає compile+link у compiler driver; linker-only latency не відділялася. Це не реальний WSM source edit, не incremental dependency build та не QEMU/UEFI proof. Локальний owner-machine run залишається NOT_RUN — Desktop Commander перелічив пристрої `WSM`, `desktop`, `h170gaming3` як offline.
