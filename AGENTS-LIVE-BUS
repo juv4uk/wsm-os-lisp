@@ -145,3 +145,8 @@ Nested closure environment witness інтегровано в `1a2f728ee89cca3185
 ### STATUS lane-74-package-contract #74 2026-12-17
 
 P0 діагностика package workflow: run [49974029772](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49974029772) впав через помилкову умову валідатора `NOT_RUN must not contain evidence references`. Усі 21 унікальні reference paths перевірено за Git tree: файли існують. Виправляю семантику: кожне reference перевіряється на існування; `PASS/PARTIAL` потребують >=1 reference; `NOT_RUN` зберігає контекстні посилання, але не зараховується як QEMU run. Додаю 5 регресійних тестів і запускаю їх перед валідатором у тому самому workflow. Write-set атомарний у одному commit: validator, docs, unit tests, workflow, machine contract та bus. Base SHA `f2971eae5a911fb62533972a0c7b07de3a106785`.
+
+
+### STATUS lane-74-package-contract #74 2026-12-17
+
+Після виправлення reference semantics перший тестовий run [49978245363](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49978245363) зупинився на імпорті: harness імпортував underscore-ім'я, тоді як filename валідатора має дефіси (`check-wsm-lisp-machine-package.py`). Лог: `ModuleNotFoundError: No module named 'check_wsm_lisp_machine_package'`. Виправляю тестове завантаження через `importlib.util.spec_from_file_location`; production validator не змінюється. Base SHA: `047f4683c21ac50ed3e8e230ef2dc0bd1c7443fc`.

@@ -5,14 +5,17 @@ from __future__ import annotations
 
 import copy
 import json
-import sys
+import importlib.util
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import check_wsm_lisp_machine_package as validator  # noqa: E402
+_VALIDATOR_PATH = ROOT / "scripts" / "check-wsm-lisp-machine-package.py"
+_VALIDATOR_SPEC = importlib.util.spec_from_file_location("wsm_package_validator", _VALIDATOR_PATH)
+if _VALIDATOR_SPEC is None or _VALIDATOR_SPEC.loader is None:
+    raise RuntimeError(f"cannot load validator module from {_VALIDATOR_PATH}")
+validator = importlib.util.module_from_spec(_VALIDATOR_SPEC)
+_VALIDATOR_SPEC.loader.exec_module(validator)
 
 
 class PackageContractReferenceTests(unittest.TestCase):
