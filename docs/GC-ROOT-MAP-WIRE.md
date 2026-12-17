@@ -94,6 +94,16 @@ described.
 *metadata that proves emptiness*. Allocation behaves identically in both — that
 is the point of separating them.
 
+The QEMU `empty` fixture now also carries a pointer-shaped WSM Word in an
+otherwise dead local stack slot across the certified-empty site. It creates
+that Word at a preceding allocation site with no map and first asserts
+`NOT-A-SAFEPOINT`; then the following site must report `CERTIFIED-EMPTY`
+with `stack_root_count = 0`. The slot is never read after the safe point.
+This is a negative witness against guessing roots from pointer-looking stack
+contents or conservative stack scanning. It is still **classification-only**:
+no collector runs, so it does not prove object survival, reclamation, or
+allocation-time GC safety.
+
 ## 5. Relation to how mature toolchains do it
 
 LLVM's stack map section carries exactly this shape: a header with version and

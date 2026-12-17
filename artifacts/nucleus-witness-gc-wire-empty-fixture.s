@@ -18,6 +18,23 @@ wsm_entry:
     movl $1, %ecx
     call wsm_gc_wire_register
 
+    # Unmapped allocation: absent metadata must remain NOT-A-SAFEPOINT.
+    # Keep its returned heap Word in a deliberately dead, unlisted local slot.
+    movq %r12, %rdi
+    movabsq $12, %rsi
+    movabsq $20, %rdx
+    call wsm_cons
+.Lunmapped_site:
+    movq %rax, 16(%rsp)
+
+    movq %r12, %rdi
+    call wsm_gc_safepoint_state
+    cmpl $2, %eax                   # NOT-A-SAFEPOINT, not certified-empty
+    jne .Lbad_state
+
+    # This next site has an explicit zero-root certificate while the stale
+    # pointer-shaped Word remains in the dead slot above. The runtime must not
+    # infer roots by scanning arbitrary stack words.
     movq %r12, %rdi
     movabsq $12, %rsi
     movabsq $20, %rdx
