@@ -31,7 +31,7 @@ def fields_for_witness(
     ]
     if include_manifest:
         fields.append(f'(producer-manifest-sha256 . "{"6" * 64}")')
-    source = "((" + "(qemu-witness . (" + " ".join(fields) + "))))"
+    source = "(" + "(qemu-witness . (" + " ".join(fields) + ")))"
     return A15.alist(A15.parse(source)[0])
 
 
