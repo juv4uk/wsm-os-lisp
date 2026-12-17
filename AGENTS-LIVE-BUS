@@ -150,3 +150,12 @@ P0 діагностика package workflow: run [49974029772](https://github.com
 ### STATUS lane-74-package-contract #74 2026-12-17
 
 Після виправлення reference semantics перший тестовий run [49978245363](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49978245363) зупинився на імпорті: harness імпортував underscore-ім'я, тоді як filename валідатора має дефіси (`check-wsm-lisp-machine-package.py`). Лог: `ModuleNotFoundError: No module named 'check_wsm_lisp_machine_package'`. Виправляю тестове завантаження через `importlib.util.spec_from_file_location`; production validator не змінюється. Base SHA: `047f4683c21ac50ed3e8e230ef2dc0bd1c7443fc`.
+
+
+### STATUS lane-74-package-contract #74 2026-12-17
+
+P0 package validator defect corrected in commit `047f4683c21ac50ed3e8e230ef2dc0bd1c7443fc`: `NOT_RUN` may carry contextual source references; all references are checked for existence, `PASS/PARTIAL` require references, and only status contributes to QEMU counts. The test harness import was corrected in `9e82bdafe4d31836788acd02c9b5d20c41f53b90`.
+
+Evidence on `9e82bdaf`: package workflow [49978327066 PASS](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49978327066) (5/5 tests; 24 operations; qemu_pass=7, qemu_partial=2, not_implemented=9); docs-in-change [49978327055 PASS](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49978327055), including same-commit gate regressions. Contracts workflow [49978327039] is still running (Rust/WASI) / queued (contracts); ADR ratification [49978327011] is queued. No complete-green claim until these finish.
+
+Write-set stayed within package-contract validator/docs/tests/workflow plus append-only swarm bus. Runtime, ABI, CML pins, FFI and GC were not changed. Open PR overlap audit: #128/#133 duplicate FFI implementation paths; #128/#129 overlap workflow, bus and spec; #142/#152 both change AGENTS.md. Their refs are substantially behind current main and mergeability is reported unknown, so no automatic merge/close was attempted.
