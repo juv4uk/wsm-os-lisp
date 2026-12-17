@@ -2,6 +2,11 @@ name: A6 FPC embedded archive identity
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/fpc-archive-identity.yml"
+      - "scripts/probe-fpc-archive-identity.sh"
+      - "tests/test_fpc_archive_identity_manifest.py"
   push:
     branches: [main]
     paths:
@@ -20,8 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test archive identity manifest generator offline
+        run: python3 -m unittest discover -s tests -p 'test_fpc_archive_identity_manifest.py'
+
       - name: Verify upstream source identity, repeatable archive bytes and compiler binary
         id: gate
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set +e
@@ -49,7 +58,7 @@ jobs:
 
       - name: Upload raw log and digest even when verification fails
         id: upload
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: "wsm-A6-archive-identity-${{ github.run_id }}"
@@ -61,6 +70,6 @@ jobs:
           retention-days: 30
 
       - name: Emit uploaded artifact archive digest
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         shell: bash
         run: echo "ARTIFACT_ARCHIVE_SHA256=${{ steps.upload.outputs.artifact-digest }}"
