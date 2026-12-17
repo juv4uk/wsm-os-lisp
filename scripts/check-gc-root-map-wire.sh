@@ -37,8 +37,13 @@ for name in certified empty unknown-label bad-stack dup-label; do
   as --64 "${fixture}.s" -o "${out_dir}/${name}.o" \
     || fail "assemble ${name}"
 
-  bash scripts/build-uefi-image.sh "${out_dir}/${name}.o" "${out_dir}/${name}.img" \
-    >/dev/null || fail "image ${name}"
+  if [[ "$name" == "certified" ]]; then
+    WSM_GC_TEST_REWRITE=1 bash scripts/build-uefi-image.sh "${out_dir}/${name}.o" "${out_dir}/${name}.img" \
+      >/dev/null || fail "image ${name}"
+  else
+    bash scripts/build-uefi-image.sh "${out_dir}/${name}.o" "${out_dir}/${name}.img" \
+      >/dev/null || fail "image ${name}"
+  fi
 
   WSM_QEMU_TRANSCRIPT="$transcript" \
   WSM_QEMU_RAW_SERIAL_COPY="${out_dir}/${name}-serial.log" \
