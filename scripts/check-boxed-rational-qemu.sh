@@ -29,7 +29,9 @@ done
 
 # The CML dependency commit is a documentation-only child of WSM's pinned v11
 # target commit. Verify that the crate and generated ABI projection are exact.
-git -C "$TARGET_CONTRACT_ROOT" fetch --no-tags --depth 1 origin "$WSM_TARGET_ABI_PIN"
+git -C "$TARGET_CONTRACT_ROOT" cat-file -e "$WSM_TARGET_ABI_PIN^{commit}" || fail "pinned ABI v11 parent is absent from the complete target checkout"
+TARGET_DEP_PARENT="$(git -C "$TARGET_CONTRACT_ROOT" rev-parse "$CML_TARGET_DEP^")"
+[[ "$TARGET_DEP_PARENT" == "$WSM_TARGET_ABI_PIN" ]] || fail "CML target dependency is not a direct child of WSM ABI v11"
 git -C "$TARGET_CONTRACT_ROOT" update-ref refs/heads/wsm-abi-v11 "$WSM_TARGET_ABI_PIN"
 git -C "$TARGET_CONTRACT_ROOT" update-ref refs/heads/cml-target-a4 "$CML_TARGET_DEP"
 
