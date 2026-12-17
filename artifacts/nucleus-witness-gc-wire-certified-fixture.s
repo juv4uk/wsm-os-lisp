@@ -57,9 +57,13 @@ wsm_entry:
     movabsq $44, %rdx
     call wsm_cons
 .Lsite_cons:
-    movq %rsi, 16(%rsp)             # preserve A after the allocator returned
-
-    # %rsi is still A; prove it remains a valid heap object after allocation.
+    # The returned cell C contains A in its car. Recover A through the value
+    # graph instead of depending on %rsi being preserved by the allocator.
+    movq %rax, %rsi
+    movq %r12, %rdi
+    call wsm_car
+    movq %rax, %rdx                # retain A for the later closure safepoint
+    movq %rax, %rsi
     movq %r12, %rdi
     call wsm_car
     cmpq $12, %rax
@@ -96,10 +100,8 @@ wsm_entry:
     jne .Lbad_value
     movq $0, 8(%rsp)
 
-    # Carry A into the closure safepoint via its certified %rdx root only.
-    # Clear the stack copy before entering wsm_closure_new.
-    movq 16(%rsp), %rdx
-    movq $0, 16(%rsp)
+    # A was recovered from C and retained only in the certified %rdx root.
+    # B's stack slot has been retired above; no heap Word remains on the stack.
     movq %r12, %rdi
     movl $7, %esi
     call wsm_closure_new
