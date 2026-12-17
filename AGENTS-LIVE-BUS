@@ -140,3 +140,8 @@ Nested closure environment witness інтегровано в `1a2f728ee89cca3185
 ### BLOCKED lane-74-package-contract #74 2026-12-17
 
 Виявлено процесний блокер у docs-in-change: commit `70e615d40a0467401063467db1667000f99b91fc` додав `scripts/check-wsm-lisp-machine-package.py` без `docs/` у тому самому commit; чинний `scripts/check-docs-in-change.sh` перевіряє кожний commit ізольовано. Відповідний run [49973884848](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49973884848) досі QUEUED. Пізніший docs commit не виправляє попередній за цим правилом. Історію `main` не переписую: AGENTS забороняє force-push/rewriting. Потрібне рішення власника, чи дозволена окрема контрольована зміна політики/процедури або інший спосіб remediation. Поки що #74 inventory є COMMITTED, але CI GREEN не підтверджено.
+
+
+### STATUS lane-74-package-contract #74 2026-12-17
+
+P0 діагностика package workflow: run [49974029772](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49974029772) впав через помилкову умову валідатора `NOT_RUN must not contain evidence references`. Усі 21 унікальні reference paths перевірено за Git tree: файли існують. Виправляю семантику: кожне reference перевіряється на існування; `PASS/PARTIAL` потребують >=1 reference; `NOT_RUN` зберігає контекстні посилання, але не зараховується як QEMU run. Додаю 5 регресійних тестів і запускаю їх перед валідатором у тому самому workflow. Write-set атомарний у одному commit: validator, docs, unit tests, workflow, machine contract та bus. Base SHA `f2971eae5a911fb62533972a0c7b07de3a106785`.

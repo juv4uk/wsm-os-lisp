@@ -50,7 +50,8 @@
     "availability_status describes the strongest current implementation surface.",
     "qemu_evidence.status PASS is scoped only to the operation's stated evidence scope; it does not imply package API completeness, image relocation, physical-hardware execution or semantic conformance.",
     "No operation currently has a proven image-relocation guarantee.",
-    "Hosted reference, hand-written assembly, QEMU mechanism and CML-produced package paths are distinct evidence classes."
+    "Hosted reference, hand-written assembly, QEMU mechanism and CML-produced package paths are distinct evidence classes.",
+    "qemu_evidence.references are repository source/context paths and may be present for NOT_RUN; only qemu_evidence.status records whether QEMU evidence ran."
   ],
   "operations": [
     {
