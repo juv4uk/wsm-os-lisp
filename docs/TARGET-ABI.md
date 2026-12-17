@@ -93,6 +93,34 @@ Type, forged-handle ABI, zero-denominator ABI, bounded-arena OutOfMemory and
 corrupt-length ABI. This gate is an execution witness for the representation
 mechanism only; it does not prove CML lowering or Rational arithmetic.
 
+
+### Isolated CML candidate source-to-QEMU witness
+
+The dedicated gate `scripts/check-boxed-rational-qemu.sh` compiles the
+source literal `7/3` with the exact CML candidate
+`3763d90c23130b112bc9e3eb4a2b12ef64984244`. It asserts that the CML parser
+produces `Expr::Rational(7, 3)`, lowering produces `Ir::Rational(7, 3)`,
+and the x86 backend emits exactly one unresolved runtime import:
+`wsm_rational_new`. A small wrapper calls that generated entry and checks
+the returned handle through both `wsm_rational_numerator` and
+`wsm_rational_denominator`; only after observing the exact raw pair 7/3
+does it return the fixnum sentinel 42. The UEFI image is then executed
+under QEMU and its serial transcript must contain the structured result 42.
+
+This is an isolated candidate witness, **not** a promotion of the production
+CML pin in `contracts/cml.lock`, which remains
+`004362ea3dbda8a0d2f73eb69c5b7ae43e07a609` and predates the Rational x86
+emitter. The candidate's SENS gitlink is still
+`d0787a40fcea36501747732aa61b6de19fe29c70`, a snapshot predating Contract
+12.0. Its target dependency
+`a4b6c44f59385dce3b3fdef6e40847fb42798ed1` is a documentation-only child
+of WSM's pinned target ABI commit
+`b2176f95e1965d6c3c425dd42bde95958d5d4469`; the gate verifies that only
+`README.md` differs and that the target crate and generated projection are
+byte-identical. This is not full Contract 12.0 conformance, Rational
+arithmetic, fraction reduction, quoted Rational data, GC reclamation or a
+physical-hardware claim.
+
 ---
 
 ## Calling convention and errors
