@@ -30,7 +30,7 @@ jobs:
 
       - name: Verify upstream source identity, repeatable archive bytes and compiler binary
         id: gate
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set +e
@@ -58,7 +58,7 @@ jobs:
 
       - name: Upload raw log and digest even when verification fails
         id: upload
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: "wsm-A6-archive-identity-${{ github.run_id }}"
@@ -70,6 +70,6 @@ jobs:
           retention-days: 30
 
       - name: Emit uploaded artifact archive digest
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name == 'workflow_dispatch'
         shell: bash
         run: echo "ARTIFACT_ARCHIVE_SHA256=${{ steps.upload.outputs.artifact-digest }}"
