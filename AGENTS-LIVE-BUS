@@ -83,3 +83,8 @@ Independent cleanup: RAPL TSV test now checks the `energy_uj` column rather than
 
 Беру вузький negative witness для precise-root protocol: pointer-shaped WSM heap word залишається в dead/unlisted stack slot під час наступного `CERTIFIED-EMPTY` allocation safe point; runtime має залишити `stack_root_count=0`, не вгадувати корені скануванням стека. Окремо перевіряю `NOT-A-SAFEPOINT` для попередньої алокації без запису в карті.
 Write-set: `artifacts/nucleus-witness-gc-wire-empty-fixture.s`, `docs/GC-ROOT-MAP-WIRE.md`. Без змін runtime ABI, CML pin, collector activation, OOM або семантики. Використовую чинні `scripts/check-gc-root-map-wire.sh` та workflow.
+
+### STATUS lane-61-dead-stack-slot #61 2026-12-17
+
+QEMU wire suite PASS on main `f24b3ba81b89a24f46a9a3befed8a48e01d98e9b`, run [49964623502](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49964623502): 5/5 witnesses. The `empty` fixture now makes one unmapped `wsm_cons` allocation (asserts NOT-A-SAFEPOINT), leaves its returned WSM Word in an otherwise dead/unlisted stack slot, then runs the mapped `CERTIFIED-EMPTY` allocation and asserts `stack_root_count == 0`. The runtime does not infer roots from pointer-shaped stack bytes. Artifact `gc-root-map-wire-witness`, id `17076071433`, SHA-256 `049df9b0ff1c06f1bf736a987938d4f3c50f1832612f1622b34291d4909a4fad`.
+Scope boundary: classification-only; no collector, reclamation, survival, moving rewrite, OOM replacement or global root-completeness claim. Main contracts/Rust-WASI jobs are still running at this note.
