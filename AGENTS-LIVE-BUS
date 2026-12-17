@@ -287,3 +287,8 @@ Contract CI confirmation: code commit `af98f776427613f4f85c0f7cfe570733c62f30ce`
 Write-set: `benchmarks/multilang/zlib/`, `scripts/benchmark-pascal-c-zlib.py`, `.github/workflows/pascal-c-zlib-interop.yml`, `docs/research/PASCAL-C-ABI-ZLIB-2026-12-17.md`, короткі посилання в README/ADR-008, контекст WSM-OS-FPC-C-FFI-BOUNDARY у `tasks.lisp`, цей append-only bus. Не змінюю production runtime, target ABI, CML/SENS pins, kernel, GUI, FFI, GC чи UEFI path. Жодної нової гілки; один писар main.
 
 Base main SHA: `052872fb82bfe5d67f87048c59df9fa40e5d8b1e`. Existing scalar/record/callback probe is reused as prior evidence, not rewritten. CI must record its exact runner/toolchain/zlib versions; this hosted result does not imply freestanding/UEFI support or ownership transfer semantics.
+
+
+### STATUS lane-116-zlib-pascal-c-interop #116 2026-12-17
+
+Додано hosted real-library reuse slice: C-only та FPC callers до system zlib через cdecl/LP64. Свідки: caller-owned fixed buffers, synchronous borrowed pointers, roundtrip 4096 bytes + CRC32, три named negative statuses (Z_DATA_ERROR/Z_BUF_ERROR/Z_STREAM_ERROR), byte-identical stdout після source-revision edit/build/link/test; 15 samples per implementation, raw TSV/JSON + P50/P90. C locally PASS with GCC against zlib 1.3.1; FPC absent locally, so Pascal local result NOT_RUN. Exact-head hosted workflow [50002202101](https://github.com/juv4uk/wsm-os-lisp/actions/runs/50002202101) remains QUEUED at main `0ff4e18c802a2039dda334f6a6c4b26000b72be8`; no hosted PASS or timings claimed. Issue comment `7798860770`. Scope remains hosted Linux LP64 only, no heap ownership transfer, no kernel/freestanding/UEFI claim. No production runtime/ABI/CML/SENS pin changes.
