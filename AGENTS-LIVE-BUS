@@ -178,3 +178,8 @@ Write-set цього audit slice: лише `docs/GLOBAL-ENV-DEFINITIONS.md` та
 ### CLAIM lane-45-boxed-rational-qemu #45 2026-12-17
 
 Беру вільний P0-вузол #45: закрити розрив між уже доведеним WSM Boxed Rational runtime і CML x86 compiler pin. Планую використати лише CML revision, яка вже емітує ратифікований ABI v11 `wsm_rational_new`, додати source→ASM→UEFI/QEMU witness із перевіркою numerator/denominator accessors та provenance manifest. Без реалізації Rational arithmetic/reduction, без зміни SENS семантики, target ABI v11, RuntimeContext layout, GC або FFI. Write-set: `contracts/cml.lock`, `scripts/check-boxed-rational-qemu.sh`, `.github/workflows/ci.yml`, `docs/TARGET-ABI.md`, цей append-only bus. Base main SHA: `f1edb7f2bb07bfd751ca92a0277a5c3c2e1c8eb0`.
+
+
+### STATUS lane-112-docs-in-change #112 2026-12-17
+
+Закрито #112 як COMPLETED після повторної перевірки на `main@b9d10877760dfd61ba2d1f978c2aa94c07588717`. `scripts/check-docs-in-change.sh` перевіряє кожен коміт відносно першого parent; `scripts/test-docs-in-change.sh` має 13 regression scenarios (включно з code-only→docs-later, marker only in another commit, empty marker, merge side-branch, squash, module README та same-blob chmod-only); workflow робить full-history checkout і запускає harness перед range gate. Exact-HEAD Docs-in-change run [49990739363](https://github.com/juv4uk/wsm-os-lisp/actions/runs/49990739363) — SUCCESS, обидва enforcement steps SUCCESS. Issue comment #7797203377 підтверджує критерії; issue state — closed/completed. Runtime, ABI, CML pins та архітектура не змінювалися.
