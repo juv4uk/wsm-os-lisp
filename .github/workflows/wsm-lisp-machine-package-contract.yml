@@ -1,0 +1,33 @@
+name: WSM Lisp-machine package contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "contracts/wsm-lisp-machine-package-v1.json"
+      - "scripts/check-wsm-lisp-machine-package.py"
+      - "docs/WSM-LISP-MACHINE-PACKAGE-CONTRACT.md"
+      - ".github/workflows/wsm-lisp-machine-package-contract.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "contracts/wsm-lisp-machine-package-v1.json"
+      - "scripts/check-wsm-lisp-machine-package.py"
+      - "docs/WSM-LISP-MACHINE-PACKAGE-CONTRACT.md"
+      - ".github/workflows/wsm-lisp-machine-package-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-contract:
+    name: Validate WSM package inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate 24 operation records and evidence references
+        run: python3 scripts/check-wsm-lisp-machine-package.py
+      - name: Check validator syntax
+        run: python3 -m py_compile scripts/check-wsm-lisp-machine-package.py
