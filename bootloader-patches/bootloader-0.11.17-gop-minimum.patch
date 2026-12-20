@@ -2,9 +2,7 @@ diff --git a/uefi/src/main.rs b/uefi/src/main.rs
 index 13a2852..0000000 100644
 --- a/uefi/src/main.rs
 +++ b/uefi/src/main.rs
-@@ -364,10 +364,23 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
-                 .map(|v| usize::try_from(v).unwrap()),
-         ) {
+@@ -364,8 +364,21 @@
              (Some(height), Some(width)) => modes
                  .filter(|m| {
                      let res = m.info().resolution();
@@ -29,6 +27,3 @@ index 13a2852..0000000 100644
 +                    let res = m.info().resolution();
 +                    res.0.saturating_mul(res.1)
 +                }),
-             _ => None,
-         }
-     };
