@@ -1,0 +1,92 @@
+name: Build pinned UEFI loader with minimum GOP mode selection
+
+on:
+  push:
+    branches:
+      - fix/gop-fullhd-minimum-mode-20261220
+    paths:
+      - ".github/workflows/build-uefi-loader.yml"
+      - "bootloader-patches/bootloader-0.11.17-gop-minimum.patch"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uefi-loader-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build bootloader 0.11.17 for Full HD GOP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the immutable WSM loader pin
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Install the pinned Rust compiler and UEFI target
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add x86_64-unknown-uefi --toolchain 1.100.1
+          rustc +1.100.1 --version
+          cargo +1.100.1 --version
+
+      - name: Fetch and patch upstream bootloader 0.11.17
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/bootloader-0.11.17"
+          git clone --filter=blob:none --no-checkout https://github.com/rust-osdev/bootloader.git "$source_dir"
+          git -C "$source_dir" checkout --detach ec8a8b4b59bd94f3c0280adc1bcdae530251b003
+          actual=$(git -C "$source_dir" rev-parse HEAD)
+          test "$actual" = "ec8a8b4b59bd94f3c0280adc1bcdae530251b003"
+          git -C "$source_dir" apply "$GITHUB_WORKSPACE/bootloader-patches/bootloader-0.11.17-gop-minimum.patch"
+          echo "BOOTLOADER_SOURCE_COMMIT=$actual"
+          echo "BOOTLOADER_GOP_PATCH=APPLIED"
+
+      - name: Build the EFI application with the pinned toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/bootloader-0.11.17"
+          RUSTUP_TOOLCHAIN=1.100.1 cargo build \
+            --manifest-path "$source_dir/Cargo.toml" \
+            --locked \
+            --package bootloader-x86_64-uefi \
+            --target x86_64-unknown-uefi \
+            --release
+          output_dir="$source_dir/target/x86_64-unknown-uefi/release"
+          efi="$output_dir/bootloader-x86_64-uefi.efi"
+          if [[ ! -s "$efi" ]]; then
+            efi=$(find "$output_dir" -maxdepth 1 -type f \
+              \( -name 'bootloader-x86_64-uefi' -o -name 'bootloader-x86_64-uefi.efi' \) \
+              -print -quit)
+          fi
+          [[ -n "$efi" && -s "$efi" ]] || {
+            find "$output_dir" -maxdepth 1 -type f -printf '%f\n'
+            echo "UEFI bootloader executable was not produced" >&2
+            exit 1
+          }
+          file "$efi"
+          objdump -f "$efi" | grep -F 'pei-x86-64'
+          install -D "$efi" "$GITHUB_WORKSPACE/artifacts/bootx64.efi"
+          sha256sum "$GITHUB_WORKSPACE/artifacts/bootx64.efi" | tee "$RUNNER_TEMP/bootloader-sha256.txt"
+
+      - name: Commit the reproducible EFI artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/bootx64.efi
+          if git diff --cached --quiet; then
+            echo "UEFI artifact is unchanged"
+            exit 0
+          fi
+          git commit -m "Build UEFI loader with minimum GOP mode selection"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
