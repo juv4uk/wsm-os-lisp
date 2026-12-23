@@ -299,6 +299,8 @@ assemble плюс link — медіана 168 мс, і саме з цим чис
 
 ## Права та ВОЛЬНОСТІ
 
+Чужі твори, їхні автори й умови: [NOTICE-third-party.md](NOTICE-third-party.md).
+
 **Авторство.** Авторська робота в цьому репозиторії є виключно роботою AHAPXICT. Автор не дозволяє применшувати його внесок у розвиток наук і технологій або приписувати його роботу машині чи іншій людині.
 
 **Authorship.** The authored work in this repository is solely the work of AHAPXICT. The author does not permit belittling this contribution to science and technology, or attributing the work to a machine or to another person.
