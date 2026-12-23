@@ -269,10 +269,10 @@ FP-RTOS, Asuro та Jacqueline лишаються непідтвердженим
 контрольних fixtures; це не замір на i5-6400, не embedded/UEFI цикл і не цикл
 реального WSM OS-компонента ([звіт](docs/research/TOOLCHAIN-ITERATION-BENCHMARK-2026-11-27.md)).
 
-Зробити Free Pascal хост-мовою означало б замістити ADR-004, тому це подано як
-пропозицію, а не як інструкцію:
-[docs/ADR-006-FPC-AS-FOUNDATION-PROPOSAL.md](docs/ADR-006-FPC-AS-FOUNDATION-PROPOSAL.md)
-(PROPOSED, не прийнято).
+Free Pascal — хост-мова цього сховища за рішенням власника:
+[ADR-006](docs/ADR-006-FPC-AS-FOUNDATION-PROPOSAL.md) (прийнято 26.11.2026, власник
+підтвердив 27.11.2026; заміщує ADR-004). Перехід іде етапами P0–P4, кожен закривається
+лише власним доказом; доти робочим механізмом лишається `src/runtime.s`.
 
 Перший замір за протоколом часу ітерації з `wsm-lazarus` — у
 [docs/research/ITERATION-TIME-GATE-SUITE-2026-11-27.md](docs/research/ITERATION-TIME-GATE-SUITE-2026-11-27.md):
