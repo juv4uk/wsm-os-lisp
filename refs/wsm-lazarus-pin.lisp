@@ -7,7 +7,7 @@
   (commit . "39c2943b4ccde48aa0ff8af493871a63d33fe732")
   (observed-branch . "main")
   (observed-commit-date . "2026-12-02")
-  (license . "ВОЛЬНІСТЬ")
+  (license . "ВОЛЬНОСТІ")
   (purpose . "reusable implementation, tests, and tooling source")
   (nested-sens-pin . "2c498b35af53c085450eac6f51b87facf7f9aa47")
   (nested-mccarthy-eval-pin . "1ae9745b66a1439c1929b0d9038c680567118a58")

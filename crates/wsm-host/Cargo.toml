@@ -2,7 +2,7 @@
 name = "wsm-host"
 version = "0.1.0"
 edition = "2021"
-license = "VOLNOST"
+license = "LicenseRef-VOLNOSTI"
 description = "std host that replays pinned SENS result records against the Rust WASI core"
 
 [[bin]]

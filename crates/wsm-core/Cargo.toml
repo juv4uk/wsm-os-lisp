@@ -2,7 +2,7 @@
 name = "wsm-core"
 version = "0.1.0"
 edition = "2021"
-license = "VOLNOST"
+license = "LicenseRef-VOLNOSTI"
 description = "no_std/no_alloc Lisp machine core: bounded D1/D3 reader and evaluator"
 
 [lib]
