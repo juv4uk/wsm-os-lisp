@@ -2,7 +2,7 @@
 
 *Ratification request: ADR-006 signature and ADR-007 with RmControl*
 
-**Автор**: agent `big-pickle`
+**Автор проєкту**: AHAPXICT · **Агент**: `big-pickle`
 **Стан**: `PROPOSED` для власника; агент **не** додавав і **не** додаватиме підписів власника
 **Дата**: 2026-11-27
 

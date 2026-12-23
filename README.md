@@ -19,6 +19,8 @@
 
 # wsm-os-lisp
 
+**Автор · Author:** [AHAPXICT](https://github.com/juv4uk)
+
 > [!IMPORTANT]
 > **ROLE IN ECOSYSTEM:**  
 > `wsm-os-lisp` is the **Lisp-owned OS/kernel/system line** and bare-metal execution target for the SENS-based Lisp Machine. It owns Lisp system policy, irreducible x86-64 assembly mechanisms, target ABI/runtime, UEFI image, reproducible QEMU evidence, and a separately gated physical-hardware graduation path.  
@@ -296,6 +298,10 @@ assemble плюс link — медіана 168 мс, і саме з цим чис
 Це `QEMU-BOOT-PARITY`, а не твердження про роботу на фізичному обладнанні. Закріплений object лишається історичною CML-фікстурою до Contract 12.0 (окремий pin генератора — `contracts/fixture-cml.lock`). Поточний CML pin `004362e`: freestanding x86 backend відхиляє legacy SID8/Cond; verified current-SENS lowering генерує D1 EQ/двопольовий COND і типізовані MMIO MachineOps, а focused CML bridge CI покриває скінченний 64-read poll corpus. Оновлений workflow [current-SENS → WSM QEMU](.github/workflows/current-sens-x86-qemu.yml) збирає свіжий current-SENS EQ/COND+MMIO object і запускає його проти QEMU virtio-blk; новий результат ще очікується. Основний bounded-poll gate також переводиться на згенеровані current-SENS фікстури. SENS-зріз у CML досі закріплений на `d0787a40fcea36501747732aa61b6de19fe29c70` (до ратифікації Contract 12.0), тому це не доводить повну відповідність Contract 12.0. Кореневі CML AST/IR та інші backends ще не повністю мігровані; див. [docs/TARGET-ABI.md](docs/TARGET-ABI.md) та [#109](https://github.com/juv4uk/wsm-os-lisp/issues/109).
 
 ## Права та ВОЛЬНОСТІ
+
+**Авторство.** Авторська робота в цьому репозиторії є виключно роботою AHAPXICT. Автор не дозволяє применшувати його внесок у розвиток наук і технологій або приписувати його роботу машині чи іншій людині.
+
+**Authorship.** The authored work in this repository is solely the work of AHAPXICT. The author does not permit belittling this contribution to science and technology, or attributing the work to a machine or to another person.
 
 Канонічний текст у [LICENSE](LICENSE) — п'ять речень ВОЛЬНОСТЕЙ. Він визначає принцип вільного користування, вивчення, зміни й творення нового, пам'ятання про волю іншого, недопущення влади над наступниками та прагнення залишати більше можливостей і менше залежності.
 
