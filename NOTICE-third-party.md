@@ -1,8 +1,8 @@
 # Чужі твори в wsm-os-lisp
 
-Тут названо чужу працю, що лежить у цьому сховищі: хто її створив, звідки взято й на яких умовах. Вона лишається за своїми авторами. Усе інше — авторська робота AHAPXICT під [ВОЛЬНОСТЯМИ](LICENSE).
+Тут названо чужу працю, що лежить у цьому сховищі: хто її створив, звідки взято й на яких умовах. Вона лишається за своїми авторами. Усе інше — авторська робота Анархіст під [ВОЛЬНОСТЯМИ](LICENSE).
 
-*Third-party works kept in this repository, with their authors, sources and terms. Everything else is the original work of AHAPXICT.*
+*Third-party works kept in this repository, with their authors, sources and terms. Everything else is the original work of Анархіст.*
 
 ## Завантажувач `bootloader` 0.11.17
 
