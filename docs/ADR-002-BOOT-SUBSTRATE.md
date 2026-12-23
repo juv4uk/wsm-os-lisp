@@ -6,16 +6,22 @@
 
 > [!CAUTION]
 > **SUPERSEDED / ЗАМІНЕНО (2026-09-14):**
-> This ADR originally selected the Rust-based `bootloader` 0.11.17 crate.
-> Under [ADR-004](ADR-004-LISP-ASSEMBLY-PURE-ARCHITECTURE.md), Rust is completely
-> eliminated (RUST = 0). The UEFI boot substrate is now pure x86-64 assembly
-> (`src/entry.s`), packaged into a standard FAT12 GPT UEFI disk image via
-> `scripts/build-uefi-image.sh` and `artifacts/bootx64.efi`.
-> / Цей ADR спочатку обирав Rust-крейт `bootloader` 0.11.17.
-> Згідно з [ADR-004](ADR-004-LISP-ASSEMBLY-PURE-ARCHITECTURE.md), Rust повністю
-> усунуто (RUST = 0). Boot-субстрат UEFI тепер реалізовано на чистому x86-64
-> асемблері (`src/entry.s`), що упаковується у стандартний образ FAT12 GPT UEFI
-> через `scripts/build-uefi-image.sh` та `artifacts/bootx64.efi`.
+> This ADR is superseded as a design decision by [ADR-004](ADR-004-LISP-ASSEMBLY-PURE-ARCHITECTURE.md),
+> but the checked-in UEFI artifact must be described accurately: `artifacts/bootx64.efi`
+> is the pinned upstream `rust-osdev/bootloader` 0.11.17 binary, not an output
+> assembled from `src/entry.s`. The project's own kernel entry/runtime assembly
+> and the upstream UEFI loader are distinct components. Therefore the claim
+> "RUST = 0" does not describe the current delivered boot image.
+> This binary is third-party material, not owner-authored work and not covered
+> by the root `LicenseRef-VOLNOSTI`; see [NOTICE-third-party.md](../NOTICE-third-party.md).
+> / Цей ADR замінено як архітектурне рішення на [ADR-004](ADR-004-LISP-ASSEMBLY-PURE-ARCHITECTURE.md),
+> але зафіксований UEFI-артефакт слід описувати точно: `artifacts/bootx64.efi`
+> — це бінарний завантажувач `rust-osdev/bootloader` версії 0.11.17,
+> а не результат складання з `src/entry.s`. Власна асемблерна точка входу
+> й середовище виконання ядра — окремі компоненти, не тотожні сторонньому UEFI-завантажувачу.
+> Тому твердження «RUST = 0» не описує поточний образ завантаження.
+> Цей бінарник є стороннім матеріалом, не авторською роботою власника й не
+> поширюється під кореневим `LicenseRef-VOLNOSTI`; див. [NOTICE-third-party.md](../NOTICE-third-party.md).
 
 
 `wsm-os` targets the owner's Gigabyte H170-Gaming 3 through UEFI and uses QEMU
@@ -52,11 +58,15 @@ and rejected because its UEFI link failed on an unresolved `wcslen` symbol.
 
 ## Licensing
 
-`bootloader` and `bootloader_api` are dual-licensed `MIT OR Apache-2.0`.
-Those upstream licenses govern those dependencies; they do not replace or
-redefine this repository's author license, [ВОЛЬНІСТЬ](../LICENSE). Dependency
-source and license remain recorded by Cargo; no third-party source is copied
-into this repository.
+`bootloader` and `bootloader_api` 0.11.17 are upstream components
+licensed `MIT OR Apache-2.0`. The current tree includes the compiled
+`artifacts/bootx64.efi` binary from `rust-osdev/bootloader`; it is a third-party
+artifact and is not covered by the root `LicenseRef-VOLNOSTI`. This repository
+redistributes the binary under the MIT alternative; its origin, SHA-256,
+copyright notice, and MIT permission text are preserved in
+[`NOTICE-third-party.md`](../NOTICE-third-party.md). These upstream terms do
+not replace or redefine the owner's license for original work in this
+repository.
 
 ## Required evidence
 
@@ -121,11 +131,14 @@ Toolchain зафіксовано на **nightly-2026-07-27** з `rust-src`,
 
 ## Ліцензування
 
-`bootloader` та `bootloader_api` мають подвійну ліцензію `MIT OR Apache-2.0`.
-Ці upstream-ліцензії регулюють відповідні залежності; вони не замінюють і не
-перевизначають авторську ліцензію цього репозиторію — [ВОЛЬНІСТЬ](../LICENSE).
-Джерело й ліцензія залежностей залишаються під контролем Cargo; жоден
-third-party код не копіюється в цей репозиторій.
+`bootloader` та `bootloader_api` 0.11.17 — сторонні компоненти з
+ліцензією `MIT OR Apache-2.0`. Поточне дерево містить скомпільований бінарник
+`artifacts/bootx64.efi` з `rust-osdev/bootloader`; це сторонній артефакт,
+на який не поширюється кореневий `LicenseRef-VOLNOSTI`. Репозиторій поширює
+бінарник за альтернативою MIT; його походження, SHA-256, повідомлення про
+авторське право й текст дозволу MIT збережено в
+[`NOTICE-third-party.md`](../NOTICE-third-party.md). Ці upstream-умови
+не замінюють авторську ліцензію власника на його оригінальну роботу.
 
 ## Необхідний evidence
 
