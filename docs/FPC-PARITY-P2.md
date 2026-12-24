@@ -251,3 +251,4 @@ identity, and fresh P0 compile/link/QEMU evidence.
 The RAPL fixture correction is independent: 8/8 energy tests and 9/9 human
 cycle tests passed in run `49926929484`; the embedded parity job then stopped
 at the upstream publication gate, not at an energy-sampler failure.
+Зонд `scripts/probe-fpc-archive-identity.sh`: 24.12.2026 виправлено буквальний `\n` у вбудованому Python. Тепер зонд доходить до кінця й чесно каже `PIN_MISMATCH`: опублікований архів FPC уже не той, що закріплений. Закріплення не оновлювалось.
