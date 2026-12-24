@@ -117,7 +117,8 @@ fi
 python3 - "$source_commit" "$build_commit" "$readme_version" "$archive_sha" "$compiler" "$PINNED_SOURCE_COMMIT" "$PINNED_BUILD_COMMIT" "$PINNED_COMPILER_VERSION" "$PINNED_ARCHIVE_SHA256" "$pin_compatible" "$source_published" "$source_fetch_verified" <<'PY'
 import json, sys
 (source, build, version, archive_sha, compiler,
- pinned_source, pinned_build, pinned_version, pinned_archive, pin_compatible,\n source_published, source_fetch_verified) = sys.argv[1:]
+ pinned_source, pinned_build, pinned_version, pinned_archive, pin_compatible,
+ source_published, source_fetch_verified) = sys.argv[1:]
 record = {
     "schema": "wsm-fpc-archive-identity/4",
     "published_fpcsrc_commit": source,
