@@ -16,8 +16,8 @@ done
 
 workflow=".github/workflows/sync-my-lisp-contract.yml"
 [[ -s "$workflow" ]] || fail "missing $workflow"
-grep -Fq 'sync-language-contract.yml@bb651be64453c12aae66169f2f66bf7bd7daf503' "$workflow" || fail "sync workflow is not pinned"
-grep -Fq 'verify-language-contract.yml@bb651be64453c12aae66169f2f66bf7bd7daf503' "$workflow" || fail "verify workflow is not pinned"
+grep -Fq 'sync-language-contract.yml@5a25ff3946b1e79d88adb8e9a276f33eb9c7c1a5' "$workflow" || fail "sync workflow is not pinned"
+grep -Fq 'verify-language-contract.yml@5a25ff3946b1e79d88adb8e9a276f33eb9c7c1a5' "$workflow" || fail "verify workflow is not pinned"
 if grep -Eq '@(main|master)([[:space:]]|$)' "$workflow"; then
   fail "floating @main/@master ref in $workflow"
 fi
@@ -67,4 +67,4 @@ grep -Fq '"sens_contract_version": "12.0"' .github/workflows/current-sens-x86-qe
 grep -Fq '"contract": "12.0"' scripts/project-qemu-observation-to-sens-conformance.py || fail "conformance projector selftest contract is not 12.0"
 
 printf 'WASI-PIN-MAP-PASS: rust=1.100.1, 5 targets, CI sens=%s, nested-sens=Contract 12.0, contract=12 everywhere\n' \
-  'bb651be64453c12aae66169f2f66bf7bd7daf503'
+  '5a25ff3946b1e79d88adb8e9a276f33eb9c7c1a5'

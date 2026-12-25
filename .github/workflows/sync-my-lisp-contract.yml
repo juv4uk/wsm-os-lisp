@@ -22,7 +22,7 @@ jobs:
     if: github.event_name != 'pull_request'
     permissions:
       contents: write
-    uses: juv4uk/sens/.github/workflows/sync-language-contract.yml@bb651be64453c12aae66169f2f66bf7bd7daf503
+    uses: juv4uk/sens/.github/workflows/sync-language-contract.yml@5a25ff3946b1e79d88adb8e9a276f33eb9c7c1a5
     with:
       # The upstream snapshot is observed evidence, not the active local
       # projection. Writing it over contracts/my-lisp/language-contract.lisp
@@ -33,6 +33,6 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: juv4uk/sens/.github/workflows/verify-language-contract.yml@bb651be64453c12aae66169f2f66bf7bd7daf503
+    uses: juv4uk/sens/.github/workflows/verify-language-contract.yml@5a25ff3946b1e79d88adb8e9a276f33eb9c7c1a5
     with:
       contract_path: contracts/my-lisp/upstream-observation.lisp
