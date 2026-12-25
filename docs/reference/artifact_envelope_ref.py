@@ -321,6 +321,17 @@ def main() -> int:
         {"object_digest": "xyz"},
         "invalid-digest-format",
     )
+    # Хибні hex-входи зі спільних проб ecosystem (scripts/spilne/codec-bad.tsv).
+    real_digest = original["object_digest"]
+    for case_name, bad_digest in (
+        ("invalid_digest_uppercase_rejected", real_digest.upper()),
+        ("invalid_digest_space_rejected", real_digest[:-1] + " "),
+        ("invalid_digest_prefix_rejected", "0x" + real_digest[2:]),
+        ("invalid_digest_letter_g_rejected", "g" + real_digest[1:]),
+        ("invalid_digest_short_rejected", real_digest[:-1]),
+        ("invalid_digest_long_rejected", real_digest + "0"),
+    ):
+        run_mutated_case(case_name, {"object_digest": bad_digest}, "invalid-digest-format")
     run_mutated_case(
         "object_digest_mismatch_rejected",
         {

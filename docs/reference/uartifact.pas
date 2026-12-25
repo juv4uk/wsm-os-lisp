@@ -346,6 +346,44 @@ begin
   V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST,
     PINNED_CML_SHA, PINNED_TARGET_SHA256);
   Check('invalid_digest_format_rejected', V, False, vcInvalidDigestFormat);
+
+  { 15-20. Хибні hex-входи зі спільних проб ecosystem (scripts/spilne/codec-bad.tsv):
+    великі літери, пробіл, префікс 0x, не hex-літера, коротший і довший рядок. }
+  E := GoodEnvelope;
+  E.ObjectDigest := '1B35451EE9CE4DB304CC2CEDC9FA0D275827625A7CB1D7DEC5F2C78CF9CBBB27';
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST,
+    PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  Check('invalid_digest_uppercase_rejected', V, False, vcInvalidDigestFormat);
+
+  E := GoodEnvelope;
+  E.ObjectDigest := '1b35451ee9ce4db304cc2cedc9fa0d275827625a7cb1d7dec5f2c78cf9cbbb 7';
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST,
+    PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  Check('invalid_digest_space_rejected', V, False, vcInvalidDigestFormat);
+
+  E := GoodEnvelope;
+  E.ObjectDigest := '0x35451ee9ce4db304cc2cedc9fa0d275827625a7cb1d7dec5f2c78cf9cbbb27';
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST,
+    PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  Check('invalid_digest_prefix_rejected', V, False, vcInvalidDigestFormat);
+
+  E := GoodEnvelope;
+  E.ObjectDigest := 'gb35451ee9ce4db304cc2cedc9fa0d275827625a7cb1d7dec5f2c78cf9cbbb27';
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST,
+    PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  Check('invalid_digest_letter_g_rejected', V, False, vcInvalidDigestFormat);
+
+  E := GoodEnvelope;
+  E.ObjectDigest := '1b35451ee9ce4db304cc2cedc9fa0d275827625a7cb1d7dec5f2c78cf9cbbb2';
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST,
+    PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  Check('invalid_digest_short_rejected', V, False, vcInvalidDigestFormat);
+
+  E := GoodEnvelope;
+  E.ObjectDigest := '1b35451ee9ce4db304cc2cedc9fa0d275827625a7cb1d7dec5f2c78cf9cbbb270';
+  V := ValidateEnvelope(E, REAL_OBJ_DIGEST, REAL_ASM_DIGEST,
+    PINNED_CML_SHA, PINNED_TARGET_SHA256);
+  Check('invalid_digest_long_rejected', V, False, vcInvalidDigestFormat);
 end;
 
 end.
