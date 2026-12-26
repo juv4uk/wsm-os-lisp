@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# windows-compat: ignore-file
 """Проба-свідок: текст читають і пишуть в UTF-8, а тимчасові файли — не в /tmp.
 
 На Windows:
