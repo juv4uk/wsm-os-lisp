@@ -38,10 +38,10 @@ def test_full_pipeline():
     }
     
     # Write synthetic manifests
-    with open("synthetic_rea_manifest.json", "w") as f:
+    with open("synthetic_rea_manifest.json", "w", encoding="utf-8") as f:
         json.dump(synthetic_rea, f, indent=2)
     
-    with open("synthetic_nv_manifest.json", "w") as f:
+    with open("synthetic_nv_manifest.json", "w", encoding="utf-8") as f:
         json.dump(synthetic_nv, f, indent=2)
     
     # Run comparator
@@ -55,7 +55,7 @@ def test_full_pipeline():
     assert os.path.exists(md_path), f"Missing {md_path}"
     
     # Verify JSON is valid
-    with open(json_path) as f:
+    with open(json_path, encoding="utf-8") as f:
         results = json.load(f)
     assert "schema" in results
     assert "results" in results
@@ -63,7 +63,7 @@ def test_full_pipeline():
     print(f"✓ JSON output valid: {results['summary']['total']} checks")
     
     # Verify Markdown has key sections
-    with open(md_path) as f:
+    with open(md_path, encoding="utf-8") as f:
         md_content = f.read()
     assert "NVDRIVER_REFERENCE Comparator Report" in md_content
     assert "Summary" in md_content

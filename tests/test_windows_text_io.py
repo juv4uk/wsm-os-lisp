@@ -17,42 +17,60 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = sorted((ROOT / "scripts").glob("*.py"))
+PYTHON_DIRS = (
+    ROOT / "scripts",
+    ROOT / "NVDRIVER_REFERENCE",
+    ROOT / "benchmarks" / "multilang" / "zlib",
+)
+PYTHON_FILES = sorted(
+    path
+    for directory in PYTHON_DIRS
+    if directory.is_dir()
+    for path in directory.glob("*.py")
+)
+
+
+def _is_binary_open(node: ast.Call, mode_position: int) -> bool:
+    mode = None
+    if len(node.args) > mode_position and isinstance(node.args[mode_position], ast.Constant):
+        mode = node.args[mode_position].value
+    for keyword in node.keywords:
+        if keyword.arg == "mode" and isinstance(keyword.value, ast.Constant):
+            mode = keyword.value.value
+    return isinstance(mode, str) and "b" in mode
 
 
 def text_calls_without_encoding(path: Path) -> list[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     found = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            if isinstance(node.func, ast.Attribute) and node.func.attr in ("read_text", "write_text"):
-                if not any(k.arg == "encoding" for k in node.keywords):
-                    found.append(f"{path.name}:{node.lineno} {node.func.attr}")
-            elif isinstance(node.func, ast.Name) and node.func.id == "open":
-                if any(k.arg == "encoding" for k in node.keywords):
-                    continue
-                mode = None
-                if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
-                    mode = node.args[1].value
-                for keyword in node.keywords:
-                    if keyword.arg == "mode" and isinstance(keyword.value, ast.Constant):
-                        mode = keyword.value.value
-                if mode and "b" in mode:
-                    continue
-                found.append(f"{path.name}:{node.lineno} open")
+        if not isinstance(node, ast.Call):
+            continue
+        has_encoding = any(k.arg == "encoding" for k in node.keywords)
+        function = node.func
+
+        if isinstance(function, ast.Attribute) and function.attr in ("read_text", "write_text"):
+            if not has_encoding:
+                found.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno} {function.attr}")
+        elif isinstance(function, ast.Attribute) and function.attr == "open":
+            if not has_encoding and not _is_binary_open(node, 0):
+                found.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno} Path.open")
+        elif isinstance(function, ast.Name) and function.id == "open":
+            if not has_encoding and not _is_binary_open(node, 1):
+                found.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno} open")
     return found
 
 
 class WindowsTextIOTests(unittest.TestCase):
-    def test_every_text_read_and_write_names_its_encoding(self):
+    def test_every_scanned_text_read_and_write_names_its_encoding(self):
         offenders = []
-        for path in SCRIPTS:
+        for path in PYTHON_FILES:
             offenders.extend(text_calls_without_encoding(path))
         self.assertEqual([], offenders, "додай encoding=\"utf-8\": на Windows типово cp1251")
 
-    def test_no_script_hardcodes_the_slash_tmp_directory(self):
+    def test_no_scanned_script_hardcodes_the_slash_tmp_directory(self):
         offenders = []
-        for path in SCRIPTS:
+        for path in PYTHON_FILES:
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 if '"/tmp/' in line or "'/tmp/" in line:
                     offenders.append(f"{path.name}:{number}")

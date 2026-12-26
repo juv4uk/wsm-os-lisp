@@ -277,7 +277,7 @@ def main():
         'kind_distribution': kind_counts,
     }
     
-    with open('corpus_validation/comparison.json', 'w') as f:
+    with open('corpus_validation/comparison.json', 'w', encoding='utf-8') as f:
         json.dump(summary, f, indent=2, sort_keys=True)
     
     print(f"\n💾 Output written to corpus_validation/")

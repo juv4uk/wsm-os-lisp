@@ -19,13 +19,21 @@ UTF-8, і договір про вміст файлу ламається.
 
 ## Чому це перевіряється
 
-`tests/test_windows_text_io.py` читає не рядки, а дерево розбору (`ast`),
-тож бачить і виклик, розбитий на кілька рядків, і не ловиться на слові
-`encoding` у сусідньому рядку. Проба червоніє, щойно в `scripts/` з'явиться
-текстовий виклик без кодування або сталий `/tmp`. Крок стоїть у `ci.yml`,
-який біжить на кожен push.
+`tests/test_windows_text_io.py` читає не рядки, а дерево розбору (`ast`). Вона
+перевіряє Python-файли у `scripts/`, `NVDRIVER_REFERENCE/` і
+`benchmarks/multilang/zlib/`, зокрема вбудований `open()` та `Path.open()`.
+Так проба бачить виклик, розбитий на кілька рядків, і не ловиться на слові
+`encoding` у сусідньому рядку. Вона червоніє, щойно в цих теках з'явиться
+текстовий виклик без кодування або стала тека `/tmp`. Крок стоїть у
+`ci.yml`, який біжить на кожен push.
 
 Що саме було виправлено цим правилом: `scripts/pack-cml-gc-root-wire.py`
 (рядки 23, 111, 204, 248 — там-таки `json.dumps` із `ensure_ascii=False`),
 `scripts/research-gc-root-pc-binding.py:119` і `scripts/test-repl-serial.py`
 (стала `/tmp/wsm-test-ovmf-vars.fd` та виклик `cp`).
+
+
+Додатково виправлено шість пропущених викликів: запис JSON у
+`NVDRIVER_REFERENCE/full-corpus-validation.py`, чотири читання/записи
+у `NVDRIVER_REFERENCE/test_full_pipeline.py` та читання `/proc/cpuinfo`
+у `benchmarks/multilang/zlib/benchmark.py`.

@@ -83,7 +83,7 @@ def distribution(values: list[float]) -> dict[str, float]:
 def cpu_model() -> str:
     cpuinfo = Path("/proc/cpuinfo")
     if cpuinfo.is_file():
-        for line in cpuinfo.read_text(errors="replace").splitlines():
+        for line in cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines():
             if line.lower().startswith(("model name", "hardware")):
                 return line.split(":", 1)[-1].strip()
     return platform.processor() or "NOT_REPORTED"
