@@ -32,6 +32,8 @@ jobs:
         run: bash scripts/check-build-variance.sh
       - name: Enforce the task format on every task that is not declared legacy
         run: python3 scripts/check-task-format.py
+      - name: Текст читають і пишуть в UTF-8, а тимчасові файли — не в /tmp
+        run: python3 -m unittest discover -s tests -p 'test_windows_text_io.py' -v
       - name: Keep the static gate suite inside its wall-clock ceiling
         run: bash scripts/check-gate-budget.sh
       - name: Verify open language policy and pinned Lazarus source

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 def main():
@@ -38,8 +40,9 @@ def main():
         ovmf_code = ovmf_env_out[0]
         ovmf_vars = ovmf_env_out[1]
 
-    vars_copy = "/tmp/wsm-test-ovmf-vars.fd"
-    subprocess.run(["cp", ovmf_vars, vars_copy], check=True)
+    # Тимчасова тека — системна, а не стала /tmp: на Windows її немає.
+    vars_copy = os.path.join(tempfile.gettempdir(), "wsm-test-ovmf-vars.fd")
+    shutil.copyfile(ovmf_vars, vars_copy)
     os.chmod(vars_copy, 0o600)
 
     qemu_cmd = [

@@ -116,7 +116,7 @@ wsm_closure_new:
         obj = tmp / "witness.o"
         elf = tmp / "witness.elf"
         raw = tmp / "bindings.bin"
-        asm.write_text(source)
+        asm.write_text(source, encoding="utf-8")
 
         subprocess.run(["as", "--64", str(asm), "-o", str(obj)], check=True)
         subprocess.run(

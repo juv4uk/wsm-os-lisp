@@ -20,7 +20,7 @@ PC_BASE = 0x100000  # src/linker.ld places the beginning of .text at 1 MiB
 
 
 def parse_manifest(path: Path):
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     if not lines or lines[0] != "CML_GC_ROOT_MAP_V1":
         raise SystemExit("unsupported/missing CML_GC_ROOT_MAP_V1 header")
     records = []
@@ -108,7 +108,7 @@ def replace_once(text: str, old: str, new: str, what: str) -> str:
 
 
 def make_combined_assembly(source_assembly: Path, wire_path: Path, records) -> str:
-    asm = source_assembly.read_text()
+    asm = source_assembly.read_text(encoding="utf-8")
     asm = replace_once(asm, ".globl wsm_entry\n", ".globl cml_generated_gc_entry\n", "CML entry export")
     asm = replace_once(asm, ".type wsm_entry, @function\n", ".type cml_generated_gc_entry, @function\n", "CML entry type")
     asm = replace_once(asm, "wsm_entry:\n", "cml_generated_gc_entry:\n", "CML entry label")
@@ -201,7 +201,7 @@ def main():
     args.wire.parent.mkdir(parents=True, exist_ok=True)
     args.wire.write_bytes(wire)
     combined = make_combined_assembly(args.assembly, args.wire, records)
-    args.combined_assembly.write_text(combined)
+    args.combined_assembly.write_text(combined, encoding="utf-8")
 
     metadata = {
         "schema": "wsm-cml-gc-root-producer-qemu/1",
@@ -245,7 +245,7 @@ def main():
     metadata["wire_sha256"] = hashlib.sha256(wire).hexdigest()
     metadata["assembly_sha256"] = hashlib.sha256(combined.encode()).hexdigest()
     args.metadata.parent.mkdir(parents=True, exist_ok=True)
-    args.metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
+    args.metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"PACK-CML-GC-ROOT-WIRE-PASS: {len(records)} records, {len(wire)} wire bytes")
 
 
