@@ -29,10 +29,10 @@ if grep -Fq '(nested-sens-contract . "9.0")' "$manifest"; then
   fail "old contract label returned in $manifest"
 fi
 
-if grep -Fq '48f9b156...' AGENTS.md; then
-  fail "truncated fixture CML SHA in AGENTS.md"
+if grep -Fq '48f9b156...' docs/archive/AGENTS-2026-12-29.md; then
+  fail "truncated fixture CML SHA in docs/archive/AGENTS-2026-12-29.md"
 fi
-grep -Fq '48f9b1566f899a48132bbff44ecf33f816e2cbd9' AGENTS.md || fail "full fixture CML SHA missing from AGENTS.md"
+grep -Fq '48f9b1566f899a48132bbff44ecf33f816e2cbd9' docs/archive/AGENTS-2026-12-29.md || fail "full fixture CML SHA missing from docs/archive/AGENTS-2026-12-29.md"
 
 [[ -s docs/WASI-ECOSYSTEM-PINS.md ]] || fail "missing cross-repo pin map"
 grep -Fq 'b2176f95e1965d6c3c425dd42bde95958d5d4469' docs/WASI-ECOSYSTEM-PINS.md || fail "pin map lost target ABI pin"
